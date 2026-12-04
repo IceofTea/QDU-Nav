@@ -33,7 +33,7 @@
 - **前端**：Vue 3 + Vite，静态资源部署，支持 Hash 路由分享
 - **网关**：原生 Node HTTP（`server/index.mjs`，端口 8787），抓取并解析教务数据
 - **Python 数据侧**：`crawler/`（仅标准库）承担**爬取 → 校验 → 测试 → 分析 → 差异**整条数据链路，与 Node 版双实现互为保障
-- **数据层**：快照 `public/data/snapshot.json`（含最近 7 个学期课程总表全量排课，前端 API 请求失败时自动回退快照，保证纯静态托管可用）+ 洞察 `public/data/course_stats.json` + 贴吧舆情 `public/data/tieba_stats.json`
+- **数据层**：快照 `public/data/snapshot.json`（含最近 8 个学期课程总表全量排课，前端 API 请求失败时自动回退快照，保证纯静态托管可用）+ 洞察 `public/data/course_stats.json` + 贴吧舆情 `public/data/tieba_stats.json`
 
 ### 前端模块划分（`src/`）
 
@@ -72,7 +72,7 @@
 | 教务通知（约 60 条） | 教务处**通知列表** `jwtz.htm` 及分页 `jwtz/N.htm`（前 4 页合并去重） | 标题 / 日期 / 原文链接 |
 | 教学动态（3 条） | 教务处首页 `index.htm` | 标题 / 封面图 / 原文链接 |
 | 校历（约 15 条） | 教务处校历列表 `xl.htm` | 标题 / 日期 / 原文链接 |
-| 课程总表（7 学期，约 5 万条排课） | 教务处课程总表列表 `xxgk/kcap.htm` → 逐学期详情页下载 `xlsx` → `server/parse_kcb.py` 解析（纯标准库） | 课程 / 学院 / 教师 / 班级 / 周次 / 节次 / 教室 |
+| 课程总表（8 学期，约 5.7 万条排课） | 教务处课程总表列表 `xxgk/kcap.htm` → 逐学期详情页下载 `xlsx` → `server/parse_kcb.py` 解析（纯标准库） | 课程 / 学院 / 教师 / 班级 / 周次 / 节次 / 教室 |
 | 贴吧舆情 | 百度贴吧「青岛大学吧」公开列表页 `tieba.baidu.com/f?kw=青岛大学`（前 4 页约 200 帖） | 标题 / 作者 / 回复数 / 发帖时间 |
 
 解析规则与上游页面结构一一对应（`notice_box` 列表项、`download.jsp` 附件链接等），学校改版时需要同步更新解析器。爬取频率克制（每 6 小时一次），仅在公开页面抓取公开信息。
