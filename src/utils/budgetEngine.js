@@ -409,7 +409,9 @@ export function calibrate(records, { now = new Date(), minMonths = 3 } = {}) {
   const curSeries = series.find((s) => s.key === cur)
   const current = curSeries ? projectMonth(curSeries.exp, now) : null
 
-  const confidence = assessConfidence({ completed, series, totals, minMonths })
+  // 传入 cur 而不是让置信度自己取系统当月：calibrate 的 now 可被调用方指定（测试/历史回看），
+  // 两处口径必须一致，否则跨月后「未来记录」标记会漂移（CI 日期炸弹）。
+  const confidence = assessConfidence({ completed, series, totals, minMonths, cur })
 
   return {
     ok: completed.length > 0,
@@ -431,7 +433,7 @@ export function calibrate(records, { now = new Date(), minMonths = 3 } = {}) {
 }
 
 /** 置信度评估：样本月数、波动性、记录密度三项加权，输出 low/medium/high。 */
-export function assessConfidence({ completed = [], series = [], totals = [], minMonths = 3 } = {}) {
+export function assessConfidence({ completed = [], series = [], totals = [], minMonths = 3, cur = currentMonth() } = {}) {
   const reasons = []
   const n = completed.length
   let score = 0
@@ -456,8 +458,8 @@ export function assessConfidence({ completed = [], series = [], totals = [], min
   else if (days >= 8) score += 10
   else { score += 3; reasons.push('sparse-records') }
 
-  const inProgress = series.some((s) => s.key > currentMonth())
-  if (inProgress) reasons.push('has-future-records')
+  const hasFuture = series.some((s) => s.key > cur)
+  if (hasFuture) reasons.push('has-future-records')
 
   const level = score >= 75 ? 'high' : score >= 45 ? 'medium' : 'low'
   return { level, score: Math.min(100, score), reasons }
