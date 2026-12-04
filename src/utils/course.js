@@ -68,3 +68,55 @@ export const parseWeeks = (w) => {
   }
   return out
 }
+
+/**
+ * 把周次集合压回紧凑表达式（parseWeeks 的逆操作）。
+ * 例：{1,2,3,5,7,8} → "1-3,5,7-8"；空集 → ""。
+ * @param {Set<number>|number[]} weeks 周次集合
+ * @returns {string} 紧凑周次表达式
+ */
+export const compactWeeks = (weeks) => {
+  const arr = [...weeks].filter((n) => Number.isFinite(n)).sort((a, b) => a - b)
+  if (!arr.length) return ''
+  const out = []
+  let start = arr[0]
+  let prev = arr[0]
+  for (let i = 1; i < arr.length; i++) {
+    const n = arr[i]
+    if (n === prev) continue
+    if (n === prev + 1) { prev = n; continue }
+    out.push(start === prev ? String(start) : `${start}-${prev}`)
+    start = prev = n
+  }
+  out.push(start === prev ? String(start) : `${start}-${prev}`)
+  return out.join(',')
+}
+
+/**
+ * 合并「同一门课、同一时间、同一地点、同一教师」的多条周次记录。
+ * 课程总表会把单双周/分段周拆成多行（如 1,3,5 与 13,15 两行），
+ * 若直接按课程名去重会丢掉后一段，导致「这周明明有课却显示没课」。
+ * 这里改为并集周次：任一分段为全周（w 为空）则合并结果也视为全周。
+ * @param {Array<object>} rows 原始排课行
+ * @returns {Array<object>} 合并后的排课行（保留第一条的其它字段）
+ */
+export const mergeCourseWeeks = (rows) => {
+  const map = new Map()
+  for (const r of rows) {
+    const key = [r.c, r.d, r.s, r.e, r.r, r.t].join('|')
+    const cur = map.get(key)
+    if (!cur) {
+      map.set(key, { ...r, w: r.w || '', everyWeek: !r.w })
+      continue
+    }
+    if (cur.everyWeek || !r.w) {
+      cur.everyWeek = true
+      cur.w = ''
+      continue
+    }
+    const weeks = parseWeeks(cur.w)
+    parseWeeks(r.w).forEach((n) => weeks.add(n))
+    cur.w = compactWeeks(weeks)
+  }
+  return [...map.values()]
+}

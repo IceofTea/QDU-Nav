@@ -55,7 +55,7 @@ onMounted(() => {
     </div>
     <div class="tp-proof">
       <b>多校验证</b>
-      <span>同一骨架已在异校部署验证：校本应用各自保留（本校智答/日程助手），回归测试全绿。</span>
+      <span>同一骨架已在多校部署验证：校本应用各自保留（本校智答/校领导测试），回归测试全绿。</span>
     </div>
     <div class="tp-go">
       <button class="primary" @click="emit('open', 'rebrand')">🔁 去换校向导试试</button>
