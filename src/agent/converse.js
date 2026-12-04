@@ -174,7 +174,7 @@ const PUSH_LABEL = { review: '🧠 去复习', activity: '🎪 去报名', job: 
 export function timeChips(date = new Date()) {
   const h = date.getHours()
   if (h >= 10 && h < 14) return ['今天吃什么', '食堂人多吗', '今日简报']
-  if (h >= 16 && h < 19) return ['晚饭吃什么', '哪里有空教室', '看校园墙']
+  if (h >= 16 && h < 19) return ['晚饭吃什么', '今日简报', '哪里有空教室']
   if (h >= 19) return ['明天有什么课', '今日简报', '加进日程']
   return ['今日简报', '哪里有空教室', '今天有什么课']
 }
