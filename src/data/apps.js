@@ -32,6 +32,9 @@ export const apps = [
   { id: 'quiz', title: '青大知多少', titleEn: 'QDU Quiz', desc: '青大知识问答小游戏，测测你的校史功底', descEn: 'Test your knowledge of QDU', icon: '🎯', color: '#8b5cf6', group: '游戏', groupEn: 'Games' },
   { id: 'buildingMatch', title: '教学楼速配', titleEn: 'Building Match', desc: '翻牌配对教学楼新旧名称，测测你的记忆', descEn: 'Match old & new building names', icon: '🧩', color: '#0f766e', group: '游戏', groupEn: 'Games' },
   { id: 'leaderTest', title: '校领导测试', titleEn: 'Leader Personality Test', desc: '测出你像哪位青岛大学校领导', descEn: 'Which QDU leader are you most like?', icon: '🎓', color: '#7c3aed', group: '游戏', groupEn: 'Games' },
+  { id: 'adventure', title: '青大奇遇记', titleEn: 'QDU Adventure', desc: '从金家岭到毕业典礼，四年大学生活由你选择', descEn: 'Choose your four years from Jinjialing to graduation', icon: '🧭', color: '#1b66c9', group: '游戏', groupEn: 'Games' },
+  { id: 'guessBuilding', title: '猜楼挑战', titleEn: 'Building Guess', desc: '每日一个青大地标，6 次机会猜出它', descEn: 'Daily QDU landmark guessing game', icon: '🏛️', color: '#0f766e', group: '游戏', groupEn: 'Games' },
+  { id: 'campus2048', title: '青大 2048', titleEn: 'QDU 2048', desc: '合成剑湖、慧湖、水上餐厅，直到校徽', descEn: 'Merge QDU landmarks all the way to the emblem', icon: '🔢', color: '#b63a46', group: '游戏', groupEn: 'Games' },
   /* —— 「关于」组：评委向/元信息页面。不进首页网格，只在分类面板最底分组展示 —— */
   { id: 'rebrand', title: '换校向导', titleEn: 'Rebrand Wizard', desc: '一键换校可视化：品牌实时预览、9 套主题、导出配置脚本直改', descEn: 'One-click rebrand wizard with live preview', icon: '🔁', color: '#7c3aed', group: '关于', groupEn: 'About' },
   { id: 'transplant', title: '换校移植', titleEn: 'Transplant', desc: '3 插槽 + 工作流可移植矩阵 + 两校验证', descEn: 'Rebrand slots & portability matrix', icon: '🔁', color: '#0e7490', group: '关于', groupEn: 'About' },
