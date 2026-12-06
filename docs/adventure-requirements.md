@@ -109,6 +109,7 @@
 5. 回归：`full_run.py`（40 月 / 122 事件 / 0 报错）、`mobile_check.py`（320 / 360 / 390px 无溢出）、主题截图、期末奖学金脚本。这些 Playwright 脚本不在仓库内，位于本机 `%TEMP%\opencode`；换机时按本清单重建即可。
 6. `node shared/verify.mjs` 全部通过。
 7. 更新 README/CHANGELOG/本文件，提交 `QDU-Nav` 与 `QDU-Tieba-Miniapps` 并推送。
+8. 推送后确认 `QDU-Nav` 的 GitHub Actions `deploy` 成功（仓库 Actions 页或 API）。部署链会跑 `e2e-integrity` 与前端单元门禁；任一步失败都会静默阻断网站更新，必须修到绿灯，不能只看本地构建。
 
 ## 六、版本记录
 
@@ -125,3 +126,4 @@
 - 网站与贴吧共用组件，主题变量需持续保证 `body.dark` 与 `html[data-theme=dark]` 双通道。
 - 每次改完数据先跑 `node scripts/audit-adventure.mjs`，再跑全流程与移动端截图。
 - 建议池 `wall_posts`（tag `nav-adventure-feedback`）需要定期人工整理：Bug 进修复清单，特色事件补充进事件池，好的点子排进版本。
+- `src/agent/kb-nav.json` 是生成文件，FAQ / 工作流 / 应用注册表变更后必须重跑 `node scripts/gen_kb_nav.mjs`，否则 `npm run deploy` 的完整性门禁会失败、网站不更新。2026-12-06 已修复一次并写入迭代流程。
