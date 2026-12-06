@@ -287,6 +287,7 @@ QDU-Nav/
 ## 智能体与社区（2026-10 升级摘要）
 
 > 完整文档：`src/agent/README.md`（上手地图）· `docs/ARCHITECTURE.md`（架构白皮书）·
+> `docs/adventure-requirements.md`（青大模拟器需求归档）· `docs/adventure-optimization.md`（青大模拟器优化思路与迭代路线）·
 > `docs/COMMUNITY-GOVERNANCE.md`（治理）· `docs/REBRAND-RUNBOOK.md`（换校）·
 > `docs/DEPLOY.md`（部署）· `CHANGELOG.md`（版本）· `CONTRIBUTING.md`（贡献）
 
