@@ -1633,6 +1633,21 @@ function eventEmoji(e) {
   return '🎓'
 }
 
+const feedbackReady = computed(() =>
+  typeof window !== 'undefined' && typeof window.__QDU_ADV_FEEDBACK__ === 'function'
+)
+
+function openFeedback() {
+  if (!feedbackReady.value) return
+  try {
+    window.__QDU_ADV_FEEDBACK__({
+      source: 'ending',
+      endingId: state.value.endingId,
+      endingTitle: endingData.value.title
+    })
+  } catch { /* 宿主未接住时忽略 */ }
+}
+
 async function shareEnding() {
   const e = endingData.value
   const gradLine = gradState.value.active && gradState.value.title
@@ -2315,6 +2330,7 @@ onBeforeUnmount(() => {
       <div class="ending-actions">
         <button v-if="canHoldGraduation && !gradState.active" class="btn accent" @click="openGraduation">🎟️ 毕业典礼抽票</button>
         <button v-else-if="canHoldGraduation" class="btn" @click="openGraduation">🎟️ 毕业典礼回顾</button>
+        <button v-if="feedbackReady" class="btn" @click="openFeedback">💡 提建议</button>
         <button class="btn" @click="shareEnding">分享结局</button>
         <button class="btn ghost" @click="openBook('ending')">结局册</button>
         <button class="btn ghost" @click="openGuide('graduation')">导览</button>
