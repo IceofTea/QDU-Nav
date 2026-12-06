@@ -1,5 +1,5 @@
 /**
- * 青大奇遇记 · 详细版事件池（专业专属 / 怀旧 / 彩蛋）
+ * 青大奇遇记 · 完整版事件池（专业专属 / 怀旧 / 彩蛋）
  * ---------------------------------------------------------------------------
  * req.major 限定专业；req.yearMin/yearMax 限定入学年级；
  * egg=true 为隐藏彩蛋事件，触发后写入 flag，参与结局判定。
@@ -210,16 +210,6 @@ export const DETAIL_NOSTALGIA_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_ac', stage: [6, 7, 8], weight: 10, tags: ['nostalgia'],
-    req: { yearMin: 2021, yearMax: 2022 }, egg: true,
-    title: '空调进宿舍',
-    text: '施工队进了宿舍楼。师傅扛着空调外机，在墙上打孔。宿舍群从早上就开始沸腾：「我们这栋什么时候装？」「以后是不是可以不开风扇了？」',
-    choices: [
-      { t: '帮师傅递工具、清理现场', e: { social: 4, body: 3 }, f: 'ac_helper', note: '师傅夸你懂事，还教你怎么清洗滤网。' },
-      { t: '在宿舍群里直播安装进度', e: { social: 5, mind: 3 }, f: 'ac_reporter', note: '你的直播被隔壁宿舍转发了。' }
-    ]
-  },
-  {
     id: 'nostalgia_summit', stage: [1], weight: 20, tags: ['nostalgia'],
     req: { yearMin: 2018, yearMax: 2018 }, egg: true,
     title: '上合峰会志愿者',
@@ -259,16 +249,6 @@ export const DETAIL_NOSTALGIA_EVENTS = [
       { t: '吐槽现在的宿舍', e: { social: 4, mind: 2 }, f: 'dorm_complain', note: '你们数了数现在的缺点，越数越精神。' }
     ]
   },
-  {
-    id: 'now_ac', stage: [1, 2, 3], weight: 5, tags: ['now'],
-    req: { yearMin: 2023 }, egg: false,
-    title: '空调自由',
-    text: '2025 年，学校完成了 7566 台空调安装，学生宿舍实现空调全覆盖。你在宿舍里按下遥控器，冷风吹出来，室友感叹：「伟大的空调已降临他忠诚的青大。」',
-    choices: [
-      { t: '把温度调到 26 度，节能', e: { mind: 5, body: 2 }, f: 'ac_26', note: '你们裹着被子吹空调，觉得大学生活圆满了。' },
-      { t: '邀请隔壁宿舍来蹭空调', e: { social: 5, mind: 3 }, f: 'ac_host', note: '六个人挤在宿舍里打牌，像过年。' }
-    ]
-  }
 ]
 
 export const DETAIL_EGG_EVENTS = [

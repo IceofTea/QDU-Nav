@@ -3,9 +3,9 @@
 /**
  * 青大奇遇记（贴吧小应用「游戏角」移植版）
  * - 简单版：4 章 16 个决策节点 + 12 种结局，选择改变学业/社交/体力/心态
- * - 详细版：8 学期 / 14 专业 / 8 个入学年级 / 46 个结局 / 92 个事件，见 DetailGame.vue
+ * - 完整版：8 学期 / 14 专业 / 8 个入学年级 / 48 个结局 / 111 个事件，见 DetailGame.vue
  * - 进度与结局册仅存本机 localStorage，无后端、无云同步
- * - 简单版 12 结局经穷举模拟验证可达；详细版 46 结局均有对应路径 / 延长路线
+ * - 简单版 12 结局经穷举模拟验证可达；完整版 48 结局均有对应路径 / 延长路线
  */
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { ADV, ADV_ATTRS, ADV_ENDINGS, ADV_START, advDefault, advEndingNode } from '../data/adventure.js'
@@ -228,6 +228,17 @@ onBeforeUnmount(() => {
       </div>
       <p class="ade-tags">{{ t('adventure.detailTags', { n: DETAIL_ENDINGS.length }) }}</p>
       <p class="ade-sub">{{ t('adventure.detailSub') }}</p>
+      <div v-if="!detailUnlocked" class="ade-teaser">
+        <span class="ade-teaser-badge">{{ t('adventure.completeTeaserBadge') }}</span>
+        <b>{{ t('adventure.completeTeaserTitle') }}</b>
+        <p>{{ t('adventure.completeTeaserText') }}</p>
+        <div class="ade-preview">
+          <span>{{ DETAIL_ENDINGS.length }} 结局</span>
+          <span>8 学期</span>
+          <span>7 属性</span>
+          <span>真实时间线</span>
+        </div>
+      </div>
       <p v-if="lang !== 'zh'" class="ade-sub" style="opacity:.8;">{{ t('adventure.detailChineseOnly') }}</p>
       <button class="btn" :disabled="!detailUnlocked" @click="openDetail">
         {{ detailUnlocked ? (detailEndingCount ? t('adventure.detailEnterProgress', { n: detailEndingCount, m: DETAIL_ENDINGS.length }) : t('adventure.detailEnter')) : t('adventure.detailLockedBtn') }}
@@ -538,6 +549,35 @@ onBeforeUnmount(() => {
 .ade-top b { font-size: 14px; }
 .ade-tags { margin: 8px 0 0; font-size: 11px; color: var(--primary); font-weight: 700; }
 .ade-sub { margin: 6px 0 12px; font-size: 12px; line-height: 1.8; color: var(--text-sub); }
+.ade-teaser {
+  margin: 10px 0 12px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(244, 114, 182, 0.1)), var(--card);
+  border: 1px dashed rgba(27, 102, 201, 0.35);
+}
+.ade-teaser-badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #ec4899);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.ade-teaser b { display: block; margin-top: 6px; font-size: 13px; color: var(--text); }
+.ade-teaser p { margin: 5px 0 0; font-size: 11px; line-height: 1.8; color: var(--text-sub); }
+.ade-preview { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.ade-preview span {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text-sub);
+}
 .adv-remember { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: 12px; color: var(--text-sub); }
 .adv-remember input { width: 15px; height: 15px; accent-color: var(--primary); }
 </style>

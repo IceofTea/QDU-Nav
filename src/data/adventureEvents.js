@@ -1,5 +1,5 @@
 /**
- * 青大奇遇记 · 详细版事件索引与抽取
+ * 青大奇遇记 · 完整版事件索引与抽取
  * ---------------------------------------------------------------------------
  * 每学期 2 个固定主线 + 2 个随机事件（优先年级专属，再通用池）。
  * 条件：stage / 专业 / 年级 / flag / 属性下限；彩蛋事件权重低。
@@ -8,6 +8,8 @@ import { DETAIL_FIXED_EVENTS as CORE_FIXED_EVENTS, DETAIL_RANDOM_EVENTS } from '
 import { DETAIL_MAJOR_EVENTS, DETAIL_NOSTALGIA_EVENTS, DETAIL_EGG_EVENTS } from './adventureEventsExtra.js'
 import { DETAIL_LEGEND_EVENTS } from './adventureEventsLegends.js'
 import { DETAIL_CALENDAR_EVENTS } from './adventureEventsCalendar.js'
+import { DETAIL_STUDENT_LIFE_EVENTS } from './adventureEventsStudentLife.js'
+import { DETAIL_TOURISM_EVENTS } from './adventureEventsTourism.js'
 import { DETAIL_STAGES, DETAIL_YEARS } from './adventureMajors.js'
 
 const FIXED_EVENTS = { ...CORE_FIXED_EVENTS }
@@ -21,7 +23,9 @@ export const DETAIL_RANDOM_POOL = [
   ...DETAIL_MAJOR_EVENTS,
   ...DETAIL_NOSTALGIA_EVENTS,
   ...DETAIL_EGG_EVENTS,
-  ...DETAIL_LEGEND_EVENTS
+  ...DETAIL_LEGEND_EVENTS,
+  ...DETAIL_STUDENT_LIFE_EVENTS,
+  ...DETAIL_TOURISM_EVENTS
 ]
 
 const BY_ID = {}
@@ -58,6 +62,8 @@ export function eventEligible(e, state) {
       if (Number(state.attrs?.[k] || 0) > req.max[k]) return false
     }
   }
+  if (req.moneyMin != null && Number(state.money || 0) < req.moneyMin) return false
+  if (req.moneyMax != null && Number(state.money || 0) > req.moneyMax) return false
   return true
 }
 

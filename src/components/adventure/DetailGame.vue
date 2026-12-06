@@ -1,7 +1,7 @@
-<!-- @模块：src/components/adventure/DetailGame.vue —— 青大奇遇记 · 详细版 -->
+<!-- @模块：src/components/adventure/DetailGame.vue —— 青大奇遇记 · 完整版 -->
 <script setup>
 /**
- * 详细版：8 学期 / 14 专业 / 8 个入学年级 / 92 个事件池 / 46 个结局。
+ * 完整版：8 学期 / 14 专业 / 8 个入学年级 / 111 个事件池 / 48 个结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
  * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
@@ -56,7 +56,21 @@ const MOD_FLAGS = [
   { flag: 'covid_captain', label: '核酸队长' },
   { flag: 'ac_helper', label: '空调守护者' },
   { flag: 'typhoon_chaser', label: '台风逆行' },
-  { flag: 'lucky_fish', label: '锦鲤' }
+  { flag: 'lucky_fish', label: '锦鲤' },
+  { flag: 'student_union', label: '学生会' },
+  { flag: 'union_side', label: '学生会外快' },
+  { flag: 'tutor', label: '家教' },
+  { flag: 'failed_course', label: '挂科' },
+  { flag: 'bigco_offer', label: '大厂 offer' },
+  { flag: 'grid_intern', label: '电网实习' },
+  { flag: 'moot_court', label: '模拟法庭' },
+  { flag: 'anatomy_lover', label: '解剖课' },
+  { flag: 'money_saver', label: '省钱达人' },
+  { flag: 'cherry_blossom', label: '樱花限定' },
+  { flag: 'navy_day', label: '海军节' },
+  { flag: 'shilaoren_witness', label: '石老人' },
+  { flag: 'laoshan_hike', label: '崂山登顶' },
+  { flag: 'skip_sea', label: '逃课看海' }
 ]
 
 function clamp(n, min, max) {
@@ -64,7 +78,7 @@ function clamp(n, min, max) {
 }
 
 function newAttrs(major) {
-  const a = { study: 40, social: 40, body: 40, mind: 50, skill: 40 }
+  const a = { study: 40, social: 40, body: 40, mind: 50, skill: 40, experience: 10, anxiety: 20 }
   for (const k of Object.keys(major?.bonus || {})) a[k] = clamp(a[k] + major.bonus[k], 0, 100)
   return a
 }
@@ -88,8 +102,8 @@ function defaultState() {
     majorId: 'cs',
     year: 2022,
     stage: 1,
-    attrs: { study: 40, social: 40, body: 40, mind: 50, skill: 40 },
-    money: 1000,
+    attrs: { study: 40, social: 40, body: 40, mind: 50, skill: 40, experience: 10, anxiety: 20 },
+    money: 1500,
     research: 0,
     flags: [],
     seen: [],
@@ -160,6 +174,15 @@ const GUIDE_TABS = [
   { id: 'legend', label: '校园传说', icon: '🚨' },
   { id: 'graduation', label: '毕业典礼', icon: '🎟️' }
 ]
+const ATTR_THRESHOLDS = {
+  study: [35, 50, 68, 82, 85],
+  social: [60, 62, 65, 70, 72],
+  body: [60, 85],
+  mind: [45, 70, 85],
+  skill: [62, 65, 68, 70, 75],
+  experience: [30, 60, 80],
+  anxiety: [60, 80, 90]
+}
 const tip = ref('')
 let tipTimer = null
 
@@ -179,6 +202,7 @@ const eventToneClass = computed(() => {
   const tags = currentEvent.value?.tags || []
   if (tags.includes('legend')) return 'tone-legend'
   if (tags.includes('calendar')) return 'tone-calendar'
+  if (tags.includes('tourism')) return 'tone-tour'
   if (tags.includes('nostalgia')) return 'tone-nostalgia'
   if (tags.includes('egg')) return 'tone-egg'
   return 'tone-main'
@@ -204,6 +228,24 @@ const canHoldGraduation = computed(() => {
   const e = detailEndingById(id)
   return !!e && ['graduate', 'egg'].includes(e.group) && !['end_delay', 'end_dropout'].includes(id)
 })
+const acAftermath = computed(() => {
+  if (Number(state.value.year) !== 2021) return null
+  const e = detailEndingById(state.value.endingId)
+  if (!e || !['graduate', 'egg'].includes(e.group)) return null
+  const stay = ['end_baoyan', 'end_kaoyan_self', 'end_phd_self'].includes(state.value.endingId)
+  if (stay) {
+    return {
+      emoji: '❄️',
+      title: '研究生宿舍的空调',
+      text: '2025 年 9 月，你以本校研究生的身份回到青大，宿舍已经装上了空调。你拍给本科室友：「你们没赶上的，我替你们吹了。」'
+    }
+  }
+  return {
+    emoji: '😤',
+    title: '毕业才装的空调',
+    text: '2025 年 9 月，宿舍装空调的新闻上了热搜。你在群里发：「我们一走就装？」室友回：「精准避开了 2021 级。」'
+  }
+})
 const gradBuyRisk = computed(() => {
   const s = Number(state.value.attrs.social) || 0
   return s >= 75 ? 5 : s >= 60 ? 15 : 35
@@ -213,6 +255,7 @@ const gradSellRisk = computed(() => {
   return s >= 75 ? 0 : s >= 60 ? 15 : 40
 })
 const gradTicketPrice = computed(() => ticketPrice(state.value.attrs.social))
+const moneyRatio = computed(() => Math.min(100, ((Number(state.value.money) || 0) / 3000) * 100))
 const eventProgress = computed(() => {
   const total = state.value.queue.length || 4
   const done = Math.min(total, state.value.currentIndex + (state.value.resultNote ? 1 : 0))
@@ -225,19 +268,30 @@ const semesterAdvice = computed(() => {
   if (s <= 6) return '冲刺期：保研 / 考研 / 实习，科研和学业别断。'
   return '收尾期：论文、去向和毕业典礼；留一点体力给毕业季。'
 })
+const anxietyWarning = computed(() => {
+  const n = Number(state.value.attrs.anxiety) || 0
+  if (n >= 80) return '⚠️ 焦虑过高：进入下一阶段时心态 -6，去海边走走、跑跑步或找朋友聊聊。'
+  if (n >= 60) return '焦虑偏高：再做几个高压选择，可能会影响心态和毕业判定。'
+  return ''
+})
 const statusBadges = computed(() => {
   const f = state.value.flags || []
   const has = (x) => f.includes(x)
   const out = []
+  if (Number(state.value.attrs.anxiety) >= 80) out.push({ label: '😰 高压状态', tone: 'danger' })
   if (has('failed_course')) out.push({ label: '📉 挂科待补考', tone: 'danger' })
+  if (Number(state.value.money) < 200) out.push({ label: '💸 生活费紧张', tone: 'danger' })
   if (has('route_baoyan')) out.push({ label: '🏅 保研路线', tone: 'gold' })
   else if (has('route_kaoyan_self') || has('route_kaoyan_out')) out.push({ label: '📖 考研路线', tone: 'gold' })
   if (has('intern_bigco') || has('bigco_offer')) out.push({ label: '💼 大厂实习', tone: 'good' })
+  if (has('student_union')) out.push({ label: '🏛️ 学生会', tone: 'good' })
+  if (has('tutor')) out.push({ label: '🧑‍🏫 家教中', tone: 'good' })
+  if (Number(state.value.attrs.experience) >= 60) out.push({ label: '🧭 青岛通', tone: 'gold' })
   if (has('teacher_cert')) out.push({ label: '📚 教资在手', tone: 'good' })
   if (has('love')) out.push({ label: '💞 恋爱中', tone: 'good' })
   if (has('army')) out.push({ label: '🪖 已报名参军', tone: 'good' })
   if (has('volunteer_teach')) out.push({ label: '🌱 支教志愿', tone: 'good' })
-  return out.slice(0, 4)
+  return out.slice(0, 5)
 })
 const endingReadout = computed(() => {
   const attrs = DETAIL_ATTR_GUIDE.map((a) => ({
@@ -309,6 +363,19 @@ function attrNote(k, v) {
     if (n >= 65) return '电网 / 医生线'
     if (n >= 62) return '艺术 / 药学线'
     return '技能积累中'
+  }
+  if (k === 'experience') {
+    if (n >= 80) return '旅行家线'
+    if (n >= 60) return '青岛通'
+    if (n >= 30) return '见过一些世面'
+    return '校园新人'
+  }
+  if (k === 'anxiety') {
+    if (n >= 90) return '退学风险区'
+    if (n >= 80) return '需要立刻休息'
+    if (n >= 60) return '偏高'
+    if (n >= 30) return '正常压力'
+    return '轻松'
   }
   return ''
 }
@@ -536,6 +603,7 @@ function buildQueue() {
     year: state.value.year,
     flags: state.value.flags,
     attrs: state.value.attrs,
+    money: state.value.money,
     seen: state.value.seen
   })
   state.value.currentIndex = 0
@@ -635,12 +703,25 @@ function nextEvent() {
 }
 
 function finishSemester() {
-  if (state.value.stage >= DETAIL_TOTAL_STAGES) {
+  const attrs = state.value.attrs
+  const lastStage = state.value.stage >= DETAIL_TOTAL_STAGES
+  if (lastStage) {
+    // 最后学期保留焦虑原值参与退学 / 延毕判定，只结算高焦虑的心态惩罚。
+    if (Number(attrs.anxiety) >= 80) {
+      attrs.mind = clamp(Number(attrs.mind) - 6, 0, 100)
+    }
     const id = resolveDetailEnding(state.value)
     state.value.endingId = id
     recordEnding(id)
     setPhase('ending')
     return
+  }
+  if (Number(attrs.mind) >= 75 && Number(attrs.anxiety) > 0) {
+    attrs.anxiety = clamp(Number(attrs.anxiety) - 4, 0, 100)
+  }
+  if (Number(attrs.anxiety) >= 80) {
+    attrs.mind = clamp(Number(attrs.mind) - 6, 0, 100)
+    attrs.anxiety = clamp(Number(attrs.anxiety) - 8, 0, 100)
   }
   state.value.stage++
   setPhase('play')
@@ -780,6 +861,7 @@ function redraw() {
     year: state.value.year,
     flags: state.value.flags,
     attrs: state.value.attrs,
+    money: state.value.money,
     seen: state.value.seen
   }, state.value.queue)
   state.value.currentIndex = 0
@@ -818,7 +900,7 @@ function unlockAll() {
 }
 
 function deltaText(delta) {
-  const labels = { study: '📚 学业', social: '🤝 社交', body: '🏃 体力', mind: '🌤️ 心态', skill: '🛠️ 技能' }
+  const labels = { study: '📚 学业', social: '🤝 社交', body: '🏃 体力', mind: '🌤️ 心态', skill: '🛠️ 技能', experience: '🧭 阅历', anxiety: '😰 焦虑' }
   return Object.keys(delta || {})
     .filter((k) => delta[k])
     .map((k) => labels[k] + (delta[k] > 0 ? ' +' : ' ') + delta[k])
@@ -829,7 +911,7 @@ function pendingText(p) {
   const parts = []
   const d = deltaText(p.delta)
   if (d) parts.push(d)
-  if (p.money) parts.push('💰 金钱 ' + (p.money > 0 ? '+' : '') + p.money)
+  if (p.money) parts.push('💰 生活费 ' + (p.money > 0 ? '+' : '') + p.money)
   if (p.research) parts.push('🔬 科研 ' + (p.research > 0 ? '+' : '') + p.research)
   return parts.join(' · ')
 }
@@ -839,11 +921,13 @@ async function shareEnding() {
   const gradLine = gradState.value.active && gradState.value.title
     ? '毕业典礼：' + gradState.value.title + '\n'
     : ''
-  const text = '我在《青大奇遇记·详细版》解锁了「' + e.title + '」\n' +
+  const text = '我在《青大奇遇记·完整版》解锁了「' + e.title + '」\n' +
     major.value.name + ' · ' + year.value.label + '\n' +
     '学业 ' + state.value.attrs.study + ' · 社交 ' + state.value.attrs.social +
     ' · 体力 ' + state.value.attrs.body + ' · 心态 ' + state.value.attrs.mind +
-    ' · 专业 ' + state.value.attrs.skill + '\n' +
+    ' · 技能 ' + state.value.attrs.skill + ' · 阅历 ' + state.value.attrs.experience +
+    ' · 焦虑 ' + state.value.attrs.anxiety + '\n' +
+    '生活费 ' + state.value.money + ' · 科研 ' + state.value.research + '\n' +
     gradLine +
     '来青大导航游戏角，把四年读得更细一点。'
   try {
@@ -879,7 +963,7 @@ onBeforeUnmount(() => {
   <div class="detail-root">
     <div class="view-top">
       <button class="back-btn" @click="emit('back')">← 回简单版</button>
-      <div class="view-title">青大奇遇记 · 详细版</div>
+      <div class="view-title">青大奇遇记 · 完整版</div>
       <div class="view-sub">
         <template v-if="phase === 'config'">{{ selectedMajorData.name }} · {{ selectedYearData.label }} · 选择专业与年级</template>
         <template v-else>{{ major.name }} · {{ year.label }} · {{ stageCfg.label }} · {{ termLabel }}</template>
@@ -891,9 +975,9 @@ onBeforeUnmount(() => {
     <!-- 配置 -->
     <template v-if="phase === 'config'">
       <div class="detail-hero">
-        <div class="dh-badge">详细版 · 2022 时间线</div>
+        <div class="dh-badge">完整版 · 2022 时间线</div>
         <div class="dh-title">把四年读得更细一点</div>
-        <div class="dh-sub">8 学期 · 14 专业 · 8 个入学年级 · {{ DETAIL_ENDINGS.length }} 个详细版结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每学期 4 个事件</div>
+        <div class="dh-sub">8 学期 · 14 专业 · 8 个入学年级 · {{ DETAIL_ENDINGS.length }} 个完整版结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每学期 4 个事件</div>
         <div class="dh-chips">
           <span>🌊 海风</span>
           <span>🦆 剑湖</span>
@@ -959,14 +1043,14 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="detail-actions">
-        <button class="btn accent" @click="startNew">开始详细版</button>
+        <button class="btn accent" @click="startNew">开始完整版</button>
         <button v-if="hasProgress" class="btn" @click="continueGame">继续上次进度</button>
         <button v-if="slotExists" class="btn ghost" @click="loadSlot">读取手动存档</button>
         <button class="btn ghost" @click="openGuide('intro')">玩法导览</button>
         <button class="btn ghost" @click="openBook('config')">结局册 / 校园传说</button>
         <button class="btn ghost" @click="emit('back')">回简单版</button>
       </div>
-      <div class="detail-foot">详细版与简单版存档独立；结局册解锁进度合并计算。</div>
+      <div class="detail-foot">完整版与简单版存档独立；结局册解锁进度合并计算。</div>
     </template>
 
     <!-- 游戏 -->
@@ -985,17 +1069,34 @@ onBeforeUnmount(() => {
       </div>
       <div class="detail-hud">
         <span>{{ stageCfg.label }} · {{ termLabel }} · 第 {{ state.stage }}/8 学期</span>
-        <span>💰 {{ state.money }} <em>{{ statNote('money', state.money) }}</em> · 🔬 {{ state.research }} <em>{{ statNote('research', state.research) }}</em></span>
+        <span>💰 生活费 {{ state.money }} <em>{{ statNote('money', state.money) }}</em> · 🔬 {{ state.research }} <em>{{ statNote('research', state.research) }}</em></span>
       </div>
       <div class="semester-tip"><span>🗺️ {{ semesterAdvice }} · 属性 0–100</span><button class="link-btn" @click="openGuide('attrs')">数值说明</button></div>
       <div class="detail-attrs">
         <div v-for="a in DETAIL_ATTRS" :key="a.k" class="da-row">
           <span class="da-ico">{{ a.e }}</span>
           <span class="da-name">{{ a.n }}</span>
-          <span class="da-track"><i :style="{ width: state.attrs[a.k] + '%', background: a.c }"></i></span>
+          <span class="da-track">
+            <i :style="{ width: state.attrs[a.k] + '%', background: a.c }"></i>
+            <span
+              v-for="t in (ATTR_THRESHOLDS[a.k] || [])"
+              :key="t"
+              class="da-tick"
+              :style="{ left: t + '%' }"
+              :title="a.n + ' ' + t + ' 阈值'"
+            ></span>
+          </span>
           <b :style="{ color: a.c }">{{ state.attrs[a.k] }}</b>
           <small class="da-note" :style="{ color: a.c }">{{ attrNote(a.k, state.attrs[a.k]) }}</small>
         </div>
+      </div>
+      <div class="money-line">
+        <span class="ml-label">💰 生活费 {{ state.money }}</span>
+        <span class="ml-track">
+          <i :style="{ width: moneyRatio + '%' }"></i>
+          <b v-for="t in [300, 800, 1500, 2500]" :key="t" :style="{ left: t / 30 + '%' }" :title="'生活费 ' + t + ' 阈值'"></b>
+        </span>
+        <span class="ml-note">{{ statNote('money', state.money) }}</span>
       </div>
       <div v-if="statusBadges.length" class="status-row">
         <span v-for="s in statusBadges" :key="s.label" class="status-badge" :class="s.tone">{{ s.label }}</span>
@@ -1006,6 +1107,7 @@ onBeforeUnmount(() => {
           {{ stageCfg.label }}
           <span v-if="currentEvent.tags?.includes('legend')" class="tag danger">传说</span>
           <span v-else-if="currentEvent.tags?.includes('calendar')" class="tag gold">真实时间线</span>
+          <span v-else-if="currentEvent.tags?.includes('tourism')" class="tag good">城市</span>
           <span v-else-if="currentEvent.tags?.includes('nostalgia')" class="tag warn">怀旧</span>
           <span v-else-if="currentEvent.tags?.includes('egg')" class="tag gold">彩蛋</span>
         </div>
@@ -1056,10 +1158,11 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="review-attrs">
-        <span>💰 {{ state.money }}</span>
+        <span>💰 生活费 {{ state.money }}</span>
         <span>🔬 {{ state.research }}</span>
         <span v-for="a in DETAIL_ATTRS" :key="a.k">{{ a.e }} {{ state.attrs[a.k] }}</span>
       </div>
+      <div v-if="anxietyWarning" class="review-warning">{{ anxietyWarning }}</div>
       <button class="btn accent" style="width:100%;margin-top:14px;" @click="finishSemester">
         {{ state.stage >= 8 ? '毕业结算' : '进入下一学期' }}
       </button>
@@ -1088,13 +1191,20 @@ onBeforeUnmount(() => {
         <div><b>{{ state.attrs.body }}</b><span>体力</span></div>
         <div><b>{{ state.attrs.mind }}</b><span>心态</span></div>
         <div><b>{{ state.attrs.skill }}</b><span>技能</span></div>
+        <div><b>{{ state.attrs.experience }}</b><span>阅历</span></div>
+        <div><b>{{ state.attrs.anxiety }}</b><span>焦虑</span></div>
         <div><b>{{ state.research }}</b><span>科研</span></div>
+        <div><b>{{ state.money }}</b><span>生活费</span></div>
       </div>
       <div v-if="eggTitles.length" class="ending-eggs">
         <div class="ee-title">本轮彩蛋称号</div>
         <div class="ee-list">
           <span v-for="e in eggTitles" :key="e.flag">{{ e.emoji }} {{ e.title }}</span>
         </div>
+      </div>
+      <div v-if="acAftermath" class="ac-aftermath">
+        <b>{{ acAftermath.emoji }} {{ acAftermath.title }}</b>
+        <p>{{ acAftermath.text }}</p>
       </div>
       <div v-if="gradState.active" class="grad-summary" :class="{ risk: gradState.risk }">
         <b>{{ graduationView.emoji }} {{ graduationView.title }}</b>
@@ -1188,6 +1298,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div class="detail-foot">延长路线会继续累加属性与科研，最终结局单独收录进结局册。</div>
+      <div v-if="Number(state.year) === 2021" class="detail-foot">❄️ 2025 年 9 月，青大 7566 台空调装进宿舍；2021 级已经毕业，留校读研的同学替大家吹上了。</div>
     </template>
 
     <!-- 结局册 -->
@@ -1252,7 +1363,7 @@ onBeforeUnmount(() => {
       <div class="guide-card">
         <div class="guide-head">
           <div>
-            <b>详细版导览</b>
+            <b>完整版导览</b>
             <span>规则、数值范围、结局条件与毕业典礼，都在这里</span>
           </div>
           <button class="btn ghost" @click="showGuide = false">关闭</button>
@@ -1279,7 +1390,7 @@ onBeforeUnmount(() => {
           <template v-else-if="guideTab === 'attrs'">
             <div class="guide-block">
               <b>📊 数值怎么用</b>
-              <p>五项属性范围都是 0–100，开局约 40–50 并按专业加成；科研 0–100，金钱起始 1000 且不为负。选择后马上结算，左上角会显示变化。</p>
+              <p>七项属性范围都是 0–100，开局约 40–50 并按专业加成；科研 0–100，生活费起始 1500 且不为负。选择后马上结算，左上角会显示变化。</p>
             </div>
             <div v-for="a in DETAIL_ATTR_GUIDE.concat(DETAIL_STAT_GUIDE)" :key="a.k" class="guide-block guide-attr">
               <div class="ga-head">
@@ -1347,7 +1458,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <div class="mod-row">
-            <button @click="modMoney(500)">💰 金钱 +500</button>
+            <button @click="modMoney(500)">💰 生活费 +500</button>
             <button @click="modResearch(5)">🔬 科研 +5</button>
           </div>
           <div class="mod-flags">
@@ -1362,7 +1473,7 @@ onBeforeUnmount(() => {
             <button v-if="unlockNormalUnlocked" class="danger" @click="unlockNormal">解锁全部普通结局</button>
             <button v-if="unlockAllUnlocked" class="danger" @click="unlockAll">解锁全部结局</button>
           </div>
-          <div class="mod-note">修改器只影响详细版本机存档与结局册，不改动简单版进度。</div>
+          <div class="mod-note">修改器只影响完整版本机存档与结局册，不改动简单版进度。</div>
         </template>
         <button class="btn" style="width:100%;margin-top:12px;" @click="showModifier = false">关闭</button>
       </div>
@@ -1371,7 +1482,7 @@ onBeforeUnmount(() => {
     <!-- 重开确认 -->
     <div v-if="showRestart" class="overlay" @click.self="showRestart = false">
       <div class="mod-card" style="max-width:340px;">
-        <div class="mod-head"><b>重新开始详细版</b></div>
+        <div class="mod-head"><b>重新开始完整版</b></div>
         <p class="mod-note" style="margin-top:10px;">当前进度会清空，已解锁结局保留。确定吗？</p>
         <div class="mod-row" style="margin-top:14px;">
           <button class="btn ghost" @click="showRestart = false">取消</button>
@@ -1383,7 +1494,7 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.detail-root { padding-bottom: 8px; }
+.detail-root { padding-bottom: 84px; }
 .detail-tip {
   position: fixed;
   left: 50%;
@@ -1451,6 +1562,7 @@ onBeforeUnmount(() => {
 .tag.warn { background: #fef3c7; color: #92400e; }
 .tag.gold { background: #fef3c7; color: #92400e; }
 .tag.danger { background: #fee2e2; color: #991b1b; }
+.tag.good { background: #ecfdf5; color: #047857; }
 .year-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .year-btn { padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: inherit; font-size: 12px; cursor: pointer; transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease; }
 .year-btn:hover { transform: translateY(-1px); border-color: var(--primary); }
@@ -1461,7 +1573,9 @@ onBeforeUnmount(() => {
 .detail-foot { padding: 14px 6px 4px; text-align: center; font-size: 11px; color: var(--text-light); line-height: 1.8; }
 .detail-progress { height: 6px; border-radius: 6px; background: var(--bar); overflow: hidden; margin-top: 2px; }
 .detail-progress i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #1b66c9, #38bdf8); transition: width 0.25s; }
-.detail-hud { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 11px; color: var(--text-light); }
+.detail-hud { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 2px 12px; margin-top: 7px; font-size: 11px; color: var(--text-light); }
+.detail-hud span:last-child { margin-left: auto; }
+.detail-hud span:first-child { white-space: nowrap; }
 .detail-hud em { font-style: normal; color: var(--text-sub); }
 .semester-tip { margin-top: 6px; padding: 7px 10px; border-radius: 9px; background: var(--soft-fg); border: 1px solid var(--border); font-size: 10px; color: var(--text-sub); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .link-btn { border: none; background: none; color: var(--primary); font-family: inherit; font-size: 10px; cursor: pointer; text-decoration: underline; padding: 0; }
@@ -1469,10 +1583,21 @@ onBeforeUnmount(() => {
 .da-row { display: grid; grid-template-columns: 20px 34px 1fr 26px; align-items: center; gap: 7px; row-gap: 1px; }
 .da-ico { font-size: 13px; }
 .da-name { font-size: 11px; color: var(--text-sub); }
-.da-track { height: 6px; border-radius: 999px; background: var(--bar); overflow: hidden; }
+.da-track { position: relative; height: 6px; border-radius: 999px; background: var(--bar); overflow: hidden; }
 .da-track i { display: block; height: 100%; border-radius: 999px; transition: width 0.3s; }
+.da-tick { position: absolute; top: 0; width: 1px; height: 100%; background: var(--card); opacity: 0.9; transform: translateX(-0.5px); }
 .da-row b { font-size: 12px; text-align: right; }
-.da-note { grid-column: 2 / -1; font-size: 9px; line-height: 1.4; color: var(--text-light); }
+.da-note { grid-column: 2 / -1; font-size: 9px; line-height: 1.4; color: var(--text-light); font-weight: 700; opacity: 0.88; }
+.money-line { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
+.ml-label { font-size: 10px; font-weight: 800; color: var(--text-sub); white-space: nowrap; }
+.ml-track { position: relative; height: 7px; border-radius: 999px; background: var(--bar); overflow: hidden; }
+.ml-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #fbbf24); transition: width 0.3s; }
+.ml-track b { position: absolute; top: 0; width: 1px; height: 100%; background: var(--card); opacity: 0.9; }
+.ml-note { font-size: 9px; color: var(--text-light); white-space: nowrap; }
+.review-warning { margin-top: 10px; padding: 9px 11px; border-radius: 9px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 11px; line-height: 1.7; }
+.ac-aftermath { margin-top: 12px; padding: 13px; border-radius: 12px; background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(245, 158, 11, 0.1)), var(--soft-fg); border: 1px solid var(--border); }
+.ac-aftermath b { font-size: 13px; }
+.ac-aftermath p { margin: 6px 0 0; font-size: 12px; line-height: 1.8; color: var(--text-sub); }
 .status-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .status-badge { padding: 3px 8px; border-radius: 999px; font-size: 9px; font-weight: 700; border: 1px solid var(--border); background: var(--soft-fg); color: var(--text-sub); }
 .status-badge.danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
@@ -1677,6 +1802,8 @@ onBeforeUnmount(() => {
 .event-card.tone-calendar::before { background: linear-gradient(90deg, #f59e0b, #fbbf24, #38bdf8); }
 .event-card.tone-nostalgia { background: linear-gradient(180deg, rgba(139, 92, 246, 0.07), transparent 42%), var(--card); }
 .event-card.tone-nostalgia::before { background: linear-gradient(90deg, #8b5cf6, #f472b6); }
+.event-card.tone-tour { background: linear-gradient(180deg, rgba(6, 182, 212, 0.08), transparent 42%), var(--card); }
+.event-card.tone-tour::before { background: linear-gradient(90deg, #06b6d4, #38bdf8, #f59e0b); }
 .event-card.tone-legend { background: linear-gradient(180deg, rgba(239, 68, 68, 0.07), transparent 42%), var(--card); }
 .event-card.tone-legend::before { background: linear-gradient(90deg, #dc2626, #f97316); }
 .event-card.tone-egg { background: linear-gradient(180deg, rgba(245, 158, 11, 0.08), transparent 42%), var(--card); }
@@ -1767,7 +1894,11 @@ onBeforeUnmount(() => {
   .ending-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .detail-toolbar .btn { min-width: 60px; }
   .detail-hud { flex-direction: column; gap: 3px; }
+  .detail-hud span:last-child { margin-left: 0; }
   .guide-card { padding: 14px; }
   .guide-head { flex-direction: column; }
 }
+
+/* 完整版属性行在右下角，避免全站智能体悬浮球遮挡数值；底部导航仍有智能体入口。 */
+:global(.cd-fab) { display: none !important; }
 </style>

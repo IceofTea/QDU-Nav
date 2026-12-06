@@ -1,5 +1,5 @@
 /**
- * 青大奇遇记 · 详细版基础数据
+ * 青大奇遇记 · 完整版基础数据
  * ---------------------------------------------------------------------------
  * 专业 / 入学年级 / 8 学期结构 / 属性定义。
  * 专业校区与博士点按青岛大学官网、QDU-Wiki 学院页公开信息整理；
@@ -11,7 +11,9 @@ export const DETAIL_ATTRS = [
   { k: 'social', n: '社交', e: '🤝', c: '#b45309' },
   { k: 'body', n: '体力', e: '🏃', c: '#0f766e' },
   { k: 'mind', n: '心态', e: '🌤️', c: '#7c3aed' },
-  { k: 'skill', n: '技能', e: '🛠️', c: '#b63a46' }
+  { k: 'skill', n: '技能', e: '🛠️', c: '#b63a46' },
+  { k: 'experience', n: '阅历', e: '🧭', c: '#0891b2' },
+  { k: 'anxiety', n: '焦虑', e: '😰', c: '#be123c' }
 ]
 
 export const DETAIL_MAJORS = [
@@ -208,31 +210,31 @@ export const DETAIL_YEARS = [
   {
     id: 2019, label: '2019 级', span: '2019–2023', nostalgia: true,
     note: '大一下遇到疫情，核酸、网课、封校、解封全赶上了；毕业时生活已慢慢回正。',
-    events: ['nostalgia_nucleic', 'nostalgia_online', 'nostalgia_lockdown', 'nostalgia_unlock']
+    events: ['nostalgia_nucleic', 'nostalgia_online', 'nostalgia_lockdown', 'nostalgia_unlock', 'tour_shilaoren']
   },
   {
     id: 2020, label: '2020 级', span: '2020–2024', nostalgia: true,
     note: '高考延期一个月，戴着口罩入学；大学前两年和核酸、健康码深度绑定。',
-    events: ['nostalgia_gaokao', 'nostalgia_nucleic', 'nostalgia_lockdown', 'nostalgia_unlock']
+    events: ['nostalgia_gaokao', 'nostalgia_nucleic', 'nostalgia_lockdown', 'nostalgia_unlock', 'tour_shilaoren']
   },
   {
     id: 2021, label: '2021 级', span: '2021–2025', nostalgia: true,
-    note: '核酸常态化、封校与解封都经历；大四赶上 7566 台空调安装，宿舍终于全覆盖。',
-    events: ['nostalgia_nucleic', 'nostalgia_online', 'nostalgia_unlock', 'nostalgia_ac']
+    note: '核酸常态化、封校与解封都经历；大四时听说要装空调，2025 年 9 月正式安装时已经毕业。考研本校留下的研究生才吹上，其他人只能在群里吐槽。',
+    events: ['nostalgia_nucleic', 'nostalgia_online', 'nostalgia_unlock', 'nostalgia_ac_wait', 'nostalgia_ac_grad', 'tour_shilaoren']
   },
   {
     id: 2022, label: '2022 级', span: '2022–2026', nostalgia: true,
-    note: '入学不久就封校，年末迎来解封；大学四年从特殊时期慢慢回到日常。',
-    events: ['nostalgia_nucleic', 'nostalgia_lockdown', 'nostalgia_unlock', 'nostalgia_ac']
+    note: '入学不久就封校，年末迎来解封；大四上终于等到 7566 台空调装进宿舍。',
+    events: ['nostalgia_nucleic', 'nostalgia_lockdown', 'nostalgia_unlock', 'nostalgia_ac', 'tour_shilaoren']
   },
   {
     id: 2023, label: '2023 级', span: '2023–2027', nostalgia: false,
-    note: '后疫情入学，社团、实习、比赛全面恢复；AI 热潮正撞上大学四年。',
+    note: '后疫情入学，社团、实习、比赛全面恢复；大三赶上宿舍空调全覆盖。',
     events: ['now_ai', 'now_subway', 'now_ac']
   },
   {
     id: 2024, label: '2024 级', span: '2024–2028', nostalgia: false,
-    note: '新宿舍建设推进，AI 工具进课堂；你赶上了最正常又最不普通的一届。',
+    note: '新宿舍建设推进，AI 工具进课堂；大二时宿舍装上了空调。',
     events: ['now_ai', 'now_dorm_build', 'now_ac']
   },
   {
@@ -243,14 +245,14 @@ export const DETAIL_YEARS = [
 ]
 
 export const DETAIL_STAGES = [
-  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'legend_bxs_2021', 'nostalgia_early_holiday'] },
+  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'legend_bxs_2021', 'nostalgia_early_holiday', 'now_ac'] },
   { i: 2, label: '大一下', short: '大一小下', fixed: ['s1_final', 's1_dorm', 'nostalgia_makeup_exam'] },
-  { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major', 'nostalgia_early_holiday'] },
+  { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major', 'nostalgia_early_holiday', 'now_ac'] },
   { i: 4, label: '大二下', short: '大二小下', fixed: ['s2_contest', 's2_love', 'nostalgia_makeup_exam'] },
-  { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future', 'nostalgia_early_holiday'] },
+  { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future', 'nostalgia_early_holiday', 'now_ac'] },
   { i: 6, label: '大三下', short: '大三小下', fixed: ['s3_pressure', 's3_choice', 'nostalgia_makeup_exam'] },
-  { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job', 'nostalgia_early_holiday'] },
-  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4_trip', 's4_grad', 'nostalgia_makeup_exam'] }
+  { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job', 'nostalgia_early_holiday', 'nostalgia_ac_wait', 'nostalgia_ac'] },
+  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4_trip', 's4_grad', 'nostalgia_makeup_exam', 'nostalgia_ac_grad'] }
 ]
 
 export const DETAIL_TOTAL_STAGES = DETAIL_STAGES.length

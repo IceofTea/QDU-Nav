@@ -1,9 +1,9 @@
 /**
- * 青大奇遇记 · 详细版结局与延长路线
+ * 青大奇遇记 · 完整版结局与延长路线
  * ---------------------------------------------------------------------------
- * 毕业去向 25 + 校园彩蛋 9 + 错误结局 6 + 延长路线 6 = 46 个详细版结局。
+ * 毕业去向 25 + 校园彩蛋 10 + 错误结局 7 + 延长路线 6 = 48 个完整版结局。
  * 彩蛋只在主结局为「普通 / 爱情」时触发，避免抢走职业与升学结局。
- * 错误结局由校园传说事件直接触发，不参与毕业判定。
+ * 错误结局由校园传说 / 新生骗局事件直接触发，不参与毕业判定。
  * 读博本校需专业具备博士点 / 博士专业学位 / 可跨方向（见 adventureMajors.js）。
  */
 import { majorById, phdEligible } from './adventureMajors.js'
@@ -44,6 +44,7 @@ export const DETAIL_ENDINGS = [
   { id: 'end_ac', group: 'egg', emoji: '❄️', title: '空调守护者', desc: '2025 年，7566 台空调装进宿舍。你帮师傅递工具、在群里直播进度、教室友清洗滤网。毕业后你租的房子没有空调，你第一次怀念起宿舍的 26 度。', hint: '参与空调安装，并普通毕业' },
   { id: 'end_typhoon', group: 'egg', emoji: '🌪️', title: '台风逆行者', desc: '台风天你冲出去拍视频，被风吹得站不稳，还坚持录完了双子楼。视频在校园墙火了，评论区一半说「勇士」，一半说「不要命」。你回了一句：青春就这一次。', hint: '台风天出去拍视频，并普通毕业' },
   { id: 'end_lucky', group: 'egg', emoji: '🍀', title: '青大锦鲤', desc: '你蒙对过不会的题，抽中过校园墙一等奖，还在食堂遇到过阿姨多打一勺。毕业时室友说：「以后买彩票记得带我们。」你笑着说：运气也是实力的一部分。', hint: '触发锦鲤事件，并普通毕业' },
+  { id: 'end_traveler', group: 'egg', emoji: '🗺️', title: '青岛旅行家', desc: '中山公园的樱花、石老人的日出、五四广场的灯光、崂山的雾、海军节的舰艇，你都去看过。毕业时你给学弟学妹留了一份《青岛周末出走指南》，扉页写着：大学不只在教室。', hint: '阅历 80+、心态 70+，并普通毕业' },
 
   { id: 'end_bxs', group: 'bad', emoji: '🚨', title: '小憩之隅的通报', desc: '你成了通报里那个不具名的「某同学」。具体发生了什么，校园墙上的版本越传越离谱；你只记得那晚博学楼的灯很亮，走廊很长。', hint: '2021 级工科、大一上、11 月 3 日晚上，去博学楼小憩之隅。' },
   { id: 'end_hongyuan', group: 'bad', emoji: '🌊', title: '泓园漂流记', desc: '你踩着拖鞋走进那片反光的「水」里，三秒后就知道那绝对不是雨水。那天晚上你洗了三遍澡，室友把你的鞋供在了阳台。多年后，泓园下水道仍是你们宿舍的禁词。', hint: '泓园暴雨天，别蹚那滩颜色不对的水。' },
@@ -51,6 +52,7 @@ export const DETAIL_ENDINGS = [
   { id: 'end_cheat', group: 'bad', emoji: '📝', title: '诚信危机', desc: '监考老师在你旁边停了很久。你手心的公式被汗糊成一片，最后什么都没看清。处分下来那天，你才明白有些捷径其实是最远的路。', hint: '考试周有人递来「一起」的邀请。' },
   { id: 'end_scam', group: 'bad', emoji: '📱', title: '刷单陷阱', desc: '99 元之后是 299 元，再之后是「操作失败，需要解冻」。你终于意识到被骗，去派出所做了笔录。回学校的路上，你把反诈宣传单看了很久。', hint: '日入三百、先交押金——你懂的。' },
   { id: 'end_fish', group: 'bad', emoji: '🎣', title: '剑湖垂钓者', desc: '鱼没钓到，检讨先到了。保安把你们带到值班室，学院通报里写着「擅自垂钓」。室友笑了你四年：剑湖的鱼，也是青大的编制。', hint: '剑湖的鱼不能钓，保安的巡逻车会来。' },
+  { id: 'end_pen', group: 'bad', emoji: '🖊️', title: '卖笔风波', desc: '你跟着「创业学长」扫楼卖笔，一盒成本 20 元，卖 120 元。第三天，辅导员在群里发了通报：有人冒充学生推销，已移交保卫处。你的名字出现在谈话记录里，创业梦停在了大一。', hint: '新生宿舍里「支持创业」的笔，可能不是学长。' },
 
   { id: 'end_grad_self', group: 'extended', emoji: '🎓', title: '本校研究生毕业', desc: '你在青大读完硕士，熟悉得像个老教师。食堂阿姨都认识你，剑湖的鸭子换了几代。毕业时你穿着硕士服在浮山脚下拍照，忽然觉得，这七年过得真快。', hint: '延长路线：本校读研后就业' },
   { id: 'end_phd_done', group: 'extended', emoji: '📜', title: '本校博士毕业', desc: '你在青大拿到博士学位。论文致谢里写了导师、同门、食堂和剑湖。答辩通过那天，你没有想象中激动，只是去仁园吃了一顿烤鸭饭。', hint: '延长路线：本校读博毕业' },
@@ -76,6 +78,8 @@ export const DETAIL_EGG_TITLES = [
   { flag: 'library_music', emoji: '🎵', title: '闭馆音乐收藏家' },
   { flag: 'covid_captain', emoji: '😷', title: '核酸队长' },
   { flag: 'ac_helper', emoji: '❄️', title: '空调守护者' },
+  { flag: 'ac_wish', emoji: '🙏', title: '空调许愿人' },
+  { flag: 'ac_photo', emoji: '📸', title: '空调绝缘体' },
   { flag: 'typhoon_chaser', emoji: '🌪️', title: '台风逆行者' },
   { flag: 'lucky_fish', emoji: '🍀', title: '青大锦鲤' },
   { flag: 'love', emoji: '💞', title: '校园恋爱选手' },
@@ -110,7 +114,20 @@ export const DETAIL_EGG_TITLES = [
   { flag: 'grad_fake_ticket', emoji: '🚫', title: '假票受害者' },
   { flag: 'grad_exposed', emoji: '😅', title: '校园墙当事人' },
   { flag: 'grad_friend_bring', emoji: '🤝', title: '被朋友带进场' },
-  { flag: 'grad_live', emoji: '📺', title: '毕业典礼云观众' }
+  { flag: 'grad_live', emoji: '📺', title: '毕业典礼云观众' },
+  { flag: 'run_self', emoji: '🏃', title: '校园跑达人' },
+  { flag: 'pen_aware', emoji: '🖊️', title: '反推销达人' },
+  { flag: 'quilt_smart', emoji: '🛏️', title: '被子质检员' },
+  { flag: 'card_report', emoji: '📱', title: '校园卡守护者' },
+  { flag: 'tutor', emoji: '🧑‍🏫', title: '家教老师' },
+  { flag: 'student_union', emoji: '🏛️', title: '学生会干事' },
+  { flag: 'union_side', emoji: '💼', title: '学生会外快' },
+  { flag: 'money_saver', emoji: '🪙', title: '省钱达人' },
+  { flag: 'cherry_blossom', emoji: '🌸', title: '樱花限定' },
+  { flag: 'navy_day', emoji: '⚓', title: '海军节观众' },
+  { flag: 'shilaoren_witness', emoji: '🌊', title: '石老人见证者' },
+  { flag: 'laoshan_hike', emoji: '⛰️', title: '崂山登顶' },
+  { flag: 'skip_sea', emoji: '🌅', title: '逃课看海' }
 ]
 
 export const DETAIL_ENDING_IDS = DETAIL_ENDINGS.map((e) => e.id)
@@ -146,7 +163,9 @@ export function resolveDetailEnding(state) {
   const isMajor = (...ids) => ids.includes(major.id)
 
   if (a.study < 25 && a.mind < 45) return 'end_dropout'
+  if (a.anxiety >= 90 && a.mind < 50) return 'end_dropout'
   if (a.study < 35 || (has('failed_course') && a.study < 50)) return 'end_delay'
+  if (a.anxiety >= 80 && a.study < 50) return 'end_delay'
 
   if (a.study >= 85 && a.social >= 85 && a.body >= 85 && a.mind >= 85 && a.skill >= 85 && research >= 55) {
     return 'end_legend'
@@ -176,6 +195,7 @@ export function resolveDetailEnding(state) {
   if (isMajor('music') && a.skill >= 62) return 'end_artist'
   if (has('love') && a.mind >= 70 && a.social >= 65) return 'end_love'
   if (has('comeback') && a.study < 60 && a.mind >= 70) return 'end_comeback'
+  if (a.experience >= 80 && a.mind >= 70) return 'end_traveler'
 
   const egg = pickEgg(f)
   if (egg) return egg
