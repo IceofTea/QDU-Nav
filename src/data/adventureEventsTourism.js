@@ -1,5 +1,5 @@
 /**
- * 青大奇遇记 · 完整版「青岛城市探索」随机事件
+ * 青大模拟器 · 完整版「青岛城市探索」随机事件
  * ---------------------------------------------------------------------------
  * 中山公园樱花、五四广场、石老人海蚀柱、海军节、栈桥八大关、崂山、台东夜市。
  * 主要提升心态 / 阅历，消耗生活费；部分事件按学期与真实年份触发。
@@ -7,7 +7,7 @@
 
 export const DETAIL_TOURISM_EVENTS = [
   {
-    id: 'tour_cherry', stage: [2, 4, 6, 8], weight: 5, tags: ['tourism', 'life', 'mind'],
+    id: 'tour_cherry', stage: [2, 4, 6, 8], month: [1, 2], weight: 5, tags: ['tourism', 'life', 'mind'],
     title: '中山公园的樱花',
     text: '清明前后，中山公园的樱花开了。地铁 3 号线挤满了去看花的人，朋友圈开始被粉色刷屏。室友说：「再不去就谢了。」',
     choices: [
@@ -27,7 +27,7 @@ export const DETAIL_TOURISM_EVENTS = [
     ]
   },
   {
-    id: 'tour_shilaoren', stage: [1, 3, 5, 7], weight: 6, tags: ['nostalgia', 'tourism', 'calendar'],
+    id: 'tour_shilaoren', stage: [1, 3, 5, 7], month: [2], weight: 6, tags: ['nostalgia', 'tourism', 'calendar'],
     req: { yearMin: 2019, yearMax: 2022, calendarYear: 2022 },
     title: '石老人海蚀柱',
     text: '2022 年 10 月 3 日凌晨 4 点 10 分左右，石老人海蚀柱坍塌了。你早上醒来，手机里全是那张「老人不见了」的照片。宿舍群沉默了很久，有人说还没去看过。',
@@ -38,7 +38,7 @@ export const DETAIL_TOURISM_EVENTS = [
     ]
   },
   {
-    id: 'tour_navy_day', stage: [2, 4, 6, 8], weight: 4, tags: ['tourism', 'life', 'social'],
+    id: 'tour_navy_day', stage: [2, 4, 6, 8], month: [2], weight: 4, tags: ['tourism', 'life', 'social'],
     req: { yearMin: 2022 },
     title: '海军节舰艇开放日',
     text: '4 月下旬，青岛港的舰艇开放日开放预约。宿舍群里有人定了三个闹钟，有人已经在研究参观路线。预约名额几分钟就没了，海风里全是兴奋的讨论。',
@@ -49,7 +49,7 @@ export const DETAIL_TOURISM_EVENTS = [
     ]
   },
   {
-    id: 'tour_zhanqiao', stage: [1, 2, 3, 4], weight: 3, tags: ['tourism', 'life', 'mind'],
+    id: 'tour_zhanqiao', stage: [1, 2, 3, 4], month: [1, 3, 4], weight: 3, tags: ['tourism', 'life', 'mind'],
     title: '栈桥的海鸥',
     text: '冬天的栈桥挤满了喂海鸥的人。你买了一袋面包，刚伸出手，一只海鸥就俯冲下来，把面包叼走了。旁边的游客笑出了声。',
     choices: [

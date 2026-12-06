@@ -1,7 +1,7 @@
-<!-- @模块：src/views/Adventure.vue —— 青大奇遇记 · 文字冒险 -->
+<!-- @模块：src/views/Adventure.vue —— 青大模拟器 · 文字冒险 -->
 <script setup>
 /**
- * 青大奇遇记（贴吧小应用「游戏角」移植版）
+ * 青大模拟器（贴吧小应用「游戏角」移植版）
  * - 简单版：4 章 16 个决策节点 + 12 种结局，选择改变学业/社交/体力/心态
  * - 完整版：8–10 学期 / 14 专业 / 8 个入学年级 / 56 个结局 / 120+ 事件，见 DetailGame.vue
  * - 进度与结局册仅存本机 localStorage，无后端、无云同步
@@ -139,7 +139,7 @@ async function shareEnding() {
   })
   try {
     if (navigator.share) {
-      await navigator.share({ title: '青大奇遇记 · ' + n.title, text })
+      await navigator.share({ title: '青大模拟器 · ' + n.title, text })
       return
     }
   } catch {

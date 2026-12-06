@@ -1,7 +1,7 @@
-<!-- @模块：src/components/adventure/DetailGame.vue —— 青大奇遇记 · 完整版 -->
+<!-- @模块：src/components/adventure/DetailGame.vue —— 青大模拟器 -->
 <script setup>
 /**
- * 完整版：8–10 学期 / 14 专业 / 8 个入学年级 / 120+ 事件池 / 56 个结局。
+ * 青大模拟器：8–10 学期 / 14 专业 / 8 个入学年级 / 120+ 事件池 / 56 个结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
  * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
@@ -17,7 +17,14 @@ import {
   DETAIL_ATTRS, majorById, yearById, phdLabel, masterLabel, phdEligible,
   stagesForMajor, totalStagesFor
 } from '../../data/adventureMajors.js'
-import { drawSemesterEvents, redrawRandomEvents, eventById } from '../../data/adventureEvents.js'
+import { drawMonthEvents, redrawRandomEvents, eventById } from '../../data/adventureEvents.js'
+import {
+  monthMeta, totalMonthsFor, allowanceFor, fixedCostFor, budgetPlansFor,
+  MONTHS_PER_TERM, licenseStepFor, MONTH_LABELS,
+  ECONOMY, TERM_SCHOLARSHIPS, YEAR_SCHOLARSHIPS,
+  startupBonusFor, dormFeeFor, loanArrivalFor, semesterCompAfter,
+  examScoreFor, examRankFor
+} from '../../data/adventureMonths.js'
 import {
   DETAIL_ENDINGS, DETAIL_ENDING_GROUPS, DETAIL_EGG_TITLES,
   detailEndingById, resolveDetailEnding, DETAIL_EXTENDED_ROUTES, resolveExtendedEnding,
@@ -37,6 +44,15 @@ const props = defineProps({
   standalone: { type: Boolean, default: false }
 })
 const emit = defineEmits(['back'])
+
+const THEME_KEY = 'qdu_adv_theme'
+const isDark = ref(false)
+function toggleTheme() {
+  const dark = !document.body.classList.contains('dark')
+  document.body.classList.toggle('dark', dark)
+  isDark.value = dark
+  try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light') } catch { /* noop */ }
+}
 
 const STATE_KEY = 'qdu_adv_detail_v1'
 const SLOT_KEY = 'qdu_adv_detail_slot_v1'
@@ -116,18 +132,24 @@ function defaultGraduation() {
 
 function defaultState() {
   return {
-    version: 1,
+    version: 2,
     phase: 'config',
     majorId: 'cs',
     year: 2022,
     gender: 'male',
     stage: 1,
+    month: 1,
+    absMonth: 1,
     attrs: { study: 40, social: 40, body: 40, mind: 50, skill: 40, experience: 10, anxiety: 20 },
     money: 1500,
     research: 0,
     flags: [],
     seen: [],
     log: [],
+    ledger: [],
+    monthStartAttrs: null,
+    monthStartMoney: 1500,
+    budgetNote: '',
     queue: [],
     currentIndex: 0,
     resultNote: '',
@@ -137,6 +159,19 @@ function defaultState() {
     extendedRoute: '',
     extendedStage: 0,
     extendedLog: [],
+    license: { step: 0, passed: false, fails: 0 },
+    loan: false,
+    loanDebt: 0,
+    comprehensive: 40,
+    volunteerHours: 0,
+    scholarships: [],
+    termScholarship: null,
+    yearScholarship: null,
+    termExam: null,
+    lastVolunteer: 0,
+    rewardsSettled: false,
+    dormCookMonths: 0,
+    dormRaids: 0,
     started: false,
     modUsed: false
   }
@@ -162,6 +197,8 @@ function loadState() {
   const base = defaultState()
   const saved = getJson(STATE_KEY, null)
   if (!saved || typeof saved !== 'object') return base
+  // v1 是按学期推进的旧存档，无法精确映射到月度时间线；只保留图鉴，进度从头开始。
+  if (Number(saved.version) < 2) return base
   return {
     ...base,
     ...saved,
@@ -171,7 +208,18 @@ function loadState() {
     log: Array.isArray(saved.log) ? saved.log : [],
     queue: Array.isArray(saved.queue) ? saved.queue : [],
     graduation: { ...defaultGraduation(), ...(saved.graduation || {}) },
-    extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : []
+    license: { step: 0, passed: false, fails: 0, ...(saved.license || {}) },
+    ledger: Array.isArray(saved.ledger) ? saved.ledger : [],
+    month: Math.min(MONTHS_PER_TERM, Math.max(1, Number(saved.month) || 1)),
+    absMonth: Number(saved.absMonth) || ((Number(saved.stage) || 1) - 1) * MONTHS_PER_TERM + (Math.min(MONTHS_PER_TERM, Math.max(1, Number(saved.month) || 1))),
+    monthStartAttrs: saved.monthStartAttrs || null,
+    monthStartMoney: saved.monthStartMoney == null ? Number(saved.money) || 0 : Number(saved.monthStartMoney),
+    extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : [],
+    scholarships: Array.isArray(saved.scholarships) ? saved.scholarships : [],
+    loan: !!saved.loan,
+    loanDebt: Number(saved.loanDebt) || 0,
+    comprehensive: Number(saved.comprehensive) || 40,
+    volunteerHours: Number(saved.volunteerHours ?? saved.termVolunteer) || 0
   }
 }
 
@@ -182,6 +230,7 @@ const classicEndings = ref(Array.isArray(getJson(CLASSIC_KEY, [])) ? getJson(CLA
 const selectedMajor = ref(state.value.majorId || 'cs')
 const selectedYear = ref(state.value.year || 2022)
 const selectedGender = ref(state.value.gender || 'male')
+const selectedLoan = ref(!!state.value.loan)
 const showGenderTip = ref(false)
 const showExtendConfirm = ref(false)
 const bookGroup = ref('graduate')
@@ -216,17 +265,25 @@ const stages = computed(() => stagesForMajor(state.value.majorId))
 const totalStages = computed(() => totalStagesFor(state.value.majorId))
 const stageCfg = computed(() => stages.value[state.value.stage - 1] || stages.value[0])
 const progress = computed(() => {
-  const inner = state.value.queue.length ? state.value.currentIndex / state.value.queue.length : 0
-  return Math.min(100, Math.round(((state.value.stage - 1 + inner) / totalStages.value) * 100))
+  const total = totalStages.value * MONTHS_PER_TERM
+  const inner = state.value.queue.length
+    ? Math.min(1, (state.value.currentIndex + (state.value.resultNote ? 0.5 : 0)) / state.value.queue.length)
+    : (phase.value === 'month' ? 1 : 0)
+  const abs = (state.value.stage - 1) * MONTHS_PER_TERM + (state.value.month || 1) - 1
+  return Math.min(100, Math.round(((abs + inner) / total) * 100))
 })
+const monthInfo = computed(() => monthMeta(state.value))
 const termLabel = computed(() => {
   const y = Number(state.value.year) + Math.floor(state.value.stage / 2)
-  return y + ' 年 ' + (state.value.stage % 2 === 1 ? '秋' : '春')
+  return y + ' 年 ' + (state.value.stage % 2 === 1 ? '秋' : '春') + ' · ' + monthInfo.value.label
 })
 const currentEvent = computed(() => eventById(state.value.queue[state.value.currentIndex]))
 const eventToneClass = computed(() => {
   const tags = currentEvent.value?.tags || []
   if (tags.includes('legend')) return 'tone-legend'
+  if (tags.includes('license')) return 'tone-license'
+  if (tags.includes('vacation')) return 'tone-vacation'
+  if (tags.includes('gala')) return 'tone-gala'
   if (tags.includes('calendar')) return 'tone-calendar'
   if (tags.includes('tourism')) return 'tone-tour'
   if (tags.includes('nostalgia')) return 'tone-nostalgia'
@@ -234,6 +291,139 @@ const eventToneClass = computed(() => {
   return 'tone-main'
 })
 const semesterLog = computed(() => state.value.log.filter((l) => l.stage === state.value.stage))
+const semesterLedger = computed(() => (state.value.ledger || []).filter((l) => l.stage === state.value.stage))
+const semesterNet = computed(() => {
+  const planNet = semesterLedger.value.reduce((s, l) => s + (Number(l.net) || 0), 0)
+  const eventNet = semesterLog.value.reduce((s, l) => s + (Number(l.money) || 0), 0)
+  return planNet + eventNet
+})
+const lifetimeMonths = computed(() => (state.value.ledger || []).length)
+const lifetimePlanNet = computed(() => (state.value.ledger || []).reduce((s, l) => s + (Number(l.net) || 0), 0))
+const lifetimeEventNet = computed(() => (state.value.log || []).reduce((s, l) => s + (Number(l.money) || 0), 0))
+const lifetimeScholarship = computed(() => (state.value.scholarships || []).reduce((s, x) => s + (Number(x.amount) || 0), 0))
+const lifetimeLoanIn = computed(() => (state.value.ledger || []).reduce((s, l) => s + (Number(l.loanIn) || 0), 0))
+const familyTuition = computed(() => Math.ceil(totalStages.value / 2) * ECONOMY.tuition)
+const lifetimeFamily = computed(() => 1500 + (state.value.ledger || []).reduce((s, l) => s + (Number(l.allowance) || 0) + (Number(l.startup) || 0) + (Number(l.income) || 0), 0))
+const lifetimeSpend = computed(() => (state.value.ledger || []).reduce((s, l) => s + (Number(l.tuition) || 0) + (Number(l.dorm) || 0) + (Number(l.fixed) || 0) + (Number(l.spend) || 0), 0))
+const toughestMonth = computed(() => {
+  const list = (state.value.ledger || []).map((l) => {
+    const log = (state.value.log || []).filter((x) => x.stage === l.stage && (x.month || 1) === l.month)
+    const eventNet = log.reduce((s, x) => s + (Number(x.money) || 0), 0)
+    return { ...l, monthNet: (Number(l.net) || 0) + eventNet }
+  })
+  if (!list.length) return null
+  return list.reduce((a, b) => (b.monthNet < a.monthNet ? b : a), list[0])
+})
+const monthLog = computed(() => state.value.log.filter((l) => l.stage === state.value.stage && (l.month || 1) === (state.value.month || 1)))
+const currentLedger = computed(() => (state.value.ledger || []).find((l) => l.stage === state.value.stage && l.month === state.value.month) || null)
+const monthNet = computed(() => (Number(state.value.money) || 0) - (Number(state.value.monthStartMoney) || 0))
+const monthEventMoney = computed(() => monthNet.value - (currentLedger.value?.net || 0))
+const monthDelta = computed(() => {
+  const base = state.value.monthStartAttrs
+  if (!base) return []
+  return DETAIL_ATTRS.map((a) => ({
+    ...a,
+    diff: (Number(state.value.attrs[a.k]) || 0) - (Number(base[a.k]) || 0)
+  })).filter((a) => a.diff !== 0)
+})
+const pendingChips = computed(() => {
+  const p = state.value.pending
+  if (!p) return []
+  const out = []
+  for (const k of Object.keys(p.delta || {})) {
+    const a = DETAIL_ATTRS.find((x) => x.k === k)
+    if (!a || !p.delta[k]) continue
+    const good = k === 'anxiety' ? p.delta[k] < 0 : p.delta[k] > 0
+    out.push({ k, label: a.n, icon: a.e, value: p.delta[k], tone: good ? 'up' : 'down' })
+  }
+  if (p.money) out.push({ k: 'money', label: '生活费', icon: '💰', value: p.money, tone: p.money > 0 ? 'up' : 'down', money: true })
+  if (p.research) out.push({ k: 'research', label: '科研', icon: '🔬', value: p.research, tone: 'up' })
+  if (p.comp) out.push({ k: 'comp', label: '综测', icon: '🧮', value: p.comp, tone: 'up' })
+  if (p.vol) out.push({ k: 'vol', label: '志愿', icon: '🕒', value: p.vol, tone: 'up', text: '+' + p.vol + ' 小时' })
+  if (p.licensePass) out.push({ k: 'license', label: '驾照通过', icon: '🚗', value: 1, tone: 'up', text: '通过' })
+  if (p.licenseFail) out.push({ k: 'licenseFail', label: '驾照挂科', icon: '🚗', value: -1, tone: 'down', text: '挂科' })
+  return out
+})
+const eventResultTone = computed(() => {
+  const chips = pendingChips.value
+  if (!chips.length) return 'tone-neutral'
+  const down = chips.filter((c) => c.tone === 'down').length
+  const up = chips.filter((c) => c.tone === 'up').length
+  if (down > up) return 'tone-bad'
+  if (up > down) return 'tone-good'
+  return 'tone-neutral'
+})
+const monthPlan = computed(() => budgetPlansFor(state.value))
+const monthAllowance = computed(() => allowanceFor(state.value))
+const monthFixed = computed(() => fixedCostFor(state.value))
+const budgetExtra = computed(() => {
+  const startup = startupBonusFor(state.value)
+  const loanIn = state.value.loan && Number(state.value.month) === 1 && Number(state.value.stage) % 2 === 1 ? ECONOMY.loanPerYear : 0
+  const tuition = loanIn ? ECONOMY.tuition : 0
+  const dorm = loanIn ? ECONOMY.dormFee : dormFeeFor(state.value)
+  return { startup, loanIn, tuition, dorm }
+})
+const monthAvailable = computed(() => monthAllowance.value - monthFixed.value + budgetExtra.value.startup + budgetExtra.value.loanIn - budgetExtra.value.tuition - budgetExtra.value.dorm)
+const totalMonthCount = computed(() => totalMonthsFor(totalStages.value))
+const termMonths = computed(() => Array.from({ length: MONTHS_PER_TERM }, (_, i) => i + 1))
+const termMonthLabels = computed(() => (state.value.stage % 2 === 1 ? MONTH_LABELS.fall : MONTH_LABELS.spring))
+const nextMonthLabel = computed(() => {
+  if (state.value.month >= MONTHS_PER_TERM) {
+    return state.value.stage >= totalStages.value ? '毕业结算' : '学期总结'
+  }
+  const labels = termMonthLabels.value
+  return '进入 ' + (labels[state.value.month] || (state.value.month + 1) + ' 月')
+})
+const monthsLeft = computed(() => Math.max(0, totalMonthCount.value - (monthInfo.value.absMonth || 1)))
+const nextMonthInfo = computed(() => {
+  const atTermEnd = state.value.month >= MONTHS_PER_TERM
+  const nextStage = state.value.stage + 1
+  if (atTermEnd && nextStage > totalStages.value) {
+    return { month: MONTHS_PER_TERM, stage: state.value.stage, label: '毕业结算', end: true }
+  }
+  const m = atTermEnd ? 1 : state.value.month + 1
+  const stage = atTermEnd ? Math.min(totalStages.value, nextStage) : state.value.stage
+  const labels = stage % 2 === 1 ? MONTH_LABELS.fall : MONTH_LABELS.spring
+  return { month: m, stage, label: labels[m - 1], end: false }
+})
+const nextAllowance = computed(() => allowanceFor({ ...state.value, month: nextMonthInfo.value.month, stage: nextMonthInfo.value.stage }))
+const nextFixed = computed(() => fixedCostFor({ ...state.value, month: nextMonthInfo.value.month, stage: nextMonthInfo.value.stage }))
+const monthIncome = computed(() => (Number(currentLedger.value?.allowance) || 0) + (Number(currentLedger.value?.startup) || 0) + (Number(currentLedger.value?.loanIn) || 0) + (Number(currentLedger.value?.income) || 0) + Math.max(0, monthEventMoney.value))
+const monthExpense = computed(() => (Number(currentLedger.value?.tuition) || 0) + (Number(currentLedger.value?.dorm) || 0) + (Number(currentLedger.value?.fixed) || 0) + (Number(currentLedger.value?.spend) || 0) + Math.max(0, -monthEventMoney.value))
+const monthIncomeRatio = computed(() => {
+  const total = monthIncome.value + monthExpense.value
+  return total ? Math.round((monthIncome.value / total) * 100) : 50
+})
+function planNet(plan) {
+  const b = budgetExtra.value
+  return (Number(monthAllowance.value) || 0) + b.startup + b.loanIn + (Number(plan?.income) || 0)
+    - b.tuition - b.dorm - (Number(monthFixed.value) || 0) - (Number(plan?.cost) || 0)
+}
+function planAfter(plan) {
+  return (Number(state.value.money) || 0) + planNet(plan)
+}
+function planAffordable(plan) {
+  return planAfter(plan) >= 0
+}
+const monthDiffOf = (k) => {
+  const item = monthDelta.value.find((a) => a.k === k)
+  return item ? item.diff : 0
+}
+const lastChoice = computed(() => {
+  const log = state.value.log || []
+  return log.length ? (log[log.length - 1].choice || '') : ''
+})
+const moneySettleHint = computed(() => {
+  const m = Number(state.value.money) || 0
+  if (m < 500) return { tone: 'danger', text: '💸 存款低于 500 元：结束本月时焦虑 +3、心态 -1' }
+  if (m >= 5000) return { tone: 'good', text: '💎 存款充足：结束本月时心态 +1' }
+  return null
+})
+const licenseLabel = computed(() => {
+  if (state.value.license?.passed) return '驾照已到手'
+  if (!state.value.flags.includes('license_enrolled')) return '还没报名驾校'
+  return '驾照科目 ' + Math.min(4, (Number(state.value.license?.step) || 0) + 1) + ' / 4'
+})
 const selectedMajorData = computed(() => majorById(selectedMajor.value))
 const selectedYearData = computed(() => yearById(selectedYear.value))
 const hasProgress = computed(() => state.value.started && state.value.queue.length > 0)
@@ -307,7 +497,7 @@ const statusBadges = computed(() => {
   const out = []
   if (Number(state.value.attrs.anxiety) >= 80) out.push({ label: '😰 高压状态', tone: 'danger' })
   if (has('failed_course')) out.push({ label: '📉 挂科待补考', tone: 'danger' })
-  if (Number(state.value.money) < 200) out.push({ label: '💸 生活费紧张', tone: 'danger' })
+  if (Number(state.value.money) < 500) out.push({ label: '💸 生活费紧张', tone: 'danger' })
   if (has('route_baoyan')) out.push({ label: '🏅 保研路线', tone: 'gold' })
   else if (has('route_kaoyan_self') || has('route_kaoyan_out')) out.push({ label: '📖 考研路线', tone: 'gold' })
   if (has('intern_bigco') || has('bigco_offer')) out.push({ label: '💼 大厂实习', tone: 'good' })
@@ -531,8 +721,8 @@ function statNote(k, v) {
     return '科研起步'
   }
   if (k === 'money') {
-    if (n >= 800) return '宽裕'
-    if (n >= 300) return '够用'
+    if (n >= 5000) return '宽裕'
+    if (n >= 1000) return '够用'
     return '紧张'
   }
   return ''
@@ -748,7 +938,17 @@ function setPhase(p) {
   phase.value = p
   state.value.phase = p
   save()
-  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+  if (typeof window !== 'undefined') {
+    window.scrollTo(0, 0)
+    // 贴吧独立版把游戏放在 #game-view 里滚动，window 滚动不足以回到顶部。
+    try {
+      let node = document.querySelector('.detail-root')?.parentElement
+      while (node) {
+        if (node.scrollTop) node.scrollTop = 0
+        node = node.parentElement
+      }
+    } catch { /* DOM 不存在时忽略 */ }
+  }
 }
 function setTip(t) {
   tip.value = t
@@ -775,40 +975,138 @@ function pickGender(g) {
   if (g === 'female') showGenderTip.value = true
 }
 
-function buildQueue() {
-  state.value.queue = drawSemesterEvents({
-    stage: state.value.stage,
-    majorId: state.value.majorId,
-    year: state.value.year,
-    flags: state.value.flags,
-    attrs: state.value.attrs,
-    money: state.value.money,
-    seen: state.value.seen
-  })
+function applyEffects(effects, scale = 1) {
+  const attrs = { ...state.value.attrs }
+  const delta = {}
+  let research = 0
+  for (const k of Object.keys(effects || {})) {
+    if (k === 'research') {
+      research += (Number(effects[k]) || 0) * scale
+      continue
+    }
+    if (k === 'money') continue
+    if (!(k in attrs)) continue
+    const before = Number(attrs[k]) || 0
+    const raw = (Number(effects[k]) || 0) * scale
+    let step = raw > 0 ? Math.max(1, Math.round(raw)) : raw < 0 ? Math.min(-1, Math.round(raw)) : 0
+    // 软上限：高属性继续提升的收益递减，避免一局全 100。
+    if (step > 0) {
+      if (before >= 90) step = Math.max(1, Math.round(step * 0.25))
+      else if (before >= 80) step = Math.max(1, Math.round(step * 0.5))
+    }
+    attrs[k] = clamp(before + step, 0, 100)
+    delta[k] = attrs[k] - before
+  }
+  state.value.attrs = attrs
+  if (research) state.value.research = clamp(Number(state.value.research || 0) + Math.round(research), 0, 100)
+  return { delta, research: Math.round(research) }
+}
+
+function addChoiceFlag(flag) {
+  if (!flag) return
+  if (!state.value.flags.includes(flag)) state.value.flags = state.value.flags.concat([flag])
+}
+
+function beginMonth() {
+  state.value.month = Math.min(MONTHS_PER_TERM, Math.max(1, Number(state.value.month) || 1))
+  state.value.absMonth = (state.value.stage - 1) * MONTHS_PER_TERM + state.value.month
+  state.value.monthStartAttrs = { ...state.value.attrs }
+  state.value.monthStartMoney = Number(state.value.money) || 0
+  state.value.budgetNote = ''
+  state.value.queue = []
   state.value.currentIndex = 0
   state.value.resultNote = ''
   state.value.pending = null
-  save()
+  state.value.rewardsSettled = false
+  setPhase('budget')
 }
 
 function startNew() {
   const m = majorById(selectedMajor.value)
   state.value = {
     ...defaultState(),
-    phase: 'play',
+    phase: 'budget',
     majorId: m.id,
     year: Number(selectedYear.value),
     gender: selectedGender.value,
+    loan: !!selectedLoan.value,
     attrs: newAttrs(m),
-    started: true
+    started: true,
+    month: 1,
+    absMonth: 1
   }
-  phase.value = 'play'
-  buildQueue()
+  phase.value = 'budget'
+  beginMonth()
 }
 
 function continueGame() {
-  if (!state.value.queue.length && state.value.stage <= totalStages.value) buildQueue()
-  setPhase(['review', 'ending', 'graduation', 'extend', 'extendBreak', 'extendEnding'].includes(state.value.phase) ? state.value.phase : 'play')
+  const p = state.value.phase
+  const valid = ['budget', 'play', 'month', 'review', 'ending', 'graduation', 'extend', 'extendBreak', 'extendEnding']
+  if (valid.includes(p)) {
+    if (p === 'play' && !state.value.queue.length && state.value.month <= MONTHS_PER_TERM) beginMonth()
+    else setPhase(p)
+    return
+  }
+  if (state.value.started) beginMonth()
+  else setPhase('config')
+}
+
+/** 月度生活费到账后，先选本月怎么花。 */
+function chooseBudget(i) {
+  if (state.value.resultNote) return
+  const plan = monthPlan.value[i]
+  if (!plan) return
+  const allowance = monthAllowance.value
+  const fixed = monthFixed.value
+  const startup = startupBonusFor(state.value)
+  const loanIn = state.value.loan && Number(state.value.month) === 1 && Number(state.value.stage) % 2 === 1 ? ECONOMY.loanPerYear : 0
+  const tuition = loanIn ? ECONOMY.tuition : 0
+  const dorm = loanIn ? ECONOMY.dormFee : dormFeeFor(state.value)
+  const income = Number(plan.income) || 0
+  const spend = Number(plan.cost) || 0
+  const net = allowance + startup + loanIn + income - tuition - dorm - fixed - spend
+  if ((Number(state.value.money) || 0) + net < 0) {
+    setTip('这个月钱不够，换一个方案，或者先动用一点存款。')
+    return
+  }
+  state.value.money = Math.max(0, (Number(state.value.money) || 0) + net)
+  if (loanIn) {
+    state.value.loanDebt = (Number(state.value.loanDebt) || 0) + ECONOMY.loanPerYear
+  }
+  const { delta, research } = applyEffects(plan.e)
+  addChoiceFlag(plan.f)
+  state.value.ledger = (state.value.ledger || []).concat([{
+    stage: state.value.stage,
+    month: state.value.month,
+    planId: plan.id,
+    title: plan.title,
+    emoji: plan.emoji,
+    allowance,
+    startup,
+    loanIn,
+    tuition,
+    dorm,
+    fixed,
+    income,
+    spend,
+    net,
+    delta,
+    research,
+    note: plan.note
+  }])
+  state.value.budgetNote = plan.emoji + ' ' + plan.title + ' · 本月净变化 ' + (net >= 0 ? '+' : '') + net + ' 元 · ' + plan.note
+  state.value.queue = drawMonthEvents(state.value)
+  if (plan.id === 'cook') {
+    state.value.dormCookMonths = (Number(state.value.dormCookMonths) || 0) + 1
+    const risk = Math.min(0.6, Number(plan.risk || 0.35) + Math.max(0, state.value.dormCookMonths - 1) * 0.03)
+    if (Math.random() < risk) {
+      state.value.queue = state.value.queue.filter((id) => id !== 'dorm_raid').concat(['dorm_raid'])
+    }
+  }
+  state.value.currentIndex = 0
+  state.value.resultNote = ''
+  state.value.pending = null
+  setPhase('play')
 }
 
 function choose(i) {
@@ -816,30 +1114,43 @@ function choose(i) {
   if (!e || state.value.resultNote) return
   const c = e.choices[i]
   if (!c) return
-  const attrs = { ...state.value.attrs }
-  const delta = {}
-  let research = Number(c.research) || 0
-  for (const k of Object.keys(c.e || {})) {
-    if (k === 'research') {
-      research += Number(c.e[k]) || 0
-      continue
-    }
-    if (k === 'money') continue
-    const before = Number(attrs[k]) || 0
-    attrs[k] = clamp(before + Number(c.e[k]), 0, 100)
-    delta[k] = attrs[k] - before
-  }
-  state.value.attrs = attrs
+  const { delta, research } = applyEffects(c.e, 0.6)
+  let totalResearch = research + Math.round((Number(c.research) || 0) * 0.5)
+  if (totalResearch) state.value.research = clamp(Number(state.value.research || 0) + totalResearch, 0, 100)
+  const compGain = Number(c.comp) || 0
+  if (compGain) state.value.comprehensive = clamp(Number(state.value.comprehensive || 30) + compGain, 0, 100)
+  const volGain = Number(c.vol) || 0
+  if (volGain) state.value.volunteerHours = (Number(state.value.volunteerHours) || 0) + volGain
   const money = Number(c.money) || 0
-  if (money) state.value.money = Math.max(0, state.value.money + money)
-  if (research) state.value.research = clamp(state.value.research + research, 0, 100)
-  const flags = state.value.flags.slice()
-  if (c.f && !flags.includes(c.f)) flags.push(c.f)
+  if (money) state.value.money = Math.max(0, Number(state.value.money) + money)
+  if (c.f) addChoiceFlag(c.f)
+  if (String(c.f || '').startsWith('dorm_raid')) state.value.dormRaids = (Number(state.value.dormRaids) || 0) + 1
   if (c.removeFlag) {
     const remove = Array.isArray(c.removeFlag) ? c.removeFlag : [c.removeFlag]
-    state.value.flags = flags.filter((x) => !remove.includes(x))
-  } else {
-    state.value.flags = flags
+    state.value.flags = state.value.flags.filter((x) => !remove.includes(x))
+  }
+  let licensePass = false
+  let licenseFail = false
+  let moneyDelta = money
+  if (c.licenseStep) {
+    const lic = { step: 0, passed: false, fails: 0, ...(state.value.license || {}) }
+    const need = c.licenseNeed || {}
+    const pass = Object.keys(need).every((k) => Number(state.value.attrs[k]) >= Number(need[k]))
+    if (pass) {
+      lic.step = Math.max(Number(lic.step) || 0, Number(c.licenseStep) || 0)
+      licensePass = true
+      if (lic.step >= 4) {
+        lic.passed = true
+        addChoiceFlag('license_done')
+      }
+    } else {
+      lic.fails = (Number(lic.fails) || 0) + 1
+      licenseFail = true
+      state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) + 5, 0, 100)
+      state.value.money = Math.max(0, Number(state.value.money) - 80)
+      moneyDelta -= 80
+    }
+    state.value.license = lic
   }
   if ((e.tags || []).includes('legend')) {
     const legends = meta.value.legends || []
@@ -852,17 +1163,24 @@ function choose(i) {
     state.value.endingId = c.badEnd
     recordEnding(c.badEnd)
   }
-  if (!state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
+  if (!e.repeatable && !state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
+  const note = licenseFail
+    ? (c.failNote || '考试没通过。你在考场外站了一会儿，教练说下次再约。')
+    : c.note
   state.value.log = state.value.log.concat([{
     stage: state.value.stage,
+    month: state.value.month,
+    absMonth: state.value.absMonth,
     eventId: e.id,
     title: e.title,
     choice: c.t,
-    note: c.note,
-    delta
+    note,
+    delta,
+    money: moneyDelta,
+    research: totalResearch
   }])
-  state.value.resultNote = c.note
-  state.value.pending = { delta, money, research }
+  state.value.resultNote = note
+  state.value.pending = { delta, money: moneyDelta, research: totalResearch, comp: compGain, vol: volGain, licensePass, licenseFail }
   if (c.badEnd) state.value.pending.badEnd = c.badEnd
   save()
 }
@@ -878,8 +1196,70 @@ function nextEvent() {
     state.value.pending = null
     save()
   } else {
-    setPhase('review')
+    setPhase('month')
   }
+}
+
+/** 学期末评定：综测增长 + 优秀学生奖学金；春季学期再加国家奖学金/励志/助学金。 */
+function settleSemesterRewards() {
+  const study = Number(state.value.attrs.study) || 0
+  const exam = examScoreFor(state.value)
+  const rank = examRankFor(exam)
+  state.value.termExam = { score: exam, rank: rank.label, tone: rank.tone, note: rank.note }
+  const checkVolunteer = Number(state.value.stage) % 2 === 0
+  const comp = semesterCompAfter(state.value, checkVolunteer, exam)
+  state.value.comprehensive = comp
+  state.value.lastVolunteer = Number(state.value.volunteerHours) || 0
+  const term = TERM_SCHOLARSHIPS.find((s) => exam >= s.minScore && comp >= s.minComp) || null
+  state.value.termScholarship = term
+    ? { id: term.id, name: term.name, amount: term.amount, study, exam, comp }
+    : null
+  if (term) {
+    state.value.money += term.amount
+    state.value.scholarships = (state.value.scholarships || []).concat([{
+      stage: state.value.stage, kind: '学期', id: term.id, name: term.name, amount: term.amount
+    }])
+  }
+  let year = null
+  if (Number(state.value.stage) % 2 === 0) {
+    year = YEAR_SCHOLARSHIPS.find((s) => {
+      if (s.needLoan && !state.value.loan) return false
+      if (s.minScore != null && exam < s.minScore) return false
+      if (s.minComp != null && comp < s.minComp) return false
+      return true
+    }) || null
+  }
+  state.value.yearScholarship = year
+    ? { id: year.id, name: year.name, amount: year.amount, study, exam, comp }
+    : null
+  if (year) {
+    state.value.money += year.amount
+    state.value.scholarships = (state.value.scholarships || []).concat([{
+      stage: state.value.stage, kind: '学年', id: year.id, name: year.name, amount: year.amount
+    }])
+  }
+  if (Number(state.value.stage) % 2 === 0) state.value.volunteerHours = 0
+}
+
+function finishMonth() {
+  // 月末经济结算：存款过少有压力，存款宽裕带来一点心态。
+  const money = Number(state.value.money) || 0
+  if (money < 500) {
+    state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) + 3, 0, 100)
+    state.value.attrs.mind = clamp(Number(state.value.attrs.mind) - 1, 0, 100)
+  } else if (money >= 5000) {
+    state.value.attrs.mind = clamp(Number(state.value.attrs.mind) + 1, 0, 100)
+  }
+  if ((Number(state.value.month) || 1) < MONTHS_PER_TERM) {
+    state.value.month = (Number(state.value.month) || 1) + 1
+    beginMonth()
+    return
+  }
+  if (!state.value.rewardsSettled) {
+    settleSemesterRewards()
+    state.value.rewardsSettled = true
+  }
+  setPhase('review')
 }
 
 function finishSemester() {
@@ -904,8 +1284,9 @@ function finishSemester() {
     attrs.anxiety = clamp(Number(attrs.anxiety) - 8, 0, 100)
   }
   state.value.stage++
-  setPhase('play')
-  buildQueue()
+  state.value.month = 1
+  state.value.absMonth = (state.value.stage - 1) * MONTHS_PER_TERM + 1
+  beginMonth()
 }
 
 function startExtended() {
@@ -1018,14 +1399,18 @@ function loadSlot() {
     log: Array.isArray(saved.log) ? saved.log : [],
     queue: Array.isArray(saved.queue) ? saved.queue : [],
     graduation: { ...defaultGraduation(), ...(saved.graduation || {}) },
+    license: { step: 0, passed: false, fails: 0, ...(saved.license || {}) },
+    ledger: Array.isArray(saved.ledger) ? saved.ledger : [],
+    month: Math.min(MONTHS_PER_TERM, Math.max(1, Number(saved.month) || 1)),
+    absMonth: Number(saved.absMonth) || ((Number(saved.stage) || 1) - 1) * MONTHS_PER_TERM + (Number(saved.month) || 1),
     extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : []
   })
   selectedMajor.value = state.value.majorId || 'cs'
   selectedYear.value = state.value.year || 2022
   selectedGender.value = state.value.gender || 'male'
   phase.value = state.value.phase || 'play'
-  if (phase.value === 'play' && !state.value.queue.length) buildQueue()
-  save()
+  if (phase.value === 'play' && !state.value.queue.length) beginMonth()
+  else save()
   setTip('已读取存档')
 }
 
@@ -1071,21 +1456,13 @@ function redraw() {
     showModifier.value = false
     return
   }
-  state.value.queue = redrawRandomEvents({
-    stage: state.value.stage,
-    majorId: state.value.majorId,
-    year: state.value.year,
-    flags: state.value.flags,
-    attrs: state.value.attrs,
-    money: state.value.money,
-    seen: state.value.seen
-  }, state.value.queue)
+  state.value.queue = redrawRandomEvents(state.value, state.value.queue)
   state.value.currentIndex = 0
   state.value.resultNote = ''
   state.value.pending = null
   save()
   showModifier.value = false
-  setTip('已重抽随机事件')
+  setTip('已重抽本月事件')
 }
 function jumpStage() {
   markMod()
@@ -1098,7 +1475,9 @@ function jumpStage() {
     finishSemester()
   } else {
     state.value.stage++
-    buildQueue()
+    state.value.month = 1
+    state.value.absMonth = (state.value.stage - 1) * MONTHS_PER_TERM + 1
+    beginMonth()
   }
   showModifier.value = false
 }
@@ -1132,7 +1511,102 @@ function pendingText(p) {
   if (d) parts.push(d)
   if (p.money) parts.push('💰 生活费 ' + (p.money > 0 ? '+' : '') + p.money)
   if (p.research) parts.push('🔬 科研 ' + (p.research > 0 ? '+' : '') + p.research)
+  if (p.licensePass) parts.push('🚗 驾照通过')
+  if (p.licenseFail) parts.push('🚗 驾照挂科')
   return parts.join(' · ')
+}
+
+/** 选项下方的轻量预览：让玩家在点之前知道大概会发生什么。 */
+function choiceHint(c) {
+  if (!c) return ''
+  const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能', experience: '阅历', anxiety: '焦虑' }
+  const parts = []
+  for (const k of Object.keys(c.e || {})) {
+    if (k === 'money') continue
+    if (k === 'research') {
+      const n = Math.round((Number(c.e[k]) || 0) * 0.5)
+      if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
+      continue
+    }
+    const raw = (Number(c.e[k]) || 0) * 0.6
+    const n = raw > 0 ? Math.max(1, Math.round(raw)) : raw < 0 ? Math.min(-1, Math.round(raw)) : 0
+    if (!n) continue
+    parts.push((labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
+  }
+  if (c.money) parts.push((c.money > 0 ? '+' : '') + c.money + ' 元')
+  if (c.research) {
+    const n = Math.round((Number(c.research) || 0) * 0.5)
+    if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
+  }
+  if (c.licenseStep) parts.push('驾照科目 ' + c.licenseStep)
+  return parts.join(' · ')
+}
+
+/** 预算卡上的收益预览。 */
+function planHint(plan) {
+  if (!plan) return ''
+  const parts = []
+  for (const k of Object.keys(plan.e || {})) {
+    const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能', experience: '阅历', anxiety: '焦虑' }
+    const n = Number(plan.e[k]) || 0
+    if (n) parts.push((labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
+  }
+  if (plan.income) parts.push('+' + plan.income + ' 元')
+  return parts.join(' · ')
+}
+
+function eventCategory(e) {
+  const tags = e?.tags || []
+  if (tags.includes('legend')) return '校园传说'
+  if (tags.includes('license')) return '驾照'
+  if (tags.includes('vacation')) return '假期'
+  if (tags.includes('gala')) return '晚会'
+  if (tags.includes('tieba')) return '贴吧'
+  if (tags.includes('medical') || tags.includes('clinical')) return '临床'
+  if (tags.includes('calendar')) return '时间线'
+  if (tags.includes('tourism')) return '城市'
+  if (tags.includes('nostalgia')) return '怀旧'
+  if (tags.includes('egg')) return '彩蛋'
+  if (tags.includes('money')) return '生活'
+  return '校园'
+}
+
+function eventMark(e) {
+  const t = e?.tags || []
+  if (t.includes('legend')) return '传说'
+  if (t.includes('gala') || t.includes('license')) return '重要'
+  if (t.includes('story')) return '主线'
+  return ''
+}
+
+function monthLabelOf(m, stage) {
+  const st = Number(stage) || Number(state.value.stage) || 1
+  const labels = st % 2 === 1 ? MONTH_LABELS.fall : MONTH_LABELS.spring
+  return labels[Number(m || 1) - 1] || (Number(m || 1) + ' 月')
+}
+
+function stageLabelOf(stage) {
+  return stages.value[Number(stage) - 1]?.label || ('第 ' + stage + ' 学期')
+}
+
+function eventEmoji(e) {
+  const tags = e?.tags || []
+  if (tags.includes('legend')) return '⚠️'
+  if (tags.includes('license')) return '🚗'
+  if (tags.includes('vacation')) return '🏖️'
+  if (tags.includes('gala')) return '🎉'
+  if (tags.includes('tieba')) return '📣'
+  if (tags.includes('family')) return '🏠'
+  if (tags.includes('love')) return '💞'
+  if (tags.includes('work')) return '💼'
+  if (tags.includes('food')) return '🍜'
+  if (tags.includes('study')) return '📚'
+  if (tags.includes('body')) return '🏃'
+  if (tags.includes('social')) return '🍻'
+  if (tags.includes('tourism')) return '🌊'
+  if (tags.includes('money')) return '💰'
+  if (tags.includes('calendar')) return '📅'
+  return '🎓'
 }
 
 async function shareEnding() {
@@ -1140,7 +1614,7 @@ async function shareEnding() {
   const gradLine = gradState.value.active && gradState.value.title
     ? '毕业典礼：' + gradState.value.title + '\n'
     : ''
-  const text = '我在《青大奇遇记·完整版》解锁了「' + e.title + '」\n' +
+  const text = '我在《青大模拟器》解锁了「' + e.title + '」\n' +
     major.value.name + ' · ' + year.value.label + ' · ' + endingBadge.value + '\n' +
     '学业 ' + state.value.attrs.study + ' · 社交 ' + state.value.attrs.social +
     ' · 体力 ' + state.value.attrs.body + ' · 心态 ' + state.value.attrs.mind +
@@ -1152,13 +1626,13 @@ async function shareEnding() {
     '来青大导航游戏角，把四年读得更细一点。'
   if (typeof window !== 'undefined' && typeof window.__QDU_ADV_SHARE__ === 'function') {
     try {
-      window.__QDU_ADV_SHARE__({ title: '青大奇遇记 · ' + e.title, text })
+      window.__QDU_ADV_SHARE__({ title: '青大模拟器 · ' + e.title, text })
       return
     } catch { /* 宿主不支持时回退到系统分享 */ }
   }
   try {
     if (navigator.share) {
-      await navigator.share({ title: '青大奇遇记 · ' + e.title, text })
+      await navigator.share({ title: '青大模拟器 · ' + e.title, text })
       return
     }
   } catch {
@@ -1173,10 +1647,11 @@ async function shareEnding() {
 }
 
 onMounted(() => {
+  isDark.value = document.body.classList.contains('dark')
   slotExists.value = !!getJson(SLOT_KEY, null)
   if (typeof window !== 'undefined') window.scrollTo(0, 0)
   if (phase.value === 'play' && !state.value.queue.length && state.value.stage <= totalStages.value) {
-    buildQueue()
+    beginMonth()
   }
 })
 onBeforeUnmount(() => {
@@ -1189,7 +1664,15 @@ onBeforeUnmount(() => {
   <div class="detail-root">
     <div class="view-top">
       <button class="back-btn" @click="emit('back')">← {{ backLabel }}</button>
-      <div class="view-title">青大奇遇记 · 完整版</div>
+      <button
+        v-if="standalone"
+        class="view-theme"
+        type="button"
+        :aria-label="isDark ? '切换到浅色模式' : '切换到深色模式'"
+        :title="isDark ? '切换到浅色模式' : '切换到深色模式'"
+        @click="toggleTheme"
+      >{{ isDark ? '☀️' : '🌙' }}</button>
+      <div class="view-title">青大模拟器</div>
       <div class="view-sub">{{ viewSub }}</div>
     </div>
 
@@ -1198,9 +1681,9 @@ onBeforeUnmount(() => {
     <!-- 配置 -->
     <template v-if="phase === 'config'">
       <div class="detail-hero">
-        <div class="dh-badge">完整版 · 2022 / 2025 双时间线</div>
+        <div class="dh-badge">青大模拟器 · 2022 / 2025 双时间线</div>
         <div class="dh-title">把四年读得更细一点</div>
-        <div class="dh-sub">8 学期（临床医学 10 学期） · 14 专业 · 8 个入学年级 · {{ DETAIL_ENDINGS.length }} 个完整版结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每学期 4 个事件</div>
+        <div class="dh-sub">8 学期（临床医学 10 学期） · 14 专业 · {{ DETAIL_ENDINGS.length }} 个结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每月 3 个左右事件</div>
         <div class="dh-chips">
           <span>🌊 海风</span>
           <span>🦆 剑湖</span>
@@ -1209,7 +1692,7 @@ onBeforeUnmount(() => {
           <span>💬 贴吧线</span>
           <span>🎟️ 毕业典礼</span>
         </div>
-        <div class="dh-note">比普通文字冒险更庞大：14 个专业各有专属事件（临床五年制、计算机 AI 时间线、纺织升学考公），开局可选玩不玩贴吧；结局页有七轴雷达图、称号与四年侧写，保研 / 考研本校 / 直博还能继续走研一至研三、博一至博三，每阶段都可以选择继续或就此结局。</div>
+        <div class="dh-note">比普通文字冒险更庞大：14 个专业各有专属事件（临床五年制、计算机 AI 时间线、纺织升学考公），开局可选玩不玩贴吧、申不申请助学贷款；每月管生活费、吃饭、兼职和综测，学期末评奖学金；结局页有七轴雷达图、称号与四年侧写，保研 / 考研本校 / 直博还能继续走研一至研三、博一至博三，每阶段都可以选择继续或就此结局。</div>
       </div>
 
       <button class="guide-cta" @click="openGuide('intro')">
@@ -1280,20 +1763,129 @@ onBeforeUnmount(() => {
       </div>
       <div class="gender-note">性别只记录在存档里，不触发专属支线，也不影响专业、事件、属性与结局。</div>
 
+      <div class="detail-sec">
+        助学贷款
+        <span class="tag">{{ selectedLoan ? '每年 16000 · 毕业时计负债' : '家里承担学费' }}</span>
+      </div>
+      <div class="loan-row">
+        <button class="loan-card" :class="{ active: !selectedLoan }" @click="selectedLoan = false">
+          <b>🏠 不申请</b>
+          <span>家里承担学费 5500/年与住宿费，每月生活费 1700 起；毕业无负债。</span>
+          <em>手头紧一点，但一身轻</em>
+        </button>
+        <button class="loan-card" :class="{ active: selectedLoan }" @click="selectedLoan = true">
+          <b>🏦 申请助学贷款</b>
+          <span>生源地贷款 16000/年，先扣学费与住宿费，余额进生活费；每月家里少给 300。</span>
+          <em>大学手头宽裕，毕业慢慢还</em>
+        </button>
+      </div>
+      <div class="gender-note">贷款按国家生源地信用助学贷款上限 16000/年计算；毕业账单会显示待还本金。</div>
+
       <div class="detail-actions">
-        <button class="btn accent" @click="startNew">开始完整版</button>
+        <button class="btn accent" @click="startNew">开始新的一局</button>
         <button v-if="hasProgress" class="btn" @click="continueGame">继续上次进度</button>
         <button v-if="slotExists" class="btn ghost" @click="loadSlot">读取手动存档</button>
         <button class="btn ghost" @click="openGuide('intro')">玩法导览</button>
         <button class="btn ghost" @click="openBook('config')">结局册 / 校园传说</button>
         <button class="btn ghost" @click="emit('back')">{{ backLabel }}</button>
       </div>
-      <div class="detail-foot">完整版进度保存在本机；结局册解锁进度合并计算。</div>
+      <div class="detail-foot">进度保存在本机；结局册解锁进度合并计算。</div>
+    </template>
+
+    <!-- 月度预算 -->
+    <template v-else-if="phase === 'budget'">
+      <div class="month-top">
+        <div>
+          <span class="mt-kicker">{{ stageCfg.label }} · {{ monthInfo.label }} · 本学期第 {{ state.month }} / 5 月</span>
+          <b class="mt-title">{{ monthInfo.hint }}</b>
+        </div>
+        <span class="mt-count">第 {{ monthInfo.absMonth }} / {{ totalMonthCount }} 月 · 距毕业 {{ monthsLeft }} 月</span>
+      </div>
+      <div class="detail-progress"><i :style="{ width: progress + '%' }"></i></div>
+
+      <div class="budget-hero">
+        <div class="bh-top">
+          <span>本月家庭生活费</span>
+          <b>+{{ monthAllowance }}</b>
+        </div>
+        <div class="bh-flow">
+          <span>固定开销 <em>-{{ monthFixed }}</em></span>
+          <span>可支配 <em>{{ monthAvailable }}</em></span>
+          <span>存款 <em>{{ state.money }}</em></span>
+        </div>
+        <div v-if="budgetExtra.startup || budgetExtra.loanIn" class="bh-extras">
+          <span v-if="budgetExtra.startup">🎒 开学启动金 <em class="up">+{{ budgetExtra.startup }}</em></span>
+          <span v-if="budgetExtra.loanIn">🏦 助学贷款 <em class="up">+{{ budgetExtra.loanIn }}</em></span>
+          <span v-if="budgetExtra.tuition">🎓 学费（贷款代扣） <em class="down">-{{ budgetExtra.tuition }}</em></span>
+        </div>
+        <div v-if="budgetExtra.dorm" class="bh-extras">
+          <span>🏠 住宿费 <em class="down">-{{ budgetExtra.dorm }}</em></span>
+        </div>
+        <p>{{ monthInfo.isVacation ? '假期没有早八，但钱还是要算着花。' : '先安排吃住，再决定这个月怎么过。' }}</p>
+        <div class="bh-goal">🎯 {{ monthInfo.isVacation ? '假期目标：休息好，也别忘了推进驾照 / 兼职' : '本月目标：把吃饭、社交和存款安排明白' }}</div>
+        <div v-if="!monthInfo.isVacation && state.month === 4" class="bh-goal exam">📚 期末月：期末成绩 = 学业 72% + 体力 14% + 心态 14%，直接决定本学期奖学金档位。</div>
+      </div>
+
+      <div class="budget-grid">
+        <button
+          v-for="(p, i) in monthPlan"
+          :key="p.id"
+          class="budget-card"
+          :class="{ tight: !planAffordable(p) }"
+          @click="chooseBudget(i)"
+        >
+          <span class="bc-emoji">{{ p.emoji }}</span>
+          <span class="bc-main">
+            <b class="bc-title">{{ p.title }}</b>
+            <span class="bc-tagline">
+              <i v-if="p.tag" class="bc-tag">{{ p.tag }}</i>
+              <em class="bc-price">{{ p.cost ? '-' + p.cost : '0' }} 元<i v-if="p.income"> +{{ p.income }}</i></em>
+            </span>
+            <i v-if="p.risk" class="bc-risk">⚠ 本月查寝概率 {{ Math.round(p.risk * 100) }}%，被查会没收并扣综测</i>
+            <small>{{ p.note }}</small>
+          </span>
+          <span class="bc-hint">{{ planHint(p) }}</span>
+          <span class="bc-net" :class="planNet(p) >= 0 ? 'up' : 'down'">
+            <b>本月 {{ planNet(p) >= 0 ? '+' : '' }}{{ planNet(p) }} 元</b>
+            <em>选后存款 {{ planAfter(p) }} 元</em>
+          </span>
+        </button>
+      </div>
+
+      <div class="month-tip">💡 钱要花在刀刃上：食堂一天约 28 元，外卖一顿 20–25 元；每月还有水电、话费、日用品。月末存款低于 300 会焦虑，高于 3000 会心态 +1；奖学金按学业和综测评定。</div>
+
+      <div class="detail-toolbar">
+        <button class="btn ghost" @click="manualSave">存档</button>
+        <button class="btn ghost" @click="openBook('play')">结局册</button>
+        <button class="btn ghost" @click="openGuide('attrs')">导览</button>
+        <button class="btn ghost" @click="showModifier = true">修改器</button>
+        <button class="btn ghost" @click="showRestart = true">重开</button>
+        <button class="btn ghost" @click="emit('back')">{{ backLabel }}</button>
+      </div>
     </template>
 
     <!-- 游戏 -->
     <template v-else-if="phase === 'play'">
+      <div class="month-top">
+        <div>
+          <span class="mt-kicker">{{ stageCfg.label }} · {{ monthInfo.label }} · 本月第 {{ state.currentIndex + 1 }} 个事件</span>
+          <b class="mt-title">{{ monthInfo.hint }}</b>
+        </div>
+        <span class="mt-count">第 {{ monthInfo.absMonth }} / {{ totalMonthCount }} 月 · 距毕业 {{ monthsLeft }} 月</span>
+      </div>
       <div class="detail-progress"><i :style="{ width: progress + '%' }"></i></div>
+
+      <div class="month-dots">
+        <span
+          v-for="m in termMonths"
+          :key="m"
+          :class="{ done: m < state.month, active: m === state.month }"
+        >
+          <i></i>
+          <em>{{ termMonthLabels[m - 1] }}</em>
+        </span>
+      </div>
+
       <div class="semester-line">
         <div
           v-for="s in stages"
@@ -1305,11 +1897,62 @@ onBeforeUnmount(() => {
           <span>{{ s.label }}</span>
         </div>
       </div>
-      <div class="detail-hud">
-        <span>{{ stageCfg.label }} · {{ termLabel }} · 第 {{ state.stage }}/{{ totalStages }} 学期</span>
-        <span>💰 生活费 {{ state.money }} <em>{{ statNote('money', state.money) }}</em> · 🔬 {{ state.research }} <em>{{ statNote('research', state.research) }}</em></span>
+
+      <div class="play-hud">
+        <div><span>本学期</span><b>{{ stageCfg.label }}</b><small>{{ state.month }}/5 月</small></div>
+        <div><span>生活费</span><b>¥{{ state.money }}</b><small>{{ statNote('money', state.money) }}</small></div>
+        <div><span>驾照</span><b>{{ licenseLabel }}</b><small>{{ state.license?.passed ? '可申报创新学分' : '假期可推进' }}</small></div>
       </div>
+
+      <div v-if="state.budgetNote" class="month-plan-note">{{ state.budgetNote }}</div>
       <div class="semester-tip"><span>🗺️ {{ semesterAdvice }} · 属性 0–100</span><button class="link-btn" @click="openGuide('attrs')">数值说明</button></div>
+
+      <div class="event-head">
+        <span>{{ currentEvent ? eventCategory(currentEvent) : '校园事件' }}</span>
+        <em>本月事件 {{ Math.min(state.queue.length, state.currentIndex + 1) }} / {{ state.queue.length }} · 剩余 {{ Math.max(0, state.queue.length - state.currentIndex - 1) }} 个</em>
+      </div>
+      <div v-if="currentEvent" :key="currentEvent.id + '-' + state.currentIndex" class="event-card hoi" :class="eventToneClass">
+        <div class="ec-ribbon">
+          <span>{{ eventCategory(currentEvent) }} · {{ monthInfo.label }}<b v-if="eventMark(currentEvent)" class="ec-mark">{{ eventMark(currentEvent) }}</b></span>
+          <em>事件 {{ state.currentIndex + 1 }} / {{ state.queue.length }}</em>
+        </div>
+        <span class="ec-emoji">{{ eventEmoji(currentEvent) }}</span>
+        <div class="ec-title">{{ currentEvent.title }}</div>
+        <div class="ec-text">{{ currentEvent.text }}</div>
+
+        <div v-if="state.resultNote" class="ec-result" :class="eventResultTone">
+          <div class="ec-result-head">
+            <span>✓ 选择已生效</span>
+            <em>{{ lastChoice }}</em>
+          </div>
+          <div class="ec-note">{{ state.resultNote }}</div>
+          <div v-if="pendingChips.length" class="ec-chips">
+            <span v-for="chip in pendingChips" :key="chip.k" class="delta-chip" :class="chip.tone">
+              {{ chip.icon }} {{ chip.label }} {{ chip.text || ((chip.value > 0 ? '+' : '') + chip.value) }}
+            </span>
+          </div>
+          <div class="ec-progress-hint">
+            {{ state.currentIndex + 1 < state.queue.length ? '本月还有 ' + (state.queue.length - state.currentIndex - 1) + ' 个事件' : '本月事件已全部完成，去看看这个月的账单' }}
+          </div>
+          <button class="btn accent ec-next-btn" @click="nextEvent">继续 →</button>
+        </div>
+        <div v-else class="ec-choices">
+          <button v-for="(c, i) in currentEvent.choices" :key="i" class="ec-choice" @click="choose(i)">
+            <span class="ec-no">{{ ['A', 'B', 'C', 'D', 'E'][i] || (i + 1) }}</span>
+            <span class="ec-body">
+              <span class="ec-t">{{ c.t }}</span>
+              <span v-if="choiceHint(c)" class="ec-hint">{{ choiceHint(c) }}</span>
+            </span>
+            <span class="ec-go">›</span>
+          </button>
+        </div>
+      </div>
+      <div v-else class="event-card">
+        <div class="ec-title">事件加载失败</div>
+        <div class="ec-text">这一页好像被海风吹走了。</div>
+        <button class="btn accent" style="width:100%;margin-top:12px;" @click="nextEvent">跳过</button>
+      </div>
+
       <div class="detail-attrs">
         <div v-for="a in DETAIL_ATTRS" :key="a.k" class="da-row">
           <span class="da-ico">{{ a.e }}</span>
@@ -1325,7 +1968,14 @@ onBeforeUnmount(() => {
             ></span>
           </span>
           <b :style="{ color: a.c }">{{ state.attrs[a.k] }}</b>
-          <small class="da-note" :style="{ color: a.c }">{{ attrNote(a.k, state.attrs[a.k]) }}</small>
+          <small class="da-note" :style="{ color: a.c }">
+            {{ attrNote(a.k, state.attrs[a.k]) }}
+            <em
+              v-if="monthDiffOf(a.k)"
+              class="da-diff"
+              :class="(a.k === 'anxiety' ? monthDiffOf(a.k) < 0 : monthDiffOf(a.k) > 0) ? 'up' : 'down'"
+            >本月 {{ monthDiffOf(a.k) > 0 ? '+' : '' }}{{ monthDiffOf(a.k) }}</em>
+          </small>
         </div>
       </div>
       <div class="money-line">
@@ -1340,37 +1990,6 @@ onBeforeUnmount(() => {
         <span v-for="s in statusBadges" :key="s.label" class="status-badge" :class="s.tone">{{ s.label }}</span>
       </div>
 
-      <div v-if="currentEvent" class="event-card" :class="eventToneClass">
-        <div class="ec-tag">
-          {{ stageCfg.label }}
-          <span v-if="currentEvent.tags?.includes('legend')" class="tag danger">传说</span>
-          <span v-else-if="currentEvent.tags?.includes('calendar')" class="tag gold">真实时间线</span>
-          <span v-else-if="currentEvent.tags?.includes('tourism')" class="tag good">城市</span>
-          <span v-else-if="currentEvent.tags?.includes('nostalgia')" class="tag warn">怀旧</span>
-          <span v-else-if="currentEvent.tags?.includes('egg')" class="tag gold">彩蛋</span>
-        </div>
-        <div class="ec-title">{{ currentEvent.title }}</div>
-        <div class="ec-text">{{ currentEvent.text }}</div>
-
-        <div v-if="state.resultNote" class="ec-result">
-          <div class="ec-note">{{ state.resultNote }}</div>
-          <div v-if="pendingText(state.pending)" class="ec-delta">{{ pendingText(state.pending) }}</div>
-          <button class="btn accent" style="width:100%;margin-top:12px;" @click="nextEvent">继续</button>
-        </div>
-        <div v-else class="ec-choices">
-          <button v-for="(c, i) in currentEvent.choices" :key="i" class="ec-choice" @click="choose(i)">
-            <span class="ec-no">{{ i + 1 }}</span>
-            <span class="ec-t">{{ c.t }}</span>
-            <span class="ec-go">›</span>
-          </button>
-        </div>
-      </div>
-      <div v-else class="event-card">
-        <div class="ec-title">事件加载失败</div>
-        <div class="ec-text">这一页好像被海风吹走了。</div>
-        <button class="btn accent" style="width:100%;margin-top:12px;" @click="nextEvent">跳过</button>
-      </div>
-
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
         <button class="btn ghost" @click="openBook('play')">结局册</button>
@@ -1381,17 +2000,144 @@ onBeforeUnmount(() => {
       </div>
     </template>
 
+    <!-- 月结 -->
+    <template v-else-if="phase === 'month'">
+      <div class="month-top">
+        <div>
+          <span class="mt-kicker">{{ stageCfg.label }} · {{ monthInfo.label }} · 本月 {{ monthLog.length }} 个选择</span>
+          <b class="mt-title">{{ monthInfo.hint }}</b>
+        </div>
+        <span class="mt-count">第 {{ monthInfo.absMonth }} / {{ totalMonthCount }} 月 · 距毕业 {{ monthsLeft }} 月</span>
+      </div>
+      <div class="detail-progress"><i :style="{ width: progress + '%' }"></i></div>
+
+      <div class="month-summary">
+        <div class="ms-hero">
+          <span class="ms-kicker">{{ stageCfg.label }} · {{ monthInfo.label }} · 距毕业 {{ monthsLeft }} 个月</span>
+          <h3>{{ monthInfo.isVacation ? '假期结束' : '这个月过完了' }}</h3>
+          <p>{{ monthLog.length }} 个选择 · {{ currentLedger ? currentLedger.emoji + ' ' + currentLedger.title : '本月账单' }}</p>
+          <div class="ms-hero-bar">
+            <span>本月净变化</span>
+            <b :class="monthNet >= 0 ? 'up' : 'down'">{{ monthNet >= 0 ? '+' : '' }}{{ monthNet }} 元</b>
+          </div>
+        </div>
+
+        <div v-if="currentLedger" class="ms-ledger">
+          <div><span>家庭生活费</span><b class="up">+{{ currentLedger.allowance }}</b></div>
+          <div v-if="currentLedger.startup"><span>开学启动金</span><b class="up">+{{ currentLedger.startup }}</b></div>
+          <div v-if="currentLedger.loanIn"><span>助学贷款</span><b class="up">+{{ currentLedger.loanIn }}</b></div>
+          <div v-if="currentLedger.tuition"><span>学费（贷款代扣）</span><b class="down">-{{ currentLedger.tuition }}</b></div>
+          <div v-if="currentLedger.dorm"><span>住宿费</span><b class="down">-{{ currentLedger.dorm }}</b></div>
+          <div><span>固定开销（水电/话费/交通）</span><b class="down">-{{ currentLedger.fixed }}</b></div>
+          <div v-if="currentLedger.spend"><span>{{ currentLedger.title }}</span><b class="down">-{{ currentLedger.spend }}</b></div>
+          <div v-if="currentLedger.income"><span>兼职收入</span><b class="up">+{{ currentLedger.income }}</b></div>
+          <div v-if="monthEventMoney"><span>事件收支</span><b :class="monthEventMoney >= 0 ? 'up' : 'down'">{{ monthEventMoney >= 0 ? '+' : '' }}{{ monthEventMoney }}</b></div>
+          <div class="net">
+            <span>本月净变化</span>
+            <b :class="monthNet >= 0 ? 'up' : 'down'">{{ monthNet >= 0 ? '+' : '' }}{{ monthNet }}</b>
+          </div>
+        </div>
+
+        <div v-if="currentLedger" class="ms-bars">
+          <div class="ms-bar-row">
+            <span>收入 {{ monthIncome }}</span>
+            <div class="ms-bar"><i class="income" :style="{ width: monthIncomeRatio + '%' }"></i></div>
+            <span>支出 {{ monthExpense }}</span>
+          </div>
+        </div>
+
+        <div class="ms-cash">存款 <b>¥{{ state.money }}</b> <span>· {{ statNote('money', state.money) }}</span></div>
+
+        <div class="ms-delta">
+          <span v-for="a in monthDelta" :key="a.k" class="delta-chip" :class="(a.k === 'anxiety' ? a.diff < 0 : a.diff > 0) ? 'up' : 'down'">
+            {{ a.e }} {{ a.n }} {{ a.diff > 0 ? '+' : '' }}{{ a.diff }}
+          </span>
+          <span v-if="!monthDelta.length" class="delta-chip">本月属性没有变化</span>
+        </div>
+
+        <div class="ms-log">
+          <div v-for="(l, i) in monthLog" :key="i" class="ms-log-item">
+            <b>{{ l.title }}</b>
+            <span>{{ l.choice }}</span>
+            <small>{{ l.note }}</small>
+          </div>
+        </div>
+
+        <div class="ms-next">
+          <span>{{ nextMonthInfo.end ? '接下来' : '下个月' }}</span>
+          <b>{{ nextMonthInfo.label }}</b>
+          <em v-if="!nextMonthInfo.end">家庭生活费 +{{ nextAllowance }} · 固定开销 -{{ nextFixed }}</em>
+          <em v-else>毕业去向与四年账单</em>
+        </div>
+
+        <div v-if="moneySettleHint" class="ms-settle" :class="moneySettleHint.tone">{{ moneySettleHint.text }}</div>
+
+        <div v-if="anxietyWarning" class="review-warning">{{ anxietyWarning }}</div>
+        <button class="btn accent" style="width:100%;margin-top:14px;" @click="finishMonth">{{ nextMonthLabel }} →</button>
+      </div>
+
+      <div class="detail-toolbar">
+        <button class="btn ghost" @click="manualSave">存档</button>
+        <button class="btn ghost" @click="openBook('month')">结局册</button>
+        <button class="btn ghost" @click="openGuide('attrs')">导览</button>
+        <button class="btn ghost" @click="showModifier = true">修改器</button>
+      </div>
+    </template>
+
     <!-- 学期小结 -->
     <template v-else-if="phase === 'review'">
       <div class="review-hero tone-review">
         <div class="rh-emoji">🗓️</div>
         <div class="rh-title">{{ stageCfg.label }}结束</div>
-        <div class="rh-sub">这一学期，你做了 {{ semesterLog.length }} 个选择。</div>
+        <div class="rh-sub">这一学期，你做了 {{ semesterLog.length }} 个选择，过了 {{ semesterLedger.length }} 个月。</div>
+        <div class="rh-line">
+          <span>💵 本学期净变化 <b :class="semesterNet >= 0 ? 'up' : 'down'">{{ semesterNet >= 0 ? '+' : '' }}{{ semesterNet }} 元</b></span>
+          <span>🚗 {{ licenseLabel }}</span>
+        </div>
+        <div class="rh-line">
+          <span>🧮 综测 <b>{{ state.comprehensive }}</b></span>
+          <span>🕒 本学年志愿 <b>{{ state.lastVolunteer }}</b> / 20 小时</span>
+        </div>
+      </div>
+      <div v-if="state.termExam" class="exam-card" :class="'tone-' + state.termExam.tone">
+        <div class="exam-top">
+          <div>
+            <span>本学期期末成绩</span>
+            <b>{{ state.termExam.score }}</b>
+            <em>{{ state.termExam.rank }}</em>
+          </div>
+          <div class="exam-formula">学业 72% + 体力 14% + 心态 14%</div>
+        </div>
+        <p>{{ state.termExam.note }}</p>
+        <div class="exam-meta">
+          <span>综测 {{ state.comprehensive }}</span>
+          <span>志愿 {{ state.lastVolunteer }} h</span>
+          <span>评优线：三等 65 / 60 · 二等 75 / 70 · 一等 85 / 80</span>
+        </div>
+      </div>
+      <div class="review-scholarship" :class="{ none: !state.termScholarship }">
+        <template v-if="state.termScholarship">
+          🏅 本学期 {{ state.termScholarship.name }} · +{{ state.termScholarship.amount }} 元已入账
+        </template>
+        <template v-else>本学期未达到优秀学生奖学金线（期末 {{ state.termExam?.score ?? '—' }} / 综测 {{ state.comprehensive }}；三等线 65 / 60）</template>
+      </div>
+      <div v-if="state.yearScholarship" class="review-scholarship year">
+        🏆 本学年 {{ state.yearScholarship.name }} · +{{ state.yearScholarship.amount }} 元已入账
+      </div>
+      <div v-else-if="state.stage % 2 === 0 && state.loan" class="review-scholarship none">
+        本学年未获得国家奖学金 / 励志奖学金，国家助学金按困难认定另行发放。
+      </div>
+      <div v-if="semesterLedger.length" class="review-ledger">
+        <div v-for="(l, i) in semesterLedger" :key="'sl' + i" class="rl-item">
+          <span>{{ l.emoji }} {{ monthLabelOf(l.month, l.stage) }}</span>
+          <b>{{ l.title }}</b>
+          <em :class="l.net >= 0 ? 'up' : 'down'">{{ l.net >= 0 ? '+' : '' }}{{ l.net }}</em>
+        </div>
       </div>
       <div class="review-list">
         <div v-for="(l, i) in semesterLog" :key="i" class="review-item">
           <b>{{ l.title }}</b>
-          <span>{{ l.choice }}</span>
+          <span>{{ monthLabelOf(l.month, l.stage) }} · {{ l.choice }}</span>
           <small>{{ l.note }}</small>
         </div>
       </div>
@@ -1462,6 +2208,27 @@ onBeforeUnmount(() => {
             <em>{{ a.name }}</em>
             <small>{{ a.note }}</small>
           </div>
+        </div>
+      </div>
+
+      <div v-if="lifetimeMonths" class="ending-panel money-panel">
+        <div class="ep-head">
+          <div><b>💰 四年账单</b><span>生活费、预算，和那些突然的支出</span></div>
+          <span class="ep-tag">{{ lifetimeMonths }} 个月</span>
+        </div>
+        <div class="mp-grid">
+          <div><span>家庭生活费</span><b class="up">+{{ lifetimeFamily }}</b><small>生活费、开学启动金与兼职</small></div>
+          <div v-if="lifetimeLoanIn"><span>助学贷款</span><b class="up">+{{ lifetimeLoanIn }}</b><small>每年 16000，先扣学费住宿</small></div>
+          <div v-if="lifetimeScholarship"><span>奖学金</span><b class="up">+{{ lifetimeScholarship }}</b><small>学期优秀奖学金 + 学年评优</small></div>
+          <div><span>学费 + 住宿 + 预算</span><b class="down">-{{ lifetimeSpend }}</b><small>吃饭、社交、练车、住宿</small></div>
+          <div><span>事件收支</span><b :class="lifetimeEventNet >= 0 ? 'up' : 'down'">{{ lifetimeEventNet >= 0 ? '+' : '' }}{{ lifetimeEventNet }}</b><small>选择带来的额外进出</small></div>
+          <div><span>毕业结余</span><b>¥{{ state.money }}</b><small>{{ statNote('money', state.money) }}</small></div>
+          <div v-if="state.loanDebt"><span>助学贷款待还</span><b class="down">-{{ state.loanDebt }}</b><small>毕业时本金，工作后慢慢还</small></div>
+          <div v-if="!state.loan"><span>家庭承担学费</span><b>{{ familyTuition }}</b><small>每年 {{ ECONOMY.tuition }}，未计入每月现金</small></div>
+        </div>
+        <div class="mp-foot">
+          <span>🚗 {{ licenseLabel }}</span>
+          <span v-if="toughestMonth">📉 最紧的一个月：{{ stageLabelOf(toughestMonth.stage) }} · {{ monthLabelOf(toughestMonth.month, toughestMonth.stage) }} {{ toughestMonth.monthNet >= 0 ? '+' : '' }}{{ toughestMonth.monthNet }} 元</span>
         </div>
       </div>
 
@@ -1688,7 +2455,7 @@ onBeforeUnmount(() => {
       <div class="guide-card">
         <div class="guide-head">
           <div>
-            <b>完整版导览</b>
+            <b>青大模拟器导览</b>
             <span>规则、数值范围、结局条件与毕业典礼，都在这里</span>
           </div>
           <button class="btn ghost" @click="showGuide = false">关闭</button>
@@ -1798,7 +2565,7 @@ onBeforeUnmount(() => {
             <button v-if="unlockNormalUnlocked" class="danger" @click="unlockNormal">解锁全部普通结局</button>
             <button v-if="unlockAllUnlocked" class="danger" @click="unlockAll">解锁全部结局</button>
           </div>
-          <div class="mod-note">修改器只影响完整版本机存档与结局册，不改动其他模式进度。</div>
+          <div class="mod-note">修改器只影响本机存档与结局册，不改动其他模式进度。</div>
         </template>
         <button class="btn" style="width:100%;margin-top:12px;" @click="showModifier = false">关闭</button>
       </div>
@@ -1837,7 +2604,7 @@ onBeforeUnmount(() => {
     <!-- 重开确认 -->
     <div v-if="showRestart" class="overlay" @click.self="showRestart = false">
       <div class="mod-card" style="max-width:340px;">
-        <div class="mod-head"><b>重新开始完整版</b></div>
+        <div class="mod-head"><b>重新开始这一局</b></div>
         <p class="mod-note" style="margin-top:10px;">当前进度会清空，已解锁结局保留。确定吗？</p>
         <div class="mod-row" style="margin-top:14px;">
           <button class="btn ghost" @click="showRestart = false">取消</button>
@@ -1849,7 +2616,46 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.detail-root { padding-bottom: 84px; }
+.detail-root {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
+  --primary: #1b66c9;
+  --primary-dark: #144e9c;
+  --primary-soft: #e8f0fb;
+  --accent: #f59e0b;
+  -webkit-tap-highlight-color: transparent;
+}
+.detail-root button { touch-action: manipulation; }
+.detail-root .view-top { position: relative; }
+.view-theme {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(27, 102, 201, 0.08);
+}
+.view-theme:active { transform: scale(0.94); }
+:global(body.dark .detail-root) {
+  --primary: #5b9cf0;
+  --primary-dark: #3b7fd4;
+  --primary-soft: #1d2c44;
+}
+:global(html[data-theme="dark"] .detail-root) {
+  --primary: #5b9cf0;
+  --primary-dark: #3b7fd4;
+  --primary-soft: #1d2c44;
+}
 .detail-tip {
   position: fixed;
   left: 50%;
@@ -1943,6 +2749,9 @@ onBeforeUnmount(() => {
 .da-tick { position: absolute; top: 0; width: 1px; height: 100%; background: var(--card); opacity: 0.9; transform: translateX(-0.5px); }
 .da-row b { font-size: 12px; text-align: right; }
 .da-note { grid-column: 2 / -1; font-size: 9px; line-height: 1.4; color: var(--text-light); font-weight: 700; opacity: 0.88; }
+.da-diff { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 999px; font-style: normal; font-size: 8px; font-weight: 800; }
+.da-diff.up { background: rgba(16, 185, 129, 0.12); color: #047857; }
+.da-diff.down { background: rgba(239, 68, 68, 0.1); color: #b91c1c; }
 .money-line { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 11px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
 .ml-label { font-size: 10px; font-weight: 800; color: var(--text-sub); white-space: nowrap; }
 .ml-track { position: relative; height: 7px; border-radius: 999px; background: var(--bar); overflow: hidden; }
@@ -1978,9 +2787,44 @@ onBeforeUnmount(() => {
 .detail-toolbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
 .detail-toolbar .btn { flex: 1; min-width: 72px; padding: 8px 6px; font-size: 11px; }
 .review-hero { padding: 22px; border-radius: 16px; text-align: center; background: linear-gradient(160deg, var(--primary-soft), var(--soft-fg)); border: 1px solid var(--border); }
+.exam-card {
+  margin-top: 9px;
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: linear-gradient(150deg, rgba(27, 102, 201, 0.09), var(--card));
+  border: 1px solid rgba(27, 102, 201, 0.22);
+}
+.exam-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.exam-top > div:first-child { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.exam-top span { font-size: 10px; font-weight: 800; color: var(--text-sub); }
+.exam-top b { font-size: 28px; line-height: 1; color: var(--primary); font-variant-numeric: tabular-nums; }
+.exam-top em { font-style: normal; padding: 2px 8px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 9px; font-weight: 800; }
+.exam-formula { flex: none; font-size: 9px; line-height: 1.5; color: var(--text-light); text-align: right; }
+.exam-card p { margin: 7px 0 0; font-size: 11px; line-height: 1.75; color: var(--text-sub); }
+.exam-meta { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 9px; color: var(--text-light); }
+.exam-card.tone-top { border-color: rgba(245, 158, 11, 0.45); background: linear-gradient(150deg, rgba(245, 158, 11, 0.12), var(--card)); }
+.exam-card.tone-top .exam-top b { color: #b45309; }
+.exam-card.tone-top .exam-top em { background: rgba(245, 158, 11, 0.16); color: #b45309; }
+.exam-card.tone-risk { border-color: rgba(239, 68, 68, 0.3); background: linear-gradient(150deg, rgba(239, 68, 68, 0.08), var(--card)); }
+.exam-card.tone-risk .exam-top b { color: #b91c1c; }
+.exam-card.tone-risk .exam-top em { background: rgba(239, 68, 68, 0.12); color: #b91c1c; }
+.review-scholarship { margin-top: 9px; padding: 10px 12px; border-radius: 11px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 10px; line-height: 1.7; text-align: center; }
+.review-scholarship.year { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+.review-scholarship.none { background: var(--soft-fg); border-color: var(--border); color: var(--text-light); }
 .rh-emoji { font-size: 34px; }
 .rh-title { margin-top: 5px; font-size: 20px; font-weight: 900; }
 .rh-sub { margin-top: 4px; font-size: 12px; color: var(--text-sub); }
+.rh-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--text-sub); }
+.rh-line b.up { color: #047857; }
+.rh-line b.down { color: #b91c1c; }
+.money-panel .mp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.mp-grid > div { padding: 10px 11px; border-radius: 10px; background: var(--soft-fg); border: 1px solid var(--border); }
+.mp-grid span { display: block; font-size: 10px; color: var(--text-sub); }
+.mp-grid b { display: block; margin-top: 3px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.mp-grid b.up { color: #047857; }
+.mp-grid b.down { color: #b91c1c; }
+.mp-grid small { display: block; margin-top: 2px; font-size: 9px; color: var(--text-light); }
+.mp-foot { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 9px; font-size: 10px; color: var(--text-sub); }
 .review-list { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .review-item { padding: 11px 13px; border-radius: 11px; background: var(--card); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; }
 .review-item b { font-size: 13px; }
@@ -2244,6 +3088,367 @@ onBeforeUnmount(() => {
   .detail-root .btn:hover, .guide-cta:hover, .ec-choice:hover, .book-item.got:hover, .guide-tab:hover { transform: none; }
 }
 
+/* ---------- 月度玩法：预算 / 月结 / 事件卡 ---------- */
+.month-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 2px;
+}
+.mt-kicker { display: block; font-size: 10px; letter-spacing: 1.2px; color: var(--text-light); }
+.mt-title { display: block; margin-top: 3px; font-size: 20px; letter-spacing: 0.5px; color: var(--text); }
+.mt-count {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+  max-width: 52%;
+  text-align: right;
+  line-height: 1.5;
+}
+.month-dots {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+.month-dots span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 2px 6px;
+  border-radius: 9px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-light);
+  font-size: 8px;
+  line-height: 1;
+}
+.month-dots i {
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--bar);
+  overflow: hidden;
+}
+.month-dots span.done i { background: linear-gradient(90deg, #38bdf8, #1b66c9); }
+.month-dots span.active { border-color: rgba(245, 158, 11, 0.4); background: linear-gradient(160deg, rgba(245, 158, 11, 0.13), var(--card)); }
+.month-dots span.active i { background: linear-gradient(90deg, #f59e0b, #fb923c); }
+.month-dots span.active em { color: var(--text); font-weight: 800; }
+.month-dots em { font-style: normal; }
+
+.play-hud {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 9px;
+}
+.play-hud > div {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+.play-hud span { display: block; font-size: 8px; color: var(--text-light); }
+.play-hud b {
+  display: block;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.play-hud small { display: block; margin-top: 2px; font-size: 8px; color: var(--text-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.month-plan-note {
+  margin-top: 9px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.09), rgba(56, 189, 248, 0.06));
+  border: 1px solid rgba(16, 185, 129, 0.18);
+  font-size: 10px;
+  line-height: 1.7;
+  color: var(--text-sub);
+}
+
+.budget-hero {
+  margin-top: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  background:
+    radial-gradient(220px 140px at 100% 0%, rgba(245, 158, 11, 0.18), transparent 70%),
+    linear-gradient(150deg, rgba(56, 189, 248, 0.13), rgba(16, 185, 129, 0.08) 55%, var(--card));
+  border: 1px solid var(--border);
+  animation: detailRise 0.3s ease both;
+}
+.bh-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bh-top span { font-size: 12px; color: var(--text-sub); }
+.bh-top b { font-size: 27px; line-height: 1; color: #1b66c9; font-variant-numeric: tabular-nums; }
+.bh-flow { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 10px; font-size: 9px; color: var(--text-light); }
+.bh-flow em { font-style: normal; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.bh-extras { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 7px; padding-top: 7px; border-top: 1px dashed rgba(27, 102, 201, 0.18); font-size: 9px; color: var(--text-sub); }
+.bh-extras em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bh-extras em.up { color: #1b66c9; }
+.bh-extras em.down { color: #b91c1c; }
+.budget-hero p { margin: 9px 0 0; font-size: 10px; line-height: 1.7; color: var(--text-sub); }
+
+.budget-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.budget-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-areas:
+    'emoji main'
+    'hint hint'
+    'net net';
+  gap: 8px 10px;
+  padding: 13px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.budget-card:hover { transform: translateY(-2px); border-color: var(--primary); box-shadow: 0 8px 20px rgba(27, 102, 201, 0.1); }
+.budget-card:active { transform: scale(0.99); }
+.budget-card.tight { opacity: 0.72; }
+.bc-emoji { grid-area: emoji; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--soft-fg); font-size: 20px; }
+.bc-main { grid-area: main; min-width: 0; }
+.bc-title { font-size: 14px; letter-spacing: 0.2px; }
+.bc-tagline { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
+.bc-price { flex: none; font-style: normal; font-size: 10px; font-weight: 800; color: var(--soft-red-text); font-variant-numeric: tabular-nums; }
+.bc-price i { font-style: normal; font-size: 8px; color: #1b66c9; }
+.bc-hint { grid-area: hint; margin-top: auto; padding-top: 7px; border-top: 1px dashed var(--border); font-size: 9px; line-height: 1.55; color: var(--text-sub); }
+.bc-main small { display: block; margin-top: 5px; font-size: 10px; line-height: 1.6; color: var(--text-light); }
+.bc-risk {
+  display: block;
+  margin-top: 5px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: rgba(245, 158, 11, 0.11);
+  color: #92400e;
+  font-size: 8.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.bc-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.bc-net {
+  grid-area: net;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bc-net b { font-size: 11px; }
+.bc-net em { font-style: normal; font-size: 9px; font-weight: 600; color: var(--text-light); }
+.bc-net.up { color: #047857; }
+.bc-net.down { color: #b91c1c; }
+.month-tip { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: var(--soft-fg); border: 1px solid var(--border); font-size: 10px; line-height: 1.75; color: var(--text-light); }
+.bh-goal { margin-top: 6px; font-size: 9px; line-height: 1.65; color: var(--text-light); }
+.bh-goal.exam { margin-top: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.28); color: #92400e; font-size: 9.5px; font-weight: 700; }
+
+.event-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 13px 2px 0; }
+.event-head span { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--primary); }
+.event-head em { font-style: normal; font-size: 9px; color: var(--text-light); font-variant-numeric: tabular-nums; }
+.event-card.hoi { padding: 20px 18px 16px; border-radius: 18px; box-shadow: 0 10px 30px rgba(16, 42, 80, 0.06); }
+.event-card.hoi .ec-title { font-size: 23px; line-height: 1.35; letter-spacing: 0.3px; padding-right: 48px; font-weight: 900; }
+.event-card.hoi .ec-text { margin-top: 12px; font-size: 15px; line-height: 1.95; color: var(--text); text-align: justify; text-indent: 2em; }
+.ec-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 56px 5px 9px;
+  border-radius: 999px;
+  background: var(--soft-fg);
+  border: 1px solid var(--border);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  color: var(--text-sub);
+}
+.ec-ribbon > span { display: inline-flex; align-items: center; gap: 5px; }
+.ec-ribbon em { font-style: normal; font-size: 8px; font-weight: 700; color: var(--text-light); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.ec-mark {
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+  font-size: 7px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+.ec-ribbon > span::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent, #f59e0b); }
+.ec-emoji {
+  position: absolute;
+  top: 13px;
+  right: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--soft-fg);
+  border: 1px solid var(--border);
+  font-size: 21px;
+  line-height: 1;
+}
+.ec-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ec-hint { font-size: 10px; line-height: 1.55; color: var(--text-light); font-variant-numeric: tabular-nums; }
+.ec-choice { align-items: center; }
+.ec-choice .ec-t { font-size: 14px; line-height: 1.55; }
+.ec-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 11px; }
+.delta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--soft-fg);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-sub);
+  font-variant-numeric: tabular-nums;
+}
+.delta-chip.up { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.25); color: #047857; }
+.delta-chip.down { background: rgba(239, 68, 68, 0.08); border-color: rgba(239, 68, 68, 0.22); color: #b91c1c; }
+.delta-chip { animation: detailPop 0.24s ease both; }
+
+.ec-result {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--soft-fg);
+  animation: detailRise 0.28s ease both;
+}
+.ec-result.tone-good { background: linear-gradient(150deg, rgba(16, 185, 129, 0.1), var(--card)); border-color: rgba(16, 185, 129, 0.25); }
+.ec-result.tone-bad { background: linear-gradient(150deg, rgba(239, 68, 68, 0.09), var(--card)); border-color: rgba(239, 68, 68, 0.22); }
+.ec-result-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.ec-result-head span { font-size: 10px; font-weight: 800; letter-spacing: 0.6px; color: #047857; }
+.ec-result.tone-bad .ec-result-head span { color: #b91c1c; }
+.ec-result-head em { font-style: normal; font-size: 9px; color: var(--text-light); }
+.ec-result .ec-note { font-size: 14px; line-height: 1.9; color: var(--text); padding-left: 10px; border-left: 3px solid rgba(16, 185, 129, 0.45); }
+.ec-result.tone-bad .ec-note { border-left-color: rgba(239, 68, 68, 0.45); }
+.ec-progress-hint { margin-top: 12px; font-size: 10px; color: var(--text-light); text-align: center; }
+.ec-next-btn { width: 100%; margin-top: 10px; }
+.event-card.tone-vacation::before { background: linear-gradient(90deg, #1b66c9, #38bdf8, #f59e0b); }
+.event-card.tone-license::before { background: linear-gradient(90deg, #16a34a, #84cc16, #f59e0b); }
+.event-card.tone-gala::before { background: linear-gradient(90deg, #db2777, #f472b6, #f59e0b); }
+.event-card.tone-main::before { background: linear-gradient(90deg, #1b66c9, #38bdf8); }
+
+.month-summary { margin-top: 10px; }
+.ms-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 18px;
+  border-radius: 16px;
+  background:
+    radial-gradient(200px 120px at 100% 0%, rgba(245, 158, 11, 0.18), transparent 70%),
+    linear-gradient(150deg, rgba(56, 189, 248, 0.14), rgba(16, 185, 129, 0.08) 55%, var(--card));
+  border: 1px solid var(--border);
+  animation: detailRise 0.3s ease both;
+}
+.ms-kicker { font-size: 9px; letter-spacing: 1.5px; color: var(--text-light); }
+.ms-hero h3 { margin: 5px 0 0; font-size: 24px; letter-spacing: 0.3px; }
+.ms-hero p { margin: 6px 0 0; font-size: 11px; line-height: 1.7; color: var(--text-sub); }
+.ms-hero-bar { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); font-size: 10px; color: var(--text-sub); }
+.ms-hero-bar b { font-size: 21px; font-variant-numeric: tabular-nums; }
+.ms-hero-bar b.up { color: #047857; }
+.ms-hero-bar b.down { color: #b91c1c; }
+.ms-ledger {
+  margin-top: 9px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.ms-ledger > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 13px;
+  border-bottom: 1px dashed var(--border);
+  font-size: 11px;
+  color: var(--text-sub);
+}
+.ms-ledger > div:last-child { border-bottom: none; }
+.ms-ledger b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.ms-ledger .net { background: var(--soft-fg); font-weight: 800; color: var(--text); }
+.ms-ledger b.up, .rl-item em.up { color: #047857; }
+.ms-ledger b.down, .rl-item em.down { color: #b91c1c; }
+.ms-bars { margin-top: 9px; padding: 11px 13px; border-radius: 11px; background: var(--card); border: 1px solid var(--border); }
+.ms-bar-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 9px; color: var(--text-light); }
+.ms-bar { height: 8px; border-radius: 999px; background: #fee2e2; overflow: hidden; }
+.ms-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #10b981, #38bdf8); transition: width 0.3s; }
+.ms-cash { margin-top: 10px; font-size: 12px; color: var(--text-sub); }
+.ms-cash b { font-size: 17px; color: var(--text); font-variant-numeric: tabular-nums; }
+.ms-cash span { font-size: 9px; color: var(--text-light); }
+.ms-delta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.ms-log { display: flex; flex-direction: column; gap: 8px; margin-top: 11px; }
+.ms-log-item { padding: 11px 13px; border-radius: 11px; background: var(--card); border: 1px solid var(--border); }
+.ms-log-item b { display: block; font-size: 13px; }
+.ms-log-item span { display: block; margin-top: 2px; font-size: 11px; color: var(--primary); }
+.ms-log-item small { display: block; margin-top: 4px; font-size: 10px; line-height: 1.7; color: var(--text-sub); }
+.ms-next {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 11px;
+  padding: 11px 13px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.08), rgba(16, 185, 129, 0.06)), var(--soft-fg);
+  border: 1px solid var(--border);
+  font-size: 10px;
+  color: var(--text-sub);
+}
+.ms-next span { font-size: 9px; color: var(--text-light); }
+.ms-next b { font-size: 13px; color: var(--text); }
+.ms-next em { font-style: normal; font-size: 9px; color: var(--text-light); margin-left: auto; }
+.ms-settle { margin-top: 9px; padding: 9px 11px; border-radius: 10px; font-size: 10px; line-height: 1.7; }
+.ms-settle.danger { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+.ms-settle.good { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+
+.review-ledger { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 10px; }
+.rl-item { padding: 8px 5px; border-radius: 9px; background: var(--card); border: 1px solid var(--border); text-align: center; min-width: 0; }
+.rl-item span { display: block; font-size: 8px; color: var(--text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-item b { display: block; margin-top: 2px; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rl-item em { display: block; margin-top: 2px; font-style: normal; font-size: 9px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
 @media (max-width: 360px) {
   .major-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ending-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -2252,7 +3457,15 @@ onBeforeUnmount(() => {
   .detail-hud span:last-child { margin-left: 0; }
   .guide-card { padding: 14px; }
   .guide-head { flex-direction: column; }
+  .budget-grid { grid-template-columns: 1fr; }
+  .play-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .play-hud > div:last-child { grid-column: span 2; }
+  .month-dots em { font-size: 7px; }
+  .review-ledger { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .event-card.hoi .ec-title { font-size: 20px; }
+  .event-card.hoi .ec-text { font-size: 13px; }
 }
+
 
 /* 完整版属性行在右下角，避免全站智能体悬浮球遮挡数值；底部导航仍有智能体入口。 */
 :global(.cd-fab) { display: none !important; }
@@ -2265,6 +3478,13 @@ onBeforeUnmount(() => {
 .gender-btn b { display: block; font-size: 13px; }
 .gender-btn span { display: block; margin-top: 3px; font-size: 10px; color: var(--text-light); }
 .gender-note { margin-top: 7px; font-size: 10px; line-height: 1.7; color: var(--text-light); }
+.loan-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.loan-card { padding: 12px 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: inherit; cursor: pointer; text-align: left; transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease; }
+.loan-card:hover { transform: translateY(-1px); border-color: var(--primary); }
+.loan-card.active { border-color: var(--primary); background: linear-gradient(150deg, var(--primary-soft), var(--card)); box-shadow: 0 0 0 1px var(--primary); }
+.loan-card b { display: block; font-size: 12.5px; }
+.loan-card span { display: block; margin-top: 4px; font-size: 10px; line-height: 1.65; color: var(--text-sub); }
+.loan-card em { display: block; margin-top: 5px; font-style: normal; font-size: 9px; font-weight: 800; color: var(--primary); }
 .gender-modal { max-width: 340px; text-align: center; }
 .gm-emoji { font-size: 36px; line-height: 1.1; }
 .gm-text { margin: 10px 0 0; padding: 11px 12px; border-radius: 11px; background: var(--soft-fg); border: 1px solid var(--border); font-size: 12px; line-height: 1.85; color: var(--text); text-align: left; }
@@ -2320,10 +3540,51 @@ onBeforeUnmount(() => {
   .ending-readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .eh-badge { display: none; }
 }
+@media (hover: none) {
+  .major-card:hover, .year-btn:hover, .ec-choice:hover, .budget-card:hover,
+  .gender-btn:hover, .loan-card:hover, .guide-cta:hover, .book-item.got:hover {
+    transform: none;
+    border-color: var(--border);
+    box-shadow: none;
+  }
+}
+@media (max-width: 430px) {
+  .detail-root { padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .detail-hero { padding: 18px 16px; border-radius: 16px; }
+  .dh-title { font-size: 21px; }
+  .dh-sub { font-size: 11px; line-height: 1.7; }
+  .dh-note { font-size: 11px; line-height: 1.78; }
+  .detail-sec { margin: 15px 0 8px; font-size: 13px; }
+  .major-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .major-card { padding: 9px 10px; }
+  .major-card b { font-size: 12px; }
+  .detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .detail-actions .btn { min-width: 0; width: 100%; }
+  .detail-actions .btn.accent { grid-column: 1 / -1; }
+  .event-card.hoi { padding: 16px 14px 14px; border-radius: 16px; }
+  .event-card.hoi .ec-title { font-size: 20px; padding-right: 44px; }
+  .event-card.hoi .ec-text { font-size: 14px; line-height: 1.94; text-indent: 1.6em; }
+  .ec-choice { padding: 11px 12px; }
+  .ec-choice .ec-t { font-size: 13.5px; }
+  .ec-emoji { width: 36px; height: 36px; font-size: 19px; top: 12px; right: 12px; }
+  .exam-top { flex-direction: column; gap: 4px; }
+  .exam-formula { text-align: left; }
+  .month-top { align-items: flex-start; }
+  .mt-title { font-size: 22px; }
+  .detail-toolbar .btn { min-width: 64px; }
+}
 @media (max-width: 360px) {
+  .detail-hero { padding: 16px 14px; }
+  .dh-title { font-size: 19px; }
+  .detail-actions { grid-template-columns: 1fr; }
+  .detail-actions .btn.accent { grid-column: auto; }
+  .event-card.hoi .ec-title { font-size: 18px; }
+  .event-card.hoi .ec-text { font-size: 13.5px; }
+  .exam-top b { font-size: 24px; }
   .ending-hero-xl { padding: 20px 15px; }
   .ending-hero-xl .eh-title { font-size: 22px; }
   .ending-readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gender-row { grid-template-columns: 1fr; }
+  .loan-row { grid-template-columns: 1fr; }
 }
 </style>

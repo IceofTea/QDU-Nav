@@ -1,5 +1,5 @@
 /**
- * 青大奇遇记 · 完整版事件池（专业专属 / 怀旧 / 彩蛋）
+ * 青大模拟器 · 完整版事件池（专业专属 / 怀旧 / 彩蛋）
  * ---------------------------------------------------------------------------
  * req.major 限定专业；req.yearMin/yearMax 限定入学年级；
  * egg=true 为隐藏彩蛋事件，触发后写入 flag，参与结局判定。
@@ -160,8 +160,8 @@ export const DETAIL_NOSTALGIA_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_nucleic', stage: [1, 2, 3, 4, 5, 6], weight: 8, tags: ['nostalgia'],
-    req: { yearMin: 2019, yearMax: 2022 }, egg: true,
+    id: 'nostalgia_nucleic', stage: [1, 2, 3, 4, 5, 6, 7], weight: 8, tags: ['nostalgia'],
+    req: { yearMin: 2019, yearMax: 2022, calendarYear: [2022] }, egg: true,
     title: '核酸排队',
     text: '清晨六点半，宿舍楼下已经排起了做核酸的长队。喇叭循环播放「请提前打开健康码，保持一米距离」。有人拿着书背单词，有人还在打哈欠。',
     choices: [
@@ -171,7 +171,7 @@ export const DETAIL_NOSTALGIA_EVENTS = [
   },
   {
     id: 'nostalgia_online', stage: [2, 3, 4], weight: 6, tags: ['nostalgia'],
-    req: { yearMin: 2018, yearMax: 2021 }, egg: true,
+    req: { yearMin: 2018, yearMax: 2021, calendarYear: [2020] }, egg: true,
     title: '网课签到',
     text: '早八的课改成了线上。你躺在床上打开腾讯会议，老师的声音从手机里传来。签到链接刚发出来，群里就炸了：「谁签了？帮我签一下！」',
     choices: [
@@ -180,8 +180,8 @@ export const DETAIL_NOSTALGIA_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_lockdown', stage: [3, 4, 5], weight: 6, tags: ['nostalgia'],
-    req: { yearMin: 2018, yearMax: 2022 }, egg: true,
+    id: 'nostalgia_lockdown', stage: [1, 3, 4, 5, 7], weight: 6, tags: ['nostalgia'],
+    req: { yearMin: 2018, yearMax: 2022, calendarYear: [2022] }, egg: true,
     title: '封校与外卖墙',
     text: '校门关了，外卖只能送到栅栏边。傍晚的「外卖墙」前挤满了人，保安在旁边喊「保持距离」。你点的烧烤已经凉了，但拿到手的那一刻还是很开心。',
     choices: [
@@ -190,8 +190,8 @@ export const DETAIL_NOSTALGIA_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_unlock', stage: [5, 6, 7], weight: 8, tags: ['nostalgia'],
-    req: { yearMin: 2019, yearMax: 2022 }, egg: true,
+    id: 'nostalgia_unlock', stage: [1, 3, 5, 7], month: [4], weight: 8, tags: ['nostalgia'],
+    req: { yearMin: 2019, yearMax: 2022, calendarYear: [2022] }, egg: true,
     title: '解封那天',
     text: '通知说校门恢复开放。起初大家还不太敢相信，直到有人真的刷开了闸机。晚上，你和室友走出校门，街上灯火通明，像做了一场很长的梦。',
     choices: [
@@ -200,8 +200,8 @@ export const DETAIL_NOSTALGIA_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_cloud', stage: [7, 8], weight: 20, tags: ['nostalgia'],
-    req: { yearMin: 2018, yearMax: 2018 }, egg: true,
+    id: 'nostalgia_cloud', stage: [8], weight: 20, tags: ['nostalgia'],
+    req: { yearMin: 2018, yearMax: 2018, calendarYear: [2022] }, egg: true,
     title: '云毕业',
     text: '毕业答辩在线上，毕业照靠 PS，散伙饭变成了视频通话。你穿着学位服坐在家里的电脑前，屏幕那头的老师和同学都有点卡顿。',
     choices: [

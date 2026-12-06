@@ -1,8 +1,8 @@
 /**
- * 青大奇遇记 · 完整版事件索引与抽取
+ * 青大模拟器 · 完整版事件索引与抽取
  * ---------------------------------------------------------------------------
- * 每学期 2 个固定主线 + 2 个随机事件（优先年级专属，再通用池）。
- * 条件：stage / 专业 / 年级 / flag / 属性下限；彩蛋事件权重低。
+ * 学期固定主线按月份铺开；每月再从通用/专业池补 1 个随机生活事件。
+ * 条件：stage / 月份 / 专业 / 年级 / flag / 属性下限；彩蛋事件权重低。
  */
 import { DETAIL_FIXED_EVENTS as CORE_FIXED_EVENTS, DETAIL_RANDOM_EVENTS } from './adventureEventsCore.js'
 import { DETAIL_MAJOR_EVENTS, DETAIL_NOSTALGIA_EVENTS, DETAIL_EGG_EVENTS } from './adventureEventsExtra.js'
@@ -11,6 +11,15 @@ import { DETAIL_CALENDAR_EVENTS } from './adventureEventsCalendar.js'
 import { DETAIL_STUDENT_LIFE_EVENTS } from './adventureEventsStudentLife.js'
 import { DETAIL_TOURISM_EVENTS } from './adventureEventsTourism.js'
 import { DETAIL_PROFESSIONAL_EVENTS } from './adventureEventsProfessional.js'
+import {
+  DETAIL_MONTHLY_EVENTS,
+  DETAIL_VACATION_EVENTS,
+  DETAIL_LICENSE_EVENTS,
+  DETAIL_TERM_STORY_EVENTS,
+  MONTH_SPECIAL_FIXED,
+  monthMatches,
+  licenseEventIdFor
+} from './adventureMonths.js'
 import { DETAIL_STAGES, DETAIL_YEARS } from './adventureMajors.js'
 
 const FIXED_EVENTS = { ...CORE_FIXED_EVENTS }
@@ -18,6 +27,8 @@ for (const e of DETAIL_LEGEND_EVENTS) FIXED_EVENTS[e.id] = e
 for (const e of DETAIL_CALENDAR_EVENTS) FIXED_EVENTS[e.id] = e
 // 专业线里少数事件按学期固定出现（如临床大五轮转、首学期贴吧入口）
 for (const e of DETAIL_PROFESSIONAL_EVENTS) FIXED_EVENTS[e.id] = e
+// 学期主线：每个学期 4 个学术月各一个固定事件
+for (const e of DETAIL_TERM_STORY_EVENTS) FIXED_EVENTS[e.id] = e
 
 export { FIXED_EVENTS as DETAIL_FIXED_EVENTS }
 
@@ -29,12 +40,19 @@ export const DETAIL_RANDOM_POOL = [
   ...DETAIL_LEGEND_EVENTS,
   ...DETAIL_STUDENT_LIFE_EVENTS,
   ...DETAIL_TOURISM_EVENTS,
-  ...DETAIL_PROFESSIONAL_EVENTS
+  ...DETAIL_PROFESSIONAL_EVENTS,
+  ...DETAIL_MONTHLY_EVENTS,
+  ...DETAIL_TERM_STORY_EVENTS
 ]
+
+export const DETAIL_VACATION_POOL = [...DETAIL_VACATION_EVENTS]
+for (const e of DETAIL_LICENSE_EVENTS) e.repeatable = true
 
 const BY_ID = {}
 for (const e of Object.values(FIXED_EVENTS)) BY_ID[e.id] = e
 for (const e of DETAIL_RANDOM_POOL) BY_ID[e.id] = e
+for (const e of DETAIL_VACATION_POOL) BY_ID[e.id] = e
+for (const e of DETAIL_LICENSE_EVENTS) BY_ID[e.id] = e
 
 export function eventById(id) {
   return BY_ID[id] || null
@@ -47,15 +65,59 @@ export function calendarYearOf(state) {
   return year + Math.floor(stage / 2)
 }
 
+/** 学期内月份换算成公历：秋季 9–12 月，春季 3–6 月。 */
+export function calendarDateOf(state) {
+  const year = Number(state?.year) || 0
+  const stage = Number(state?.stage) || 1
+  const month = Math.max(1, Math.min(4, Number(state?.month) || 1))
+  const fall = stage % 2 === 1
+  return {
+    year: year + Math.floor(stage / 2),
+    month: fall ? 8 + month : month + 2
+  }
+}
+
+function dateNotBefore(date, target) {
+  const [y, m] = target
+  return date.year > y || (date.year === y && date.month >= m)
+}
+
+function dateBefore(date, target) {
+  const [y, m] = target
+  return date.year < y || (date.year === y && date.month < m)
+}
+
 export function eventEligible(e, state) {
   if (!e || !state) return false
   if (Array.isArray(e.stage) && !e.stage.includes(state.stage)) return false
+  if (!monthMatches(e, state.month || 1)) return false
   const req = e.req || {}
+  const flags = state.flags || []
+  if (req.term === 'fall' && Number(state.stage) % 2 === 0) return false
+  if (req.term === 'spring' && Number(state.stage) % 2 === 1) return false
   if (req.major && !req.major.includes(state.majorId)) return false
   if (req.yearMin != null && Number(state.year) < req.yearMin) return false
   if (req.yearMax != null && Number(state.year) > req.yearMax) return false
-  if (req.calendarYear != null && calendarYearOf(state) !== req.calendarYear) return false
-  if (req.flag && !(state.flags || []).includes(req.flag)) return false
+  if (req.intake != null) {
+    const allowed = Array.isArray(req.intake) ? req.intake : [req.intake]
+    if (!allowed.includes(Number(state.year))) return false
+  }
+  if (req.sinceDate || req.beforeDate) {
+    const date = calendarDateOf(state)
+    if (req.sinceDate && !dateNotBefore(date, req.sinceDate)) return false
+    if (req.beforeDate && !dateBefore(date, req.beforeDate)) return false
+  }
+  if (req.calendarYear != null) {
+    const cy = calendarYearOf(state)
+    const allowed = Array.isArray(req.calendarYear) ? req.calendarYear : [req.calendarYear]
+    if (!allowed.includes(cy)) return false
+  }
+  if (req.flag && !flags.includes(req.flag)) return false
+  if (req.notFlag && flags.includes(req.notFlag)) return false
+  if (req.flagAny && !req.flagAny.some((x) => flags.includes(x))) return false
+  if (req.licensePassed && !state.license?.passed) return false
+  if (req.licenseEnrolled && !flags.includes('license_enrolled')) return false
+  if (req.licenseStep != null && Number(state.license?.step || 0) < req.licenseStep) return false
   if (req.min) {
     for (const k of Object.keys(req.min)) {
       if (Number(state.attrs?.[k] || 0) < req.min[k]) return false
@@ -143,9 +205,12 @@ function fallbackRandom(state, fixed, excludeIds, count) {
   const exclude = new Set(excludeIds || [])
   const eligible = DETAIL_RANDOM_POOL.filter((e) =>
     eventEligible(e, state) &&
+    e.random !== false &&
+    !(e.tags || []).includes('legend') &&
+    !(e.tags || []).includes('vacation') &&
+    !(e.tags || []).includes('license') &&
     !fixed.includes(e.id) &&
-    !exclude.has(e.id) &&
-    !(e.tags || []).includes('legend')
+    !exclude.has(e.id)
   )
   const picked = pickRandomEvents(eligible.filter((e) => !seen.has(e.id)), state, count)
   if (picked.length < count) {
@@ -155,44 +220,128 @@ function fallbackRandom(state, fixed, excludeIds, count) {
   return picked
 }
 
-function randomCountFor(fixed) {
-  // 固定事件可能因真实时间线 / 校园传说增加到 3–4 条；始终保证每学期 4 个事件。
-  return Math.max(0, 4 - fixed.length)
+/* ============================================================
+   月度抽取：固定主线按月份铺开，每月再补 1 个随机生活事件
+   ============================================================ */
+
+const FIXED_MONTH = {
+  s1_start: 1,
+  s1_clubs: 2,
+  s1_dorm: 3,
+  s1_final: 4,
+  r_tieba_join: 1,
+  s1b_return: 1,
+  s1b_spring: 2,
+  s1b_club: 3,
+  s1b_final: 4,
+  s2_move: 1,
+  s2_major: 2,
+  s2_lab: 3,
+  s2_final: 4,
+  s2b_return: 1,
+  s2_contest: 2,
+  s2_love: 3,
+  s2b_final: 4,
+  s3_intern: 1,
+  s3_future: 2,
+  s3_cert: 3,
+  s3_final: 4,
+  s3b_return: 1,
+  s3_summer_camp: 2,
+  s3_pressure: 3,
+  s3_choice: 4,
+  s4_thesis: 1,
+  s4_job: 2,
+  s4_kaoyan: 3,
+  s4_exam: 4,
+  s4b_return: 1,
+  s4_defense: 2,
+  s4_trip: 3,
+  s4_grad: 4,
+  m_clinical_rotation: 1,
+  m_rotation2: 2,
+  m_rotation3: 3,
+  m_rotation4: 4,
+  m_return: 1,
+  m_review: 2,
+  m_match_prep: 3,
+  m_clinical_match: 4
 }
 
-/**
- * 生成本学期事件 id 队列。
- * @param {object} state { stage, majorId, year, flags, attrs, seen }
- * @returns {string[]}
- */
-export function drawSemesterEvents(state) {
-  const fixed = fixedForStage(state)
-  const pool = DETAIL_RANDOM_POOL.filter(
-    (e) => eventEligible(e, state) &&
-      !(state.seen || []).includes(e.id) &&
-      !fixed.includes(e.id)
-  )
-  const picked = pickRandomEvents(pool, state, randomCountFor(fixed))
-  const need = 4 - fixed.length - picked.length
-  if (need > 0) {
-    picked.push(...fallbackRandom(state, fixed, picked.map((e) => e.id), need))
+function monthOfFixed(e, idx) {
+  if (e.month) return Array.isArray(e.month) ? e.month[0] : e.month
+  if (FIXED_MONTH[e.id]) return FIXED_MONTH[e.id]
+  if (/(final|exam|makeup|thesis|grad|match|choice)/.test(e.id)) return 4
+  if (/trip|contest|pressure|future|job/.test(e.id)) return 3
+  return (idx % 4) + 1
+}
+
+function fixedForMonth(state) {
+  const month = Number(state.month) || 1
+  const seen = new Set(state.seen || [])
+  const out = []
+  fixedForStage(state).forEach((id, i) => {
+    const e = BY_ID[id]
+    if (!e) return
+    if (monthOfFixed(e, i) === month && (e.repeatable || !seen.has(e.id))) out.push(e)
+  })
+  const special = MONTH_SPECIAL_FIXED[state.stage + '-' + month] || []
+  for (const id of special) {
+    const e = BY_ID[id]
+    if (!e || (!e.repeatable && seen.has(e.id))) continue
+    if (!eventEligible(e, state)) continue
+    if (!out.some((x) => x.id === e.id)) out.push(e)
   }
-  return fixed.concat(picked.map((e) => e.id))
+  return out
 }
 
-/** 修改器「重抽」：保留固定主线与条件传说，重抽随机事件 */
+/** 假期事件：驾照链 + 1 个假期生活事件。 */
+export function drawVacationEvents(state) {
+  const ids = []
+  const licId = licenseEventIdFor(state)
+  const lic = licId ? BY_ID[licId] : null
+  if (lic && eventEligible(lic, state)) ids.push(lic.id)
+  const seen = new Set(state.seen || [])
+  const pool = DETAIL_VACATION_POOL.filter((e) =>
+    eventEligible(e, state) &&
+    e.random !== false &&
+    !seen.has(e.id)
+  )
+  let picked = pickRandomEvents(pool, state, ids.length ? 2 : 3)
+  if (!picked.length) {
+    // 假期事件池被抽干时允许重复一个，保证每个月都有事发生。
+    const all = DETAIL_VACATION_POOL.filter((e) => eventEligible(e, state) && e.random !== false)
+    if (all.length) picked = pickRandomEvents(all, state, 1)
+  }
+  if (!ids.length && !picked.length) ids.push('vac_reading')
+  return ids.concat(picked.map((e) => e.id))
+}
+
+/** 生成本月事件 id 队列：固定主线 1–3 条 + 随机补足到 3 条。 */
+export function drawMonthEvents(state) {
+  if ((Number(state.month) || 1) >= 5) return drawVacationEvents(state)
+  const fixed = fixedForMonth(state)
+  const fixedIds = fixed.map((e) => e.id)
+  const seen = new Set(state.seen || [])
+  const pool = DETAIL_RANDOM_POOL.filter((e) =>
+    eventEligible(e, state) &&
+    e.random !== false &&
+    !(e.tags || []).includes('vacation') &&
+    !(e.tags || []).includes('license') &&
+    !seen.has(e.id) &&
+    !fixedIds.includes(e.id)
+  )
+  const need = Math.max(0, 3 - fixed.length)
+  const picked = pickRandomEvents(pool, state, need)
+  if (picked.length < need) {
+    picked.push(...fallbackRandom(state, fixedIds, picked.map((e) => e.id), need - picked.length))
+  }
+  return fixedIds.concat(picked.map((e) => e.id))
+}
+
+/** 修改器「重抽」：按当前月份重抽，不改变固定主线。 */
 export function redrawRandomEvents(state, currentQueue) {
-  const fixed = fixedForStage(state)
-  const currentRandom = (currentQueue || []).filter((id) => !fixed.includes(id))
-  const exclude = new Set([...(state.seen || []), ...currentRandom])
-  const pool = DETAIL_RANDOM_POOL.filter(
-    (e) => eventEligible(e, state) && !exclude.has(e.id) && !fixed.includes(e.id)
-  )
-  const picked = pickRandomEvents(pool, state, randomCountFor(fixed))
-  const need = 4 - fixed.length - picked.length
-  if (need > 0) {
-    picked.push(...fallbackRandom(state, fixed, [...picked.map((e) => e.id), ...currentRandom], need))
-  }
-  if (!picked.length) return fixed.length ? fixed : currentQueue
-  return fixed.concat(picked.map((e) => e.id))
+  const current = new Set(currentQueue || [])
+  const seen = (state.seen || []).filter((id) => !current.has(id))
+  return drawMonthEvents({ ...state, seen })
 }

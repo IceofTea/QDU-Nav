@@ -1,5 +1,5 @@
 /**
- * 青大奇遇记 · 完整版基础数据
+ * 青大模拟器 · 完整版基础数据
  * ---------------------------------------------------------------------------
  * 专业 / 入学年级 / 8 学期结构 / 属性定义。
  * 专业校区与博士点按青岛大学官网、QDU-Wiki 学院页公开信息整理；
@@ -247,16 +247,16 @@ export const DETAIL_YEARS = [
 ]
 
 export const DETAIL_STAGES = [
-  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'r_tieba_join', 'legend_bxs_2021', 'nostalgia_early_holiday', 'now_ac'] },
-  { i: 2, label: '大一下', short: '大一小下', fixed: ['s1_final', 's1_dorm', 'nostalgia_makeup_exam'] },
-  { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major', 'nostalgia_early_holiday', 'now_ac'] },
-  { i: 4, label: '大二下', short: '大二小下', fixed: ['s2_contest', 's2_love', 'nostalgia_makeup_exam'] },
-  { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future', 'nostalgia_early_holiday', 'now_ac'] },
-  { i: 6, label: '大三下', short: '大三小下', fixed: ['s3_pressure', 's3_choice', 'nostalgia_makeup_exam'] },
-  { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job', 'nostalgia_early_holiday', 'nostalgia_ac_wait', 'nostalgia_ac'] },
-  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4_trip', 's4_grad', 'nostalgia_makeup_exam', 'nostalgia_ac_grad'] },
-  { i: 9, label: '大五上', short: '大五上', fixed: ['m_clinical_rotation'] },
-  { i: 10, label: '大五下', short: '大五下', fixed: ['m_clinical_match'] }
+  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 's1_dorm', 's1_final', 'r_tieba_join'] },
+  { i: 2, label: '大一下', short: '大一小下', fixed: ['s1b_return', 's1b_spring', 's1b_club', 's1b_final'] },
+  { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major', 's2_lab', 's2_final', 'now_ac'] },
+  { i: 4, label: '大二下', short: '大二小下', fixed: ['s2b_return', 's2_contest', 's2_love', 's2b_final'] },
+  { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future', 's3_cert', 's3_final', 'now_ac'] },
+  { i: 6, label: '大三下', short: '大三小下', fixed: ['s3b_return', 's3_summer_camp', 's3_pressure', 's3_choice'] },
+  { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job', 's4_kaoyan', 's4_exam'] },
+  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4b_return', 's4_defense', 's4_trip', 's4_grad'] },
+  { i: 9, label: '大五上', short: '大五上', fixed: ['m_clinical_rotation', 'm_rotation2', 'm_rotation3', 'm_rotation4'] },
+  { i: 10, label: '大五下', short: '大五下', fixed: ['m_return', 'm_review', 'm_match_prep', 'm_clinical_match'] }
 ]
 
 /** 普通专业 8 学期；临床医学本科五年，10 学期。 */

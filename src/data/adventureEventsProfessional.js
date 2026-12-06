@@ -1,5 +1,5 @@
 /**
- * 青大奇遇记 · 完整版「专业线 / 升学就业 / 贴吧线」事件
+ * 青大模拟器 · 完整版「专业线 / 升学就业 / 贴吧线」事件
  * ---------------------------------------------------------------------------
  * 专业事件严格按真实学制与时间线：
  * - 临床医学本科五年（大五临床轮转、规培与考研抉择），totalStagesFor('clinical') = 10；
@@ -231,6 +231,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       9
     ],
     "weight": 20,
+    "random": false,
     "tags": [
       "major",
       "study",
@@ -283,6 +284,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       10
     ],
     "weight": 20,
+    "random": false,
     "tags": [
       "major",
       "study",
@@ -1509,18 +1511,22 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
   {
     "id": "r_tieba_smallbar",
     "stage": [
+      1,
+      2,
       3,
-      4,
-      5
+      4
     ],
     "weight": 12,
+    "repeatable": true,
+    "random": false,
     "tags": [
       "tieba",
       "social",
       "life"
     ],
     "req": {
-      "flag": "tieba_user"
+      "flag": "tieba_user",
+      "notFlag": "tieba_smallbar"
     },
     "title": "当上小吧主",
     "text": "青大吧招小吧，你抱着试试的心态报了名。几天后，吧主把你拉进吧务群：「以后广告、引战、二手骗子，你看着处理。」你第一次有了「管一块地方」的感觉。",
@@ -1542,8 +1548,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "experience": 3,
           "study": 2
         },
-        "f": "tieba_helper",
-        "note": "你整理了一份新生攻略，被吧主置顶了。"
+        "f": "tieba_smallbar",
+        "note": "你整理了一份新生攻略，被吧主置顶了。虽然分工不同，你也算正式进了吧务组。"
       },
       {
         "t": "只挂名，不太管事",
@@ -1559,18 +1565,21 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
   {
     "id": "r_tieba_barowner",
     "stage": [
-      5,
-      6,
-      7
+      5
     ],
     "weight": 10,
+    "random": false,
     "tags": [
       "tieba",
       "social",
       "hot"
     ],
     "req": {
-      "flag": "tieba_user"
+      "flag": "tieba_user",
+      "flagAny": [
+        "tieba_smallbar",
+        "tieba_helper"
+      ]
     },
     "title": "竞选吧主",
     "text": "吧主毕业了，青大吧开始选新吧主。有人拉票，有人整理吧务记录，也有人在吧里发长文谈「青大吧应该是什么样」。你看着自己当小吧时删过的帖子，犹豫要不要站出来。",
