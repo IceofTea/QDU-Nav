@@ -243,7 +243,7 @@ export const DETAIL_YEARS = [
 ]
 
 export const DETAIL_STAGES = [
-  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs'] },
+  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'legend_bxs_2021'] },
   { i: 2, label: '大一下', short: '大一小下', fixed: ['s1_final', 's1_dorm'] },
   { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major'] },
   { i: 4, label: '大二下', short: '大二小下', fixed: ['s2_contest', 's2_love'] },

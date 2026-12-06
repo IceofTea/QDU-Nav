@@ -4,21 +4,26 @@
  * 每学期 2 个固定主线 + 2 个随机事件（优先年级专属，再通用池）。
  * 条件：stage / 专业 / 年级 / flag / 属性下限；彩蛋事件权重低。
  */
-import { DETAIL_FIXED_EVENTS, DETAIL_RANDOM_EVENTS } from './adventureEventsCore.js'
+import { DETAIL_FIXED_EVENTS as CORE_FIXED_EVENTS, DETAIL_RANDOM_EVENTS } from './adventureEventsCore.js'
 import { DETAIL_MAJOR_EVENTS, DETAIL_NOSTALGIA_EVENTS, DETAIL_EGG_EVENTS } from './adventureEventsExtra.js'
+import { DETAIL_LEGEND_EVENTS } from './adventureEventsLegends.js'
 import { DETAIL_STAGES, DETAIL_YEARS } from './adventureMajors.js'
 
-export { DETAIL_FIXED_EVENTS }
+const FIXED_EVENTS = { ...CORE_FIXED_EVENTS }
+for (const e of DETAIL_LEGEND_EVENTS) FIXED_EVENTS[e.id] = e
+
+export { FIXED_EVENTS as DETAIL_FIXED_EVENTS }
 
 export const DETAIL_RANDOM_POOL = [
   ...DETAIL_RANDOM_EVENTS,
   ...DETAIL_MAJOR_EVENTS,
   ...DETAIL_NOSTALGIA_EVENTS,
-  ...DETAIL_EGG_EVENTS
+  ...DETAIL_EGG_EVENTS,
+  ...DETAIL_LEGEND_EVENTS
 ]
 
 const BY_ID = {}
-for (const e of Object.values(DETAIL_FIXED_EVENTS)) BY_ID[e.id] = e
+for (const e of Object.values(FIXED_EVENTS)) BY_ID[e.id] = e
 for (const e of DETAIL_RANDOM_POOL) BY_ID[e.id] = e
 
 export function eventById(id) {
@@ -56,14 +61,14 @@ function ownYearEventIds(year) {
   return new Set(row?.events || [])
 }
 
-/** 从候选池里抽 2 个：优先本年级专属事件，再补通用随机 */
-function pickTwoRandom(pool, state) {
+/** 从候选池里抽 count 个：优先本年级专属事件，再补通用随机 */
+function pickRandomEvents(pool, state, count) {
   const picked = []
   const exclude = new Set()
 
   const ownIds = ownYearEventIds(state.year)
   const ownPool = pool.filter((e) => ownIds.has(e.id) && !exclude.has(e.id))
-  if (ownPool.length) {
+  if (ownPool.length && picked.length < count) {
     const e = pickWeighted(ownPool)
     picked.push(e)
     exclude.add(e.id)
@@ -72,7 +77,7 @@ function pickTwoRandom(pool, state) {
   const generalPool = pool.filter(
     (e) => !exclude.has(e.id) && !e.tags.includes('nostalgia') && !e.tags.includes('now')
   )
-  while (picked.length < 2 && generalPool.length) {
+  while (picked.length < count && generalPool.length) {
     const e = pickWeighted(generalPool)
     picked.push(e)
     exclude.add(e.id)
@@ -81,9 +86,9 @@ function pickTwoRandom(pool, state) {
   }
 
   // 通用池不够时，用其他怀旧/当下事件兜底
-  if (picked.length < 2) {
+  if (picked.length < count) {
     const rest = pool.filter((e) => !exclude.has(e.id))
-    while (picked.length < 2 && rest.length) {
+    while (picked.length < count && rest.length) {
       const e = pickWeighted(rest)
       picked.push(e)
       exclude.add(e.id)
@@ -94,36 +99,45 @@ function pickTwoRandom(pool, state) {
   return picked
 }
 
+/** 固定事件里可能包含条件性校园传说，剩余名额用随机事件补足到 4 个 */
+function fixedForStage(state) {
+  const stageCfg = DETAIL_STAGES[state.stage - 1] || DETAIL_STAGES[0]
+  return (stageCfg.fixed || []).filter((id) => {
+    const e = FIXED_EVENTS[id]
+    return e && eventEligible(e, state)
+  })
+}
+
+function randomCountFor(fixed) {
+  return Math.max(1, 4 - fixed.length)
+}
+
 /**
  * 生成本学期事件 id 队列。
  * @param {object} state { stage, majorId, year, flags, attrs, seen }
  * @returns {string[]}
  */
 export function drawSemesterEvents(state) {
-  const stageCfg = DETAIL_STAGES[state.stage - 1] || DETAIL_STAGES[0]
-  const fixed = (stageCfg.fixed || []).filter((id) => {
-    const e = DETAIL_FIXED_EVENTS[id]
-    return e && eventEligible(e, state)
-  })
-
+  const fixed = fixedForStage(state)
   const pool = DETAIL_RANDOM_POOL.filter(
-    (e) => eventEligible(e, state) && !(state.seen || []).includes(e.id)
+    (e) => eventEligible(e, state) &&
+      !(state.seen || []).includes(e.id) &&
+      !fixed.includes(e.id)
   )
-  const picked = pickTwoRandom(pool, state)
+  const picked = pickRandomEvents(pool, state, randomCountFor(fixed))
   return fixed.concat(picked.map((e) => e.id))
 }
 
-/** 修改器「重抽」：保留固定主线，重抽 2 个随机事件 */
+/** 修改器「重抽」：保留固定主线与条件传说，重抽随机事件 */
 export function redrawRandomEvents(state, currentQueue) {
-  const stageCfg = DETAIL_STAGES[state.stage - 1] || DETAIL_STAGES[0]
-  const fixed = (stageCfg.fixed || []).filter((id) => DETAIL_FIXED_EVENTS[id])
+  const fixed = fixedForStage(state)
   const currentRandom = (currentQueue || []).filter((id) => !fixed.includes(id))
   const exclude = new Set([...(state.seen || []), ...currentRandom])
   const pool = DETAIL_RANDOM_POOL.filter(
-    (e) => eventEligible(e, state) && !exclude.has(e.id)
+    (e) => eventEligible(e, state) && !exclude.has(e.id) && !fixed.includes(e.id)
   )
   if (!pool.length) return currentQueue
-  const picked = pickTwoRandom(pool, state)
-  if (picked.length < 2) return currentQueue
+  const picked = pickRandomEvents(pool, state, randomCountFor(fixed))
+  if (!picked.length) return currentQueue
   return fixed.concat(picked.map((e) => e.id))
 }

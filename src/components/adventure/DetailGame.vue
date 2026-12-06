@@ -1,7 +1,7 @@
 <!-- @模块：src/components/adventure/DetailGame.vue —— 青大奇遇记 · 详细版 -->
 <script setup>
 /**
- * 详细版：8 学期 / 14 专业 / 8 个入学年级 / 78 个事件池 / 40 个结局。
+ * 详细版：8 学期 / 14 专业 / 8 个入学年级 / 84 个事件池 / 46 个结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
  * - 修改器阈值：累计 6 个结局解锁，12 个显示提示，20 个解锁普通结局，30 个全解锁
@@ -16,6 +16,7 @@ import {
   DETAIL_ENDINGS, DETAIL_ENDING_GROUPS, DETAIL_EGG_TITLES,
   detailEndingById, resolveDetailEnding, DETAIL_EXTENDED_ROUTES, resolveExtendedEnding
 } from '../../data/adventureDetailEndings.js'
+import { DETAIL_LEGENDS } from '../../data/adventureEventsLegends.js'
 import { getJson, setJson } from '../../utils/safeStorage.js'
 import { ADV_ENDINGS } from '../../data/adventure.js'
 
@@ -87,7 +88,7 @@ function defaultState() {
 }
 
 function defaultMeta() {
-  return { endings: [], runs: 0 }
+  return { endings: [], legends: [], runs: 0 }
 }
 
 function loadMeta() {
@@ -97,7 +98,8 @@ function loadMeta() {
   return {
     ...base,
     ...saved,
-    endings: Array.isArray(saved.endings) ? saved.endings : []
+    endings: Array.isArray(saved.endings) ? saved.endings : [],
+    legends: Array.isArray(saved.legends) ? saved.legends : []
   }
 }
 
@@ -150,6 +152,13 @@ const extendRoute = computed(() => state.value.endingId === 'end_phd_self' ? 'ph
 const extendData = computed(() => DETAIL_EXTENDED_ROUTES[state.value.extendedRoute] || null)
 const extendStageData = computed(() => extendData.value?.stages?.[state.value.extendedStage] || null)
 const bookList = computed(() => DETAIL_ENDINGS.filter((e) => e.group === bookGroup.value))
+const bookTabs = computed(() => [
+  ...DETAIL_ENDING_GROUPS.map((g) => ({
+    ...g,
+    count: DETAIL_ENDINGS.filter((e) => e.group === g.id).length
+  })),
+  { id: 'legend', label: '校园传说', count: DETAIL_LEGENDS.length }
+])
 const totalUnlocked = computed(() => {
   const set = new Set([...(classicEndings.value || []), ...(meta.value.endings || [])])
   return set.size
@@ -241,6 +250,17 @@ function choose(i) {
   const flags = state.value.flags.slice()
   if (c.f && !flags.includes(c.f)) flags.push(c.f)
   state.value.flags = flags
+  if ((e.tags || []).includes('legend')) {
+    const legends = meta.value.legends || []
+    if (!legends.includes(e.id)) {
+      meta.value.legends = legends.concat([e.id])
+      setJson(META_KEY, meta.value)
+    }
+  }
+  if (c.badEnd) {
+    state.value.endingId = c.badEnd
+    recordEnding(c.badEnd)
+  }
   if (!state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
   state.value.log = state.value.log.concat([{
     stage: state.value.stage,
@@ -252,10 +272,15 @@ function choose(i) {
   }])
   state.value.resultNote = c.note
   state.value.pending = { delta, money, research }
+  if (c.badEnd) state.value.pending.badEnd = c.badEnd
   save()
 }
 
 function nextEvent() {
+  if (state.value.pending?.badEnd) {
+    setPhase('ending')
+    return
+  }
   if (state.value.currentIndex + 1 < state.value.queue.length) {
     state.value.currentIndex++
     state.value.resultNote = ''
@@ -399,6 +424,11 @@ function skipEvent() {
   showModifier.value = false
 }
 function redraw() {
+  if (state.value.pending?.badEnd) {
+    setPhase('ending')
+    showModifier.value = false
+    return
+  }
   state.value.queue = redrawRandomEvents({
     stage: state.value.stage,
     majorId: state.value.majorId,
@@ -415,6 +445,11 @@ function redraw() {
   setTip('已重抽随机事件')
 }
 function jumpStage() {
+  if (state.value.pending?.badEnd) {
+    setPhase('ending')
+    showModifier.value = false
+    return
+  }
   if (state.value.stage >= DETAIL_TOTAL_STAGES) {
     finishSemester()
   } else {
@@ -425,7 +460,7 @@ function jumpStage() {
 }
 function unlockNormal() {
   if (!unlockNormalUnlocked.value) return
-  const ids = DETAIL_ENDINGS.filter((e) => e.group !== 'egg').map((e) => e.id)
+  const ids = DETAIL_ENDINGS.filter((e) => e.group === 'graduate' || e.group === 'extended').map((e) => e.id)
   meta.value.endings = Array.from(new Set([...(meta.value.endings || []), ...ids]))
   setJson(META_KEY, meta.value)
   setTip('已解锁全部普通结局')
@@ -504,8 +539,8 @@ onBeforeUnmount(() => {
       <div class="detail-hero">
         <div class="dh-badge">详细版</div>
         <div class="dh-title">把四年读得更细一点</div>
-        <div class="dh-sub">8 学期 · 14 专业 · 8 个入学年级 · 40 个详细版结局 · 每学期 4 个事件</div>
-        <div class="dh-note">比简单版更庞大：专业差异、随机事件、怀旧年级、考研本校 / 读博本校 / 本校任教延长路线。进度自动保存，也可手动存档；随时能回简单版。</div>
+        <div class="dh-sub">8 学期 · 14 专业 · 8 个入学年级 · {{ DETAIL_ENDINGS.length }} 个详细版结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每学期 4 个事件</div>
+        <div class="dh-note">比简单版更庞大：专业差异、随机事件、怀旧年级、校园传说与错误结局、考研本校 / 读博本校 / 本校任教延长路线。进度自动保存，也可手动存档；传说事件的危险选项会提前结束本局，结局照样收进图鉴。</div>
       </div>
 
       <div class="detail-sec">选择专业</div>
@@ -557,6 +592,7 @@ onBeforeUnmount(() => {
         <button class="btn accent" @click="startNew">开始详细版</button>
         <button v-if="hasProgress" class="btn" @click="continueGame">继续上次进度</button>
         <button v-if="slotExists" class="btn ghost" @click="loadSlot">读取手动存档</button>
+        <button class="btn ghost" @click="openBook('config')">结局册 / 校园传说</button>
         <button class="btn ghost" @click="emit('back')">回简单版</button>
       </div>
       <div class="detail-foot">详细版与简单版存档独立；结局册解锁进度合并计算。</div>
@@ -581,7 +617,8 @@ onBeforeUnmount(() => {
       <div v-if="currentEvent" class="event-card">
         <div class="ec-tag">
           {{ stageCfg.label }}
-          <span v-if="currentEvent.tags?.includes('nostalgia')" class="tag warn">怀旧</span>
+          <span v-if="currentEvent.tags?.includes('legend')" class="tag danger">传说</span>
+          <span v-else-if="currentEvent.tags?.includes('nostalgia')" class="tag warn">怀旧</span>
           <span v-else-if="currentEvent.tags?.includes('egg')" class="tag gold">彩蛋</span>
         </div>
         <div class="ec-title">{{ currentEvent.title }}</div>
@@ -648,10 +685,11 @@ onBeforeUnmount(() => {
     <template v-else-if="phase === 'ending' || phase === 'extendEnding'">
       <div class="ending-hero">
         <div class="eh-emoji">{{ endingData.emoji }}</div>
-        <div class="eh-label">{{ phase === 'extendEnding' ? '延长路线结局' : '毕业结局' }}</div>
+        <div class="eh-label">{{ phase === 'extendEnding' ? '延长路线结局' : endingData.group === 'bad' ? '错误结局' : '毕业结局' }}</div>
         <div class="eh-title">{{ endingData.title }}</div>
         <div class="eh-desc">{{ endingData.desc }}</div>
       </div>
+      <div v-if="endingData.group === 'bad'" class="detail-foot">故事停在了{{ stageCfg.label }}。这不是毕业，是你在大学里踩的一个坑，结局册已经记下了。</div>
       <div class="ending-stats">
         <div><b>{{ major.name }}</b><span>专业</span></div>
         <div><b>{{ year.label }}</b><span>年级</span></div>
@@ -712,22 +750,38 @@ onBeforeUnmount(() => {
       <div class="book-head">
         <div>
           <b>结局册</b>
-          <span>{{ totalUnlocked }} / {{ TOTAL_ENDINGS }}（含简单版 {{ ADV_ENDINGS.length }} 个）</span>
+          <span v-if="bookGroup === 'legend'">{{ (meta.legends || []).length }} / {{ DETAIL_LEGENDS.length }} 条校园传说</span>
+          <span v-else>{{ totalUnlocked }} / {{ TOTAL_ENDINGS }}（含简单版 {{ ADV_ENDINGS.length }} 个）</span>
         </div>
         <button class="btn ghost" @click="closeBook">返回</button>
       </div>
       <div class="book-tabs">
         <button
-          v-for="g in DETAIL_ENDING_GROUPS"
+          v-for="g in bookTabs"
           :key="g.id"
           class="book-tab"
           :class="{ active: bookGroup === g.id }"
           @click="bookGroup = g.id"
         >
-          {{ g.label }} · {{ DETAIL_ENDINGS.filter((e) => e.group === g.id).length }}
+          {{ g.label }} · {{ g.count }}
         </button>
       </div>
-      <div class="book-grid">
+      <div v-if="bookGroup === 'legend'" class="book-grid">
+        <div
+          v-for="l in DETAIL_LEGENDS"
+          :key="l.id"
+          class="book-item"
+          :class="{ got: (meta.legends || []).includes(l.id) }"
+        >
+          <div class="bi-head">
+            <span class="bi-emoji">{{ (meta.legends || []).includes(l.id) ? l.emoji : '❓' }}</span>
+            <b>{{ (meta.legends || []).includes(l.id) ? l.title : '???' }}</b>
+          </div>
+          <p v-if="(meta.legends || []).includes(l.id)">{{ l.desc }}</p>
+          <p v-else class="bi-hint">{{ hintsUnlocked ? l.hint : '继续游玩解锁（12 个结局后显示线索）' }}</p>
+        </div>
+      </div>
+      <div v-else class="book-grid">
         <div
           v-for="e in bookList"
           :key="e.id"
@@ -744,6 +798,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="book-note">
         修改器：累计 6 个解锁 · 20 个解锁普通结局 · 30 个解锁全部结局
+        <br>「校园传说」按目击事件收录，不要求走到毕业。
       </div>
     </template>
 
@@ -863,6 +918,7 @@ onBeforeUnmount(() => {
 .tag { font-size: 9px; padding: 2px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-weight: 700; }
 .tag.warn { background: #fef3c7; color: #92400e; }
 .tag.gold { background: #fef3c7; color: #92400e; }
+.tag.danger { background: #fee2e2; color: #991b1b; }
 .year-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .year-btn { padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: inherit; font-size: 12px; cursor: pointer; }
 .year-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }

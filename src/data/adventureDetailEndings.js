@@ -1,8 +1,9 @@
 /**
  * 青大奇遇记 · 详细版结局与延长路线
  * ---------------------------------------------------------------------------
- * 毕业去向 25 + 校园彩蛋 9 + 延长路线 6 = 40 个详细版结局。
+ * 毕业去向 25 + 校园彩蛋 9 + 错误结局 6 + 延长路线 6 = 46 个详细版结局。
  * 彩蛋只在主结局为「普通 / 爱情」时触发，避免抢走职业与升学结局。
+ * 错误结局由校园传说事件直接触发，不参与毕业判定。
  * 读博本校需专业具备博士点 / 博士专业学位 / 可跨方向（见 adventureMajors.js）。
  */
 import { majorById, phdEligible } from './adventureMajors.js'
@@ -44,6 +45,13 @@ export const DETAIL_ENDINGS = [
   { id: 'end_typhoon', group: 'egg', emoji: '🌪️', title: '台风逆行者', desc: '台风天你冲出去拍视频，被风吹得站不稳，还坚持录完了双子楼。视频在校园墙火了，评论区一半说「勇士」，一半说「不要命」。你回了一句：青春就这一次。', hint: '台风天出去拍视频，并普通毕业' },
   { id: 'end_lucky', group: 'egg', emoji: '🍀', title: '青大锦鲤', desc: '你蒙对过不会的题，抽中过校园墙一等奖，还在食堂遇到过阿姨多打一勺。毕业时室友说：「以后买彩票记得带我们。」你笑着说：运气也是实力的一部分。', hint: '触发锦鲤事件，并普通毕业' },
 
+  { id: 'end_bxs', group: 'bad', emoji: '🚨', title: '小憩之隅的通报', desc: '你成了通报里那个不具名的「某同学」。具体发生了什么，校园墙上的版本越传越离谱；你只记得那晚博学楼的灯很亮，走廊很长。', hint: '2021 级工科、大一上、11 月 3 日晚上，去博学楼小憩之隅。' },
+  { id: 'end_hongyuan', group: 'bad', emoji: '🌊', title: '泓园漂流记', desc: '你踩着拖鞋走进那片反光的「水」里，三秒后就知道那绝对不是雨水。那天晚上你洗了三遍澡，室友把你的鞋供在了阳台。多年后，泓园下水道仍是你们宿舍的禁词。', hint: '泓园暴雨天，别蹚那滩颜色不对的水。' },
+  { id: 'end_hotpot', group: 'bad', emoji: '🍲', title: '宿舍火锅事故', desc: '宿管阿姨敲门时，你的火锅刚好沸腾。通报、检讨、消防演练，一样没落下。辅导员说：「你们是我带过最会挑时间煮火锅的一届。」', hint: '宿舍里那口小电锅，香味太张扬。' },
+  { id: 'end_cheat', group: 'bad', emoji: '📝', title: '诚信危机', desc: '监考老师在你旁边停了很久。你手心的公式被汗糊成一片，最后什么都没看清。处分下来那天，你才明白有些捷径其实是最远的路。', hint: '考试周有人递来「一起」的邀请。' },
+  { id: 'end_scam', group: 'bad', emoji: '📱', title: '刷单陷阱', desc: '99 元之后是 299 元，再之后是「操作失败，需要解冻」。你终于意识到被骗，去派出所做了笔录。回学校的路上，你把反诈宣传单看了很久。', hint: '日入三百、先交押金——你懂的。' },
+  { id: 'end_fish', group: 'bad', emoji: '🎣', title: '剑湖垂钓者', desc: '鱼没钓到，检讨先到了。保安把你们带到值班室，学院通报里写着「擅自垂钓」。室友笑了你四年：剑湖的鱼，也是青大的编制。', hint: '剑湖的鱼不能钓，保安的巡逻车会来。' },
+
   { id: 'end_grad_self', group: 'extended', emoji: '🎓', title: '本校研究生毕业', desc: '你在青大读完硕士，熟悉得像个老教师。食堂阿姨都认识你，剑湖的鸭子换了几代。毕业时你穿着硕士服在浮山脚下拍照，忽然觉得，这七年过得真快。', hint: '延长路线：本校读研后就业' },
   { id: 'end_phd_done', group: 'extended', emoji: '📜', title: '本校博士毕业', desc: '你在青大拿到博士学位。论文致谢里写了导师、同门、食堂和剑湖。答辩通过那天，你没有想象中激动，只是去仁园吃了一顿烤鸭饭。', hint: '延长路线：本校读博毕业' },
   { id: 'end_professor', group: 'extended', emoji: '👨‍🏫', title: '本校任教', desc: '你留校当了老师。第一次站上讲台，面对和你当年一样迷茫的大一新生，你忽然理解了那些曾经唠叨过你的老师。下课后你去食堂，刷的还是那张旧校园卡。', hint: '延长路线：博士 + 科研 60+ + 争取留校' },
@@ -55,6 +63,7 @@ export const DETAIL_ENDINGS = [
 export const DETAIL_ENDING_GROUPS = [
   { id: 'graduate', label: '毕业去向' },
   { id: 'egg', label: '校园彩蛋' },
+  { id: 'bad', label: '错误结局' },
   { id: 'extended', label: '延长路线' }
 ]
 
@@ -70,7 +79,16 @@ export const DETAIL_EGG_TITLES = [
   { flag: 'typhoon_chaser', emoji: '🌪️', title: '台风逆行者' },
   { flag: 'lucky_fish', emoji: '🍀', title: '青大锦鲤' },
   { flag: 'love', emoji: '💞', title: '校园恋爱选手' },
-  { flag: 'club_leader', emoji: '🏆', title: '社团领袖' }
+  { flag: 'club_leader', emoji: '🏆', title: '社团领袖' },
+  { flag: 'bxs_avoid', emoji: '🚨', title: '小憩之隅幸存者' },
+  { flag: 'hongyuan_detour', emoji: '🚧', title: '泓园绕路王' },
+  { flag: 'hongyuan_reporter', emoji: '📷', title: '泓园战地记者' },
+  { flag: 'hotpot_sober', emoji: '🧯', title: '宿舍安全员' },
+  { flag: 'exam_honest', emoji: '📝', title: '诚信考生' },
+  { flag: 'scam_aware', emoji: '🛡️', title: '反诈达人' },
+  { flag: 'scam_reporter', emoji: '📢', title: '反诈吹哨人' },
+  { flag: 'fish_escape', emoji: '🏃', title: '剑湖跑路王' },
+  { flag: 'fish_watcher', emoji: '🎣', title: '剑湖观鱼' }
 ]
 
 export const DETAIL_ENDING_IDS = DETAIL_ENDINGS.map((e) => e.id)

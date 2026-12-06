@@ -3,12 +3,13 @@
 /**
  * 青大奇遇记（贴吧小应用「游戏角」移植版）
  * - 简单版：4 章 16 个决策节点 + 12 种结局，选择改变学业/社交/体力/心态
- * - 详细版：8 学期 / 14 专业 / 8 个入学年级 / 40 个结局，见 DetailGame.vue
+ * - 详细版：8 学期 / 14 专业 / 8 个入学年级 / 46 个结局，见 DetailGame.vue
  * - 进度与结局册仅存本机 localStorage，无后端、无云同步
- * - 简单版 12 结局经穷举模拟验证可达；详细版 40 结局均有对应路径 / 延长路线
+ * - 简单版 12 结局经穷举模拟验证可达；详细版 46 结局均有对应路径 / 延长路线
  */
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { ADV, ADV_ATTRS, ADV_ENDINGS, ADV_START, advDefault, advEndingNode } from '../data/adventure.js'
+import { DETAIL_ENDINGS } from '../data/adventureDetailEndings.js'
 import { useI18n } from '../i18n/index.js'
 import { getJson, setJson } from '../utils/safeStorage.js'
 import DetailGame from '../components/adventure/DetailGame.vue'
@@ -225,11 +226,11 @@ onBeforeUnmount(() => {
         <span class="ade-badge">{{ t('adventure.detailBadge') }}</span>
         <b>{{ detailUnlocked ? t('adventure.detailTitle') : t('adventure.detailTitleLocked') }}</b>
       </div>
-      <p class="ade-tags">{{ t('adventure.detailTags') }}</p>
+      <p class="ade-tags">{{ t('adventure.detailTags', { n: DETAIL_ENDINGS.length }) }}</p>
       <p class="ade-sub">{{ t('adventure.detailSub') }}</p>
       <p v-if="lang !== 'zh'" class="ade-sub" style="opacity:.8;">{{ t('adventure.detailChineseOnly') }}</p>
       <button class="btn" :disabled="!detailUnlocked" @click="openDetail">
-        {{ detailUnlocked ? (detailEndingCount ? t('adventure.detailEnterProgress', { n: detailEndingCount }) : t('adventure.detailEnter')) : t('adventure.detailLockedBtn') }}
+        {{ detailUnlocked ? (detailEndingCount ? t('adventure.detailEnterProgress', { n: detailEndingCount, m: DETAIL_ENDINGS.length }) : t('adventure.detailEnter')) : t('adventure.detailLockedBtn') }}
       </button>
     </div>
 
@@ -349,7 +350,7 @@ onBeforeUnmount(() => {
     <div class="overlay-card adv-detail-confirm">
       <div class="overlay-title">{{ t('adventure.detailConfirmTitle') }}</div>
       <div class="overlay-text">
-        {{ t('adventure.detailConfirmText') }}
+        {{ t('adventure.detailConfirmText', { n: DETAIL_ENDINGS.length }) }}
       </div>
       <div v-if="lang !== 'zh'" class="overlay-text" style="opacity:.8;">{{ t('adventure.detailChineseOnly') }}</div>
       <label class="adv-remember">
