@@ -11,8 +11,8 @@ export const DETAIL_STUDENT_LIFE_EVENTS = [
     title: '校园跑',
     text: '体育课要求本学期完成 80 公里校园跑，APP 上的轨迹一圈圈叠在剑湖和操场之间。有人早起绕湖，有人在宿舍摇手机，还有人明码标价：代跑一次 20，包月 300。',
     choices: [
-      { t: '早起自己跑，顺便看日出', e: { body: 6, mind: 4, experience: 2 }, f: 'run_self', note: '你从剑湖跑到操场，耳机里放着歌，第一次觉得早八也没那么难受。' },
-      { t: '花 80 元找人代跑', e: { body: -1, anxiety: 3 }, money: -80, f: 'run_cheat', note: '轨迹是假的，心虚是真的。每次体育课点名你都有点紧张。' },
+      { t: '早起自己跑，顺便看日出', e: { body: -1, mind: 5, experience: 2, anxiety: -2 }, f: 'run_self', note: '你从剑湖跑到操场，耳机里放着歌，第一次觉得早八也没那么难受。' },
+      { t: '花 80 元找人代跑', e: { body: 1, anxiety: 3 }, money: -80, f: 'run_cheat', note: '轨迹是假的，心虚是真的。每次体育课点名你都有点紧张。' },
       { t: '先不跑，期末再说', e: { study: 1, anxiety: 5 }, f: 'run_lazy', note: '你把 APP 通知划掉，决定把问题留给期末的自己。' }
     ]
   },
@@ -42,7 +42,7 @@ export const DETAIL_STUDENT_LIFE_EVENTS = [
     text: '食堂门口有人拦住你：「学弟，校园卡充 200 送 200，今天最后一天。」他掏出一个没有营业厅标志的二维码，旁边还摆着一摞没拆封的卡。',
     choices: [
       { t: '去官方营业厅问清楚', e: { mind: 4, experience: 3 }, f: 'card_report', note: '营业厅说根本没有这个活动。你顺手把二维码发给了保卫处。' },
-      { t: '充 200，反正要用', e: { anxiety: 5, experience: 3 }, money: -200, f: 'card_scam', note: '第二天卡就失效了。你看着那个空摊位，第一次知道「校园卡」也有假的。' },
+      { t: '充 200，反正要用', e: { anxiety: 5, experience: 5 }, money: -200, f: 'card_scam', note: '第二天卡就失效了。你看着那个空摊位，第一次知道「校园卡」也有假的。' },
       { t: '转头就走，提醒同学', e: { social: 3, mind: 3 }, f: 'card_aware', note: '你在班级群里发了提醒，班长说已经有人上当了。' }
     ]
   },
@@ -51,7 +51,7 @@ export const DETAIL_STUDENT_LIFE_EVENTS = [
     title: '门缝里的小广告',
     text: '晚上回宿舍，门缝里塞着一张卡片，印着二维码和「同城上门、学生兼职」几个字。室友看了一眼说：「别扫，十有八九是诈骗。」卡片背面还写着「先交保证金」。',
     choices: [
-      { t: '扔进垃圾桶，提醒室友', e: { mind: 3, social: 2 }, f: 'ad_aware', note: '你把卡片撕碎扔了。后来听说隔壁楼有人被骗了 500 元。' },
+      { t: '扔进垃圾桶，提醒室友', e: { mind: 3, social: 2, anxiety: -1 }, f: 'ad_aware', note: '你把卡片撕碎扔了。后来听说隔壁楼有人被骗了 500 元。' },
       { t: '扫码看看是什么', e: { anxiety: 9, experience: 6 }, money: -500, f: 'ad_scammed', note: '对方让你交 500 元「保证金」，转过去就被拉黑了。你没敢和家里说。' },
       { t: '拍照发给宿管阿姨', e: { social: 4, mind: 4 }, f: 'ad_reporter', note: '阿姨在楼群里发了通知，还夸你警惕性高。' }
     ]

@@ -61,7 +61,7 @@ export const DETAIL_LEGEND_EVENTS = [
     title: '剑湖垂钓',
     text: '傍晚的剑湖边，有人支起了鱼竿。你凑过去看，桶里已经有两条小鱼。保安的巡逻车正从远处慢慢开过来。',
     choices: [
-      { t: '收起鱼竿，赶紧走', e: { body: 3, mind: 3 }, f: 'fish_escape', note: '你们拎着桶就跑，保安在后面喊了两句，没追。' },
+      { t: '收起鱼竿，赶紧走', e: { body: -1, mind: 3, anxiety: -1 }, f: 'fish_escape', note: '你们拎着桶就跑，保安在后面喊了两句，没追。' },
       { t: '继续钓，反正没人管', e: { mind: -4, social: 2 }, badEnd: 'end_fish', note: '保安停在你们旁边，看了看桶，又看了看你们的学生证。' },
       { t: '提醒他们这里不让钓', e: { social: 3, mind: 3 }, f: 'fish_watcher', note: '钓鱼的人收了竿，还跟你道了谢。' }
     ]

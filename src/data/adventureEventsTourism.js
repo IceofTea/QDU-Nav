@@ -55,7 +55,7 @@ export const DETAIL_TOURISM_EVENTS = [
     choices: [
       { t: '继续喂，拍到满意为止', e: { mind: 5, experience: 4, body: 2 }, money: -20, f: 'zhanqiao', note: '你拍到了海鸥停在栏杆上的照片，发朋友圈收获了很多赞。' },
       { t: '沿着海岸走到八大关', e: { mind: 6, social: 3, experience: 4 }, money: -30, f: 'badaguan_walk', note: '你们从栈桥走到八大关，路过很多拍婚纱照的人。' },
-      { t: '在附近吃碗馄饨就回', e: { mind: 3, body: 2 }, money: -25, f: 'zhanqiao_food', note: '热馄饨下肚，海风也没那么冷了。' }
+      { t: '在附近吃碗馄饨就回', e: { mind: 3, body: 3, experience: 1 }, money: -25, f: 'zhanqiao_food', note: '热馄饨下肚，海风也没那么冷了。' }
     ]
   },
   {
@@ -63,7 +63,7 @@ export const DETAIL_TOURISM_EVENTS = [
     title: '爬崂山',
     text: '周末，班里组织去崂山。有人想爬完全程，有人只想坐缆车看海。你看了看自己的运动鞋，又看了看天气预报。',
     choices: [
-      { t: '和室友一起爬上去', e: { body: 7, mind: 6, experience: 6, social: 3 }, money: -100, f: 'laoshan_hike', note: '登顶的时候雾刚好散开，海和山一起出现在眼前，你们都安静了。' },
+      { t: '和室友一起爬上去', e: { body: -2, mind: 7, experience: 6, social: 3 }, money: -100, f: 'laoshan_hike', note: '登顶的时候雾刚好散开，海和山一起出现在眼前，你们都安静了。' },
       { t: '坐缆车上去，留点体力', e: { mind: 5, experience: 4, body: 1 }, money: -180, f: 'laoshan_cable', note: '缆车从海面上方经过，你拍了一段视频，配乐选了《山海》。' },
       { t: '下次一定，先在宿舍休息', e: { study: 2, mind: 1, anxiety: -1 }, f: 'laoshan_skip', note: '你在宿舍睡到中午，醒来看到群里全是山顶的照片。' }
     ]
@@ -75,7 +75,7 @@ export const DETAIL_TOURISM_EVENTS = [
     choices: [
       { t: '从头吃到尾', e: { mind: 6, social: 4, body: 1 }, money: -80, f: 'taidong_food', note: '你们吃到走不动，最后打车回学校，路上还在讨论哪家最好吃。' },
       { t: '只逛不买，感受烟火气', e: { mind: 4, experience: 3 }, money: -10, f: 'taidong_walk', note: '你举着手机拍了很多照片，觉得这座城市终于有了生活气。' },
-      { t: '太远了，点个外卖', e: { mind: 2 }, money: -30, f: 'taidong_delivery', note: '外卖到了，味道还不错，但总觉得少了点什么。' }
+      { t: '太远了，点个外卖', e: { mind: 2, body: 2 }, money: -30, f: 'taidong_delivery', note: '外卖到了，味道还不错，但总觉得少了点什么。' }
     ]
   }
 ]

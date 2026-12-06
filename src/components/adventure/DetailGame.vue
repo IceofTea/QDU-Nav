@@ -354,6 +354,9 @@ const eventResultTone = computed(() => {
   return 'tone-neutral'
 })
 const monthPlan = computed(() => budgetPlansFor(state.value))
+const budgetNow = computed(() => DETAIL_ATTRS
+  .filter((a) => ['study', 'body', 'mind', 'anxiety'].includes(a.k))
+  .map((a) => ({ ...a, value: Number(state.value.attrs?.[a.k]) || 0 })))
 const monthAllowance = computed(() => allowanceFor(state.value))
 const monthFixed = computed(() => fixedCostFor(state.value))
 const budgetExtra = computed(() => {
@@ -415,8 +418,8 @@ const lastChoice = computed(() => {
 })
 const moneySettleHint = computed(() => {
   const m = Number(state.value.money) || 0
-  if (m < 500) return { tone: 'danger', text: '💸 存款低于 500 元：结束本月时焦虑 +3、心态 -1' }
-  if (m >= 5000) return { tone: 'good', text: '💎 存款充足：结束本月时心态 +1' }
+  if (m < 800) return { tone: 'danger', text: '💸 存款低于 800 元：结束本月时焦虑 +3、心态 -1' }
+  if (m >= 8000) return { tone: 'good', text: '💎 存款充足：结束本月时焦虑 -1' }
   return null
 })
 const licenseLabel = computed(() => {
@@ -1114,7 +1117,17 @@ function choose(i) {
   if (!e || state.value.resultNote) return
   const c = e.choices[i]
   if (!c) return
-  const { delta, research } = applyEffects(c.e, 0.6)
+  const need = Number(c.needMoney || 0)
+  if (need > 0 && (Number(state.value.money) || 0) < need) {
+    setTip('这项选择需要 ' + need + ' 元，你现在的存款不够。先攒钱，或选一个更稳妥的办法。')
+    return
+  }
+  const askMoney = Number(c.money) || 0
+  if (askMoney < 0 && !c.allowNegative && (Number(state.value.money) || 0) + askMoney < 0) {
+    setTip('这项选择要花 ' + Math.abs(askMoney) + ' 元，你现在的存款不够。先攒钱，或选一个更稳妥的办法。')
+    return
+  }
+  const { delta, research } = applyEffects(c.e, 0.8)
   let totalResearch = research + Math.round((Number(c.research) || 0) * 0.5)
   if (totalResearch) state.value.research = clamp(Number(state.value.research || 0) + totalResearch, 0, 100)
   const compGain = Number(c.comp) || 0
@@ -1244,11 +1257,11 @@ function settleSemesterRewards() {
 function finishMonth() {
   // 月末经济结算：存款过少有压力，存款宽裕带来一点心态。
   const money = Number(state.value.money) || 0
-  if (money < 500) {
+  if (money < 800) {
     state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) + 3, 0, 100)
     state.value.attrs.mind = clamp(Number(state.value.attrs.mind) - 1, 0, 100)
-  } else if (money >= 5000) {
-    state.value.attrs.mind = clamp(Number(state.value.attrs.mind) + 1, 0, 100)
+  } else if (money >= 8000) {
+    state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) - 1, 0, 100)
   }
   if ((Number(state.value.month) || 1) < MONTHS_PER_TERM) {
     state.value.month = (Number(state.value.month) || 1) + 1
@@ -1516,6 +1529,15 @@ function pendingText(p) {
   return parts.join(' · ')
 }
 
+function choiceAffordable(c) {
+  if (!c) return true
+  const need = Number(c.needMoney || 0)
+  if (need > 0 && (Number(state.value.money) || 0) < need) return false
+  const money = Number(c.money || 0)
+  if (money >= 0 || c.allowNegative) return true
+  return (Number(state.value.money) || 0) + money >= 0
+}
+
 /** 选项下方的轻量预览：让玩家在点之前知道大概会发生什么。 */
 function choiceHint(c) {
   if (!c) return ''
@@ -1528,7 +1550,7 @@ function choiceHint(c) {
       if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
       continue
     }
-    const raw = (Number(c.e[k]) || 0) * 0.6
+    const raw = (Number(c.e[k]) || 0) * 0.8
     const n = raw > 0 ? Math.max(1, Math.round(raw)) : raw < 0 ? Math.min(-1, Math.round(raw)) : 0
     if (!n) continue
     parts.push((labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
@@ -1538,6 +1560,8 @@ function choiceHint(c) {
     const n = Math.round((Number(c.research) || 0) * 0.5)
     if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
   }
+  if (c.needMoney) parts.push('需存款 ' + c.needMoney + ' 元')
+  if (!choiceAffordable(c)) parts.push('存款不足')
   if (c.licenseStep) parts.push('驾照科目 ' + c.licenseStep)
   return parts.join(' · ')
 }
@@ -1813,6 +1837,12 @@ onBeforeUnmount(() => {
           <span>可支配 <em>{{ monthAvailable }}</em></span>
           <span>存款 <em>{{ state.money }}</em></span>
         </div>
+        <div class="budget-now">
+          <span v-for="a in budgetNow" :key="a.k" class="bn-item">
+            <i>{{ a.e }}</i>{{ a.n }} <b>{{ a.value }}</b>
+          </span>
+          <span class="bn-item money"><i>💰</i>存款 <b>{{ state.money }}</b></span>
+        </div>
         <div v-if="budgetExtra.startup || budgetExtra.loanIn" class="bh-extras">
           <span v-if="budgetExtra.startup">🎒 开学启动金 <em class="up">+{{ budgetExtra.startup }}</em></span>
           <span v-if="budgetExtra.loanIn">🏦 助学贷款 <em class="up">+{{ budgetExtra.loanIn }}</em></span>
@@ -1836,15 +1866,15 @@ onBeforeUnmount(() => {
         >
           <span class="bc-emoji">{{ p.emoji }}</span>
           <span class="bc-main">
-            <b class="bc-title">{{ p.title }}</b>
-            <span class="bc-tagline">
-              <i v-if="p.tag" class="bc-tag">{{ p.tag }}</i>
+            <span class="bc-head">
+              <b class="bc-title">{{ p.title }}</b>
               <em class="bc-price">{{ p.cost ? '-' + p.cost : '0' }} 元<i v-if="p.income"> +{{ p.income }}</i></em>
             </span>
+            <span v-if="p.tag" class="bc-tags"><i class="bc-tag">{{ p.tag }}</i></span>
+            <span v-if="planHint(p)" class="bc-effects">{{ planHint(p) }}</span>
             <i v-if="p.risk" class="bc-risk">⚠ 本月查寝概率 {{ Math.round(p.risk * 100) }}%，被查会没收并扣综测</i>
             <small>{{ p.note }}</small>
           </span>
-          <span class="bc-hint">{{ planHint(p) }}</span>
           <span class="bc-net" :class="planNet(p) >= 0 ? 'up' : 'down'">
             <b>本月 {{ planNet(p) >= 0 ? '+' : '' }}{{ planNet(p) }} 元</b>
             <em>选后存款 {{ planAfter(p) }} 元</em>
@@ -1852,7 +1882,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="month-tip">💡 钱要花在刀刃上：食堂一天约 28 元，外卖一顿 20–25 元；每月还有水电、话费、日用品。月末存款低于 300 会焦虑，高于 3000 会心态 +1；奖学金按学业和综测评定。</div>
+      <div class="month-tip">💡 钱要花在刀刃上：食堂一天约 28 元，外卖一顿 20–25 元；每月还有水电、话费、日用品。月末存款低于 800 会焦虑，高于 8000 会缓解焦虑；奖学金按学业和综测评定。</div>
 
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
@@ -1937,7 +1967,7 @@ onBeforeUnmount(() => {
           <button class="btn accent ec-next-btn" @click="nextEvent">继续 →</button>
         </div>
         <div v-else class="ec-choices">
-          <button v-for="(c, i) in currentEvent.choices" :key="i" class="ec-choice" @click="choose(i)">
+          <button v-for="(c, i) in currentEvent.choices" :key="i" class="ec-choice" :class="{ unaffordable: !choiceAffordable(c) }" @click="choose(i)">
             <span class="ec-no">{{ ['A', 'B', 'C', 'D', 'E'][i] || (i + 1) }}</span>
             <span class="ec-body">
               <span class="ec-t">{{ c.t }}</span>
@@ -2175,6 +2205,15 @@ onBeforeUnmount(() => {
           <span>🔬 {{ state.research }} 科研</span>
           <span>🏆 {{ (meta.endings || []).length }} / {{ DETAIL_ENDINGS.length }} 结局</span>
         </div>
+      </div>
+      <div class="ai-summary">
+        <div class="ai-summary-head">
+          <span class="ai-dot"></span>
+          <b>AI 总结</b>
+          <em>基于你这四年的选择生成</em>
+        </div>
+        <p>{{ endingData.ai || endingData.desc }}</p>
+        <div class="ai-summary-foot">不是评分，是一段只属于你的复盘。</div>
       </div>
       <div v-if="endingData.group === 'bad'" class="detail-foot">故事停在了{{ stageCfg.label }}。这不是毕业，是你在大学里踩的一个坑，结局册已经记下了。</div>
 
@@ -2778,6 +2817,9 @@ onBeforeUnmount(() => {
   color: var(--text); font-family: inherit; font-size: 13px; text-align: left; cursor: pointer;
 }
 .ec-choice:hover { border-color: var(--primary); }
+.ec-choice.unaffordable { border-color: rgba(185, 28, 28, 0.28); background: rgba(185, 28, 28, 0.04); }
+.ec-choice.unaffordable .ec-t { color: #b91c1c; }
+.ec-choice.unaffordable .ec-hint { color: #b91c1c; }
 .ec-no { flex: 0 0 24px; height: 24px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); font-size: 11px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
 .ec-t { flex: 1; line-height: 1.5; }
 .ec-go { color: var(--text-light); font-size: 17px; }
@@ -3195,6 +3237,21 @@ onBeforeUnmount(() => {
 .bh-top b { font-size: 27px; line-height: 1; color: #1b66c9; font-variant-numeric: tabular-nums; }
 .bh-flow { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 10px; font-size: 9px; color: var(--text-light); }
 .bh-flow em { font-style: normal; font-weight: 800; color: var(--text); font-variant-numeric: tabular-nums; }
+.budget-now { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.bn-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: var(--soft-fg);
+  border: 1px solid var(--border);
+  font-size: 9px;
+  color: var(--text-sub);
+}
+.bn-item i { font-style: normal; }
+.bn-item b { color: var(--text); font-size: 10px; font-variant-numeric: tabular-nums; }
+.bn-item.money { margin-left: auto; }
 .bh-extras { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 7px; padding-top: 7px; border-top: 1px dashed rgba(27, 102, 201, 0.18); font-size: 9px; color: var(--text-sub); }
 .bh-extras em { font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; }
 .bh-extras em.up { color: #1b66c9; }
@@ -3208,7 +3265,6 @@ onBeforeUnmount(() => {
   grid-template-columns: 36px minmax(0, 1fr);
   grid-template-areas:
     'emoji main'
-    'hint hint'
     'net net';
   gap: 8px 10px;
   padding: 13px;
@@ -3226,12 +3282,13 @@ onBeforeUnmount(() => {
 .budget-card.tight { opacity: 0.72; }
 .bc-emoji { grid-area: emoji; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: var(--soft-fg); font-size: 20px; }
 .bc-main { grid-area: main; min-width: 0; }
-.bc-title { font-size: 14px; letter-spacing: 0.2px; }
-.bc-tagline { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 4px; }
-.bc-price { flex: none; font-style: normal; font-size: 10px; font-weight: 800; color: var(--soft-red-text); font-variant-numeric: tabular-nums; }
+.bc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.bc-title { min-width: 0; font-size: 14px; letter-spacing: 0.2px; overflow-wrap: anywhere; }
+.bc-price { flex: 0 0 auto; font-style: normal; font-size: 10px; font-weight: 800; color: var(--soft-red-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .bc-price i { font-style: normal; font-size: 8px; color: #1b66c9; }
-.bc-hint { grid-area: hint; margin-top: auto; padding-top: 7px; border-top: 1px dashed var(--border); font-size: 9px; line-height: 1.55; color: var(--text-sub); }
-.bc-main small { display: block; margin-top: 5px; font-size: 10px; line-height: 1.6; color: var(--text-light); }
+.bc-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.bc-effects { display: block; margin-top: 5px; font-size: 9.5px; line-height: 1.6; color: var(--primary); font-weight: 700; }
+.bc-main small { display: block; margin-top: 5px; font-size: 10px; line-height: 1.65; color: var(--text-light); }
 .bc-risk {
   display: block;
   margin-top: 5px;
@@ -3449,6 +3506,12 @@ onBeforeUnmount(() => {
 .rl-item b { display: block; margin-top: 2px; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rl-item em { display: block; margin-top: 2px; font-style: normal; font-size: 9px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
+@media (max-width: 430px) {
+  .budget-grid { grid-template-columns: 1fr; }
+  .budget-card { padding: 12px; }
+  .bc-main small { font-size: 10.5px; line-height: 1.7; }
+}
+
 @media (max-width: 360px) {
   .major-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ending-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3497,6 +3560,32 @@ onBeforeUnmount(() => {
 .ending-hero-xl .eh-emoji { margin-top: 8px; font-size: 54px; }
 .ending-hero-xl .eh-title { font-size: 25px; letter-spacing: 0.5px; }
 .ending-hero-xl .eh-desc { margin-top: 12px; font-size: 13px; line-height: 2; }
+.ai-summary {
+  position: relative;
+  overflow: hidden;
+  margin-top: 12px;
+  padding: 15px 16px 13px;
+  border-radius: 15px;
+  border: 1px solid rgba(27, 102, 201, 0.18);
+  background: linear-gradient(150deg, rgba(56, 189, 248, 0.11), rgba(27, 102, 201, 0.06) 55%, var(--card));
+}
+.ai-summary-head { display: flex; align-items: center; gap: 7px; color: var(--primary); font-size: 10px; }
+.ai-summary-head b { font-size: 12px; letter-spacing: 0.5px; }
+.ai-summary-head em { margin-left: auto; font-style: normal; font-size: 9px; color: var(--text-light); }
+.ai-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px rgba(27, 102, 201, 0.12);
+  animation: aiPulse 2s ease-in-out infinite;
+}
+@keyframes aiPulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(27, 102, 201, 0.12); opacity: 0.85; }
+  50% { box-shadow: 0 0 0 6px rgba(27, 102, 201, 0.04); opacity: 1; }
+}
+.ai-summary p { margin: 10px 0 0; font-size: 12.5px; line-height: 2; color: var(--text); text-align: justify; }
+.ai-summary-foot { margin-top: 8px; font-size: 9px; color: var(--text-light); }
 .eh-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 14px; }
 .eh-meta span { padding: 4px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.5); border: 1px solid var(--border); font-size: 9px; font-weight: 700; color: var(--text-sub); }
 .ending-panel { margin-top: 12px; padding: 14px; border-radius: 15px; background: var(--card); border: 1px solid var(--border); animation: detailRise 0.32s ease both; }

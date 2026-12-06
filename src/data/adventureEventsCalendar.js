@@ -52,7 +52,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     title: '毕业前没等到的空调',
     text: '2025 年春天，施工队进了隔壁楼栋，你们楼排在暑假之后。毕业照拍完那天，你路过堆在楼下的空调外机，室友说：「等九月装好，我们已经不在了。」',
     choices: [
-      { t: '去后勤问问能不能提前装', e: { social: 3, experience: 3, mind: -2 }, f: 'ac_ask', note: '后勤老师说工期排好了，改不了。你道了谢，心里有点空。' },
+      { t: '去后勤问问能不能提前装', e: { social: 3, experience: 5, mind: -2 }, f: 'ac_ask', note: '后勤老师说工期排好了，改不了。你道了谢，心里有点空。' },
       { t: '和室友在空调外机旁拍张合影', e: { social: 4, experience: 4, mind: 3 }, f: 'ac_photo', note: '照片里你们笑得很大声，配文：「2021 级，空调绝缘体。」' },
       { t: '把期待留给九月，安心毕业', e: { mind: 4, study: 2 }, f: 'ac_letgo', note: '你想，反正以后回校还能吹到。' }
     ]
@@ -64,7 +64,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     title: '空调进宿舍',
     text: '2025 年 9 月，施工队进了宿舍楼，7566 台空调陆续装进学生宿舍。师傅扛着外机在墙上打孔，宿舍群从早上就开始沸腾：「我们这栋什么时候装？」「以后是不是可以不开风扇了？」',
     choices: [
-      { t: '帮师傅递工具、清理现场', e: { social: 4, body: 3 }, f: 'ac_helper', note: '师傅夸你懂事，还教你怎么清洗滤网。' },
+      { t: '帮师傅递工具、清理现场', e: { social: 3, skill: 3, body: -1, experience: 2 }, f: 'ac_helper', note: '师傅夸你懂事，还教你怎么清洗滤网。' },
       { t: '在宿舍群里直播安装进度', e: { social: 5, experience: 2, mind: 3 }, f: 'ac_reporter', note: '你的直播被隔壁宿舍转发了，连毕业的学长都来问「真的装上了？」' },
       { t: '拍一条视频，记下这个夏天', e: { experience: 4, mind: 4 }, f: 'ac_recorder', note: '视频最后，你把镜头对准新装的空调，配文：「2025，青大宿舍进入空调时代。」' }
     ]

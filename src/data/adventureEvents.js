@@ -91,6 +91,14 @@ export function eventEligible(e, state) {
   if (!e || !state) return false
   if (Array.isArray(e.stage) && !e.stage.includes(state.stage)) return false
   if (!monthMatches(e, state.month || 1)) return false
+  if (e.season === 'winter' || e.season === 'summer') {
+    const month = Number(state.month) || 1
+    const stage = Number(state.stage) || 1
+    const winter = month === 5 && stage % 2 === 1
+    const summer = month === 5 && stage % 2 === 0
+    if (e.season === 'winter' && !winter) return false
+    if (e.season === 'summer' && !summer) return false
+  }
   const req = e.req || {}
   const flags = state.flags || []
   if (req.term === 'fall' && Number(state.stage) % 2 === 0) return false

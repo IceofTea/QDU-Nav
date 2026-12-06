@@ -218,7 +218,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "e": {
           "mind": 4,
           "anxiety": -5,
-          "body": 2
+          "body": 1
         },
         "f": "ai_pause",
         "note": "你在石老人坐了一下午。海风不会写代码，但能让你重新想清楚为什么要写。"
@@ -454,6 +454,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "冲专硕，规培和硕士一起拿下",
         "e": {
           "study": 4,
+          "skill": 3,
           "anxiety": 3
         },
         "f": "clinical_master_prep",
@@ -726,6 +727,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "anxiety": 3
         },
         "money": -2000,
+        "needMoney": 2000,
         "f": "law_bar",
         "note": "你每天跟着课程表走，错题本越来越厚，心里却越来越稳。"
       },
@@ -848,7 +850,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "考公，图个稳定",
         "e": {
           "study": 4,
-          "social": 2
+          "social": 2,
+          "mind": 1
         },
         "f": "chinese_civil",
         "note": "你把申论范文打印出来，贴在了书桌前。"
@@ -1105,6 +1108,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "考研，往电力电子 / 控制走",
         "e": {
           "study": 5,
+          "skill": 2,
           "anxiety": 3
         },
         "f": "electrical_grad",
@@ -1303,9 +1307,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "去操场跑一圈，然后给家里打个电话",
         "e": {
-          "body": 4,
-          "mind": 4,
-          "anxiety": -4
+          "body": -1,
+          "mind": 5,
+          "anxiety": -3
         },
         "f": "zx_call",
         "note": "电话接通，你妈问「吃饭了吗」。你说吃了，忽然不知道该怎么往下说。"
@@ -1348,6 +1352,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "anxiety": -2
         },
         "money": -2000,
+        "needMoney": 2000,
         "f": "kaoyan_class",
         "note": "你有了固定的课程表，心里踏实了不少。"
       },
@@ -1398,6 +1403,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "social": 2
         },
         "money": -1500,
+        "needMoney": 1500,
         "f": "civil_class",
         "note": "你跟着老师学申论，第一次知道「材料」里每一句都有用。"
       },
@@ -1648,11 +1654,11 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "直接删帖，避免学校追责",
         "e": {
           "social": -2,
-          "anxiety": 3,
-          "mind": -2
+          "anxiety": -2,
+          "mind": -1
         },
         "f": "tieba_delete",
-        "note": "帖子没了，吧里安静了，但有人开始质疑吧务「只会删帖」。"
+        "note": "帖子没了，你也暂时不用担心被追责，但吧里开始质疑吧务「只会删帖」。"
       },
       {
         "t": "保留吃瓜帖，让子弹飞一会儿",

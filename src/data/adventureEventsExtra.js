@@ -62,7 +62,7 @@ export const DETAIL_MAJOR_EVENTS = [
     title: '模拟炒股与银行实习',
     text: '经济学院群里同时发了两个通知：模拟炒股大赛和银行暑期实习。一个可能让你亏掉生活费，一个可能让你提前体验朝九晚五。',
     choices: [
-      { t: '参加模拟炒股', e: { skill: 4, mind: -3 }, money: 500, f: 'stock', note: '你追涨杀跌，最后居然小赚了一笔。' },
+      { t: '参加模拟炒股', e: { skill: 4, mind: -3, experience: 3 }, money: 500, f: 'stock', note: '你追涨杀跌，最后居然小赚了一笔。' },
       { t: '去银行实习', e: { skill: 4, social: 4 }, money: 800, f: 'bank_intern', note: '你在大堂站了一周，学会了怎么和客户说话。' }
     ]
   },
@@ -73,7 +73,7 @@ export const DETAIL_MAJOR_EVENTS = [
     text: '师范生讲课比赛开始报名。你抽到的课文是《荷塘月色》，教案改了三版，还是觉得讲不出朱自清的那种安静。',
     choices: [
       { t: '上台讲，把紧张咽下去', e: { study: 4, social: 6, skill: 5 }, f: 'teaching_race', note: '你讲完最后一句话，评委点了点头。' },
-      { t: '帮同学改教案', e: { social: 4, skill: 3, study: 3 }, f: 'lesson_helper', note: '你帮三个人改了教案，自己对课文也理解更深了。' }
+      { t: '帮同学改教案', e: { social: 4, skill: 3, study: 3, experience: 2 }, f: 'lesson_helper', note: '你帮三个人改了教案，自己对课文也理解更深了。' }
     ]
   },
   {
@@ -143,7 +143,7 @@ export const DETAIL_MAJOR_EVENTS = [
     text: '学院要办毕业音乐会，你在独奏和幕后统筹之间犹豫。琴房最近很难抢，演出曲目也还没定。',
     choices: [
       { t: '上台独奏', e: { social: 6, skill: 7, mind: 4 }, f: 'concert', note: '你弹完最后一个音，台下安静了一秒，然后掌声响起。' },
-      { t: '做幕后统筹', e: { social: 4, skill: 3 }, f: 'stage_manager', note: '你协调了二十多个节目，演出很顺利。' }
+      { t: '做幕后统筹', e: { social: 4, skill: 3, experience: 3 }, f: 'stage_manager', note: '你协调了二十多个节目，演出很顺利。' }
     ]
   }
 ]
@@ -267,7 +267,7 @@ export const DETAIL_EGG_EVENTS = [
     text: '宿舍楼下有一只橘猫，常年蹲在快递柜旁边。它不怕人，但也不让人抱。你手里正好有一根火腿肠。',
     choices: [
       { t: '喂它，顺便撸两下', e: { mind: 5, social: 2 }, f: 'cat_friend', note: '它吃完就走了，但第二天又在原地等你。' },
-      { t: '拍张照就走', e: { mind: 2 }, f: 'cat_photo', note: '你把它设成了手机壁纸。' }
+      { t: '拍张照就走', e: { mind: 2, experience: 1 }, f: 'cat_photo', note: '你把它设成了手机壁纸。' }
     ]
   },
   {
@@ -312,7 +312,7 @@ export const DETAIL_EGG_EVENTS = [
     text: '晚上十一点，宿舍网突然断了。群里瞬间刷屏：「QDU-1X 又炸了？」「我论文还没保存！」有人已经开始开热点，有人淡定地拿出了书。',
     choices: [
       { t: '开热点救急', e: { social: 4, money: -20 }, f: 'wifi_hero', note: '你成了全宿舍的英雄，流量也烧得飞快。' },
-      { t: '干脆早点睡', e: { body: 5, mind: 3 }, f: 'wifi_sleeper', note: '你久违地十一点半就睡了，第二天精神很好。' }
+      { t: '干脆早点睡', e: { body: 4, mind: 3 }, f: 'wifi_sleeper', note: '你久违地十一点半就睡了，第二天精神很好。' }
     ]
   },
   {
@@ -321,7 +321,7 @@ export const DETAIL_EGG_EVENTS = [
     text: '晚上操场有人摆蜡烛告白，围观的人越来越多。你本来是来跑步的，结果被挤在人群里，跟着大家一起起哄。',
     choices: [
       { t: '跟着起哄，喊「在一起」', e: { social: 5, mind: 3 }, f: 'confession_watch', note: '女生答应了，人群爆发出欢呼。' },
-      { t: '悄悄离开，继续跑步', e: { body: 4, mind: 2 }, f: 'confession_runner', note: '你跑完五圈，觉得青春真好。' }
+      { t: '悄悄离开，继续跑步', e: { body: -1, mind: 3, anxiety: -1 }, f: 'confession_runner', note: '你跑完五圈，觉得青春真好。' }
     ]
   },
   {
