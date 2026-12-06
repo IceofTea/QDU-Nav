@@ -2,20 +2,23 @@
 <script setup>
 /**
  * 青大奇遇记（贴吧小应用「游戏角」移植版）
- * - 4 章 16 个决策节点 + 8 种结局，选择改变学业/社交/体力/心态
+ * - 简单版：4 章 16 个决策节点 + 12 种结局，选择改变学业/社交/体力/心态
+ * - 详细版：8 学期 / 14 专业 / 8 个入学年级 / 40 个结局，见 DetailGame.vue
  * - 进度与结局册仅存本机 localStorage，无后端、无云同步
- * - 结局判定复用贴吧端已校准的 advEndingNode()，8 结局均可达
+ * - 简单版 12 结局经穷举模拟验证可达；详细版 40 结局均有对应路径 / 延长路线
  */
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { ADV, ADV_ATTRS, ADV_ENDINGS, ADV_START, advDefault, advEndingNode } from '../data/adventure.js'
 import { useI18n } from '../i18n/index.js'
 import { getJson, setJson } from '../utils/safeStorage.js'
+import DetailGame from '../components/adventure/DetailGame.vue'
 
-const { t } = useI18n()
+const { t, lang } = useI18n()
 const emit = defineEmits(['back'])
 
 const STATE_KEY = 'qdu_adv_state_v1'
 const ENDINGS_KEY = 'qdu_adv_endings_v1'
+const DETAIL_TIP_KEY = 'qdu_adv_detail_tip_v1'
 
 function loadState() {
   const base = advDefault()
@@ -41,8 +44,19 @@ const endings = ref(loadEndings())
 const askRestart = ref(false)
 const shareTip = ref('')
 const deltaTip = ref('')
+const showDetail = ref(false)
+const showDetailConfirm = ref(false)
+const detailTipSeen = ref(getJson(DETAIL_TIP_KEY, false) === true)
+const detailMetaVersion = ref(0)
 let tipTimer = null
 let shareTimer = null
+
+const detailUnlocked = computed(() => endings.value.length > 0)
+const detailEndingCount = computed(() => {
+  detailMetaVersion.value
+  const meta = getJson('qdu_adv_detail_meta_v1', null)
+  return Array.isArray(meta?.endings) ? meta.endings.length : 0
+})
 
 const node = computed(() => ADV[state.value.node] || ADV[ADV_START])
 const phase = computed(() => (node.value.end ? 'ending' : state.value.started ? 'play' : 'intro'))
@@ -140,6 +154,26 @@ async function shareEnding() {
   shareTimer = setTimeout(() => { shareTip.value = '' }, 2200)
 }
 
+function openDetail() {
+  if (!detailUnlocked.value) return
+  if (detailTipSeen.value) {
+    showDetail.value = true
+    return
+  }
+  showDetailConfirm.value = true
+}
+
+function confirmDetail() {
+  if (detailTipSeen.value) setJson(DETAIL_TIP_KEY, true)
+  showDetailConfirm.value = false
+  showDetail.value = true
+}
+
+function closeDetail() {
+  showDetail.value = false
+  detailMetaVersion.value++
+}
+
 function confirmRestart() {
   state.value = advDefault()
   save()
@@ -153,6 +187,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <DetailGame v-if="showDetail" @back="closeDetail" />
+  <template v-else>
   <div class="view-top">
     <button class="back-btn" @click="emit('back')">{{ t('common.back') }}</button>
     <div class="view-title">{{ t('adventure.title') }}</div>
@@ -183,6 +219,19 @@ onBeforeUnmount(() => {
     </div>
 
     <button class="btn accent" style="width:100%;margin-top:14px;" @click="start">{{ t('adventure.start') }}</button>
+
+    <div class="adv-detail-entry" :class="{ locked: !detailUnlocked }">
+      <div class="ade-top">
+        <span class="ade-badge">{{ t('adventure.detailBadge') }}</span>
+        <b>{{ detailUnlocked ? t('adventure.detailTitle') : t('adventure.detailTitleLocked') }}</b>
+      </div>
+      <p class="ade-tags">{{ t('adventure.detailTags') }}</p>
+      <p class="ade-sub">{{ t('adventure.detailSub') }}</p>
+      <p v-if="lang !== 'zh'" class="ade-sub" style="opacity:.8;">{{ t('adventure.detailChineseOnly') }}</p>
+      <button class="btn" :disabled="!detailUnlocked" @click="openDetail">
+        {{ detailUnlocked ? (detailEndingCount ? t('adventure.detailEnterProgress', { n: detailEndingCount }) : t('adventure.detailEnter')) : t('adventure.detailLockedBtn') }}
+      </button>
+    </div>
 
     <div v-if="endings.length" class="panel" style="margin-top:14px;">
       <div class="adv-book-head">
@@ -264,6 +313,7 @@ onBeforeUnmount(() => {
     <div class="adv-actions">
       <button class="btn accent" @click="shareEnding">{{ t('adventure.share') }}</button>
       <button class="btn" @click="start">{{ t('adventure.playAgain') }}</button>
+      <button v-if="detailUnlocked" class="btn" @click="openDetail">{{ t('adventure.detailEnter') }}</button>
       <button class="btn ghost" @click="emit('back')">{{ t('adventure.backHome') }}</button>
     </div>
     <div v-if="shareTip" class="adv-copied">{{ shareTip }}</div>
@@ -294,6 +344,25 @@ onBeforeUnmount(() => {
       </div>
     </div>
   </div>
+
+  <div v-if="showDetailConfirm" class="overlay" @click.self="showDetailConfirm = false">
+    <div class="overlay-card adv-detail-confirm">
+      <div class="overlay-title">{{ t('adventure.detailConfirmTitle') }}</div>
+      <div class="overlay-text">
+        {{ t('adventure.detailConfirmText') }}
+      </div>
+      <div v-if="lang !== 'zh'" class="overlay-text" style="opacity:.8;">{{ t('adventure.detailChineseOnly') }}</div>
+      <label class="adv-remember">
+        <input v-model="detailTipSeen" type="checkbox" />
+        {{ t('adventure.detailRemember') }}
+      </label>
+      <div class="overlay-actions">
+        <button class="btn ghost" @click="showDetailConfirm = false">{{ t('adventure.detailCancel') }}</button>
+        <button class="btn accent" @click="confirmDetail">{{ t('adventure.detailConfirmOk') }}</button>
+      </div>
+    </div>
+  </div>
+  </template>
 </template>
 
 <style scoped>
@@ -446,4 +515,28 @@ onBeforeUnmount(() => {
 .overlay-text { margin-top: 10px; font-size: 13px; line-height: 1.8; color: var(--text-sub); }
 .overlay-actions { display: flex; gap: 10px; margin-top: 18px; }
 .overlay-actions .btn { flex: 1; }
+.adv-detail-entry {
+  margin-top: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--primary);
+  background: linear-gradient(160deg, var(--primary-soft), var(--card));
+}
+.adv-detail-entry.locked { border-color: var(--border); background: var(--soft-fg); opacity: 0.86; }
+.ade-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ade-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.adv-detail-entry.locked .ade-badge { background: var(--text-light); }
+.ade-top b { font-size: 14px; }
+.ade-tags { margin: 8px 0 0; font-size: 11px; color: var(--primary); font-weight: 700; }
+.ade-sub { margin: 6px 0 12px; font-size: 12px; line-height: 1.8; color: var(--text-sub); }
+.adv-remember { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: 12px; color: var(--text-sub); }
+.adv-remember input { width: 15px; height: 15px; accent-color: var(--primary); }
 </style>

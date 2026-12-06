@@ -21,9 +21,9 @@ export const ADV = {
     title: '金家岭报到',
     text: '九月的青岛，海风把录取通知书吹得哗哗响。大一新生先在金家岭校区报到，校门口拖着行李箱的人排成长队。远处是剑湖，学长指着旁边的食堂说：「那就是水上餐厅。」手机里三条消息：室友喊你回宿舍，社团在操场摆摊，还有一条提醒你领军训服。',
     choices: [
-      { t: '先去宿舍，认识室友', e: { social: 6, body: 2 }, next: 'dorm', note: '你推开宿舍门，三个陌生人正互相递水，像认识了很久。' },
-      { t: '绕剑湖走一圈，熟悉校园', e: { mind: 5, body: 5 }, next: 'walk', note: '剑湖的风把暑气吹散，你拍下了第一张校园照。' },
-      { t: '去水上餐厅吃第一顿饭', e: { study: 3, social: 3, mind: 2 }, next: 'canteen', note: '你端着餐盘找座位，第一次见识到饭点的战斗力。' }
+      { t: '先去宿舍，认识室友', e: { social: 6, body: 2 }, f: 'roomie', next: 'dorm', note: '你推开宿舍门，三个陌生人正互相递水，像认识了很久。' },
+      { t: '绕剑湖走一圈，熟悉校园', e: { mind: 5, body: 5 }, f: 'duck_friend', next: 'walk', note: '剑湖的风把暑气吹散，你还遇到一只敢从人手里抢面包的鸭子。' },
+      { t: '去水上餐厅吃第一顿饭', e: { study: 3, social: 3, mind: 2 }, f: 'foodie', next: 'canteen', note: '你端着餐盘找座位，第一次见识到饭点的战斗力。' }
     ]
   },
   canteen: {
@@ -40,7 +40,7 @@ export const ADV = {
     title: '宿舍夜谈',
     text: '室友们正围着电脑打游戏，见你回来热情地递上耳机。有人从行李箱里掏出一袋家乡特产，有人已经开始研究「大二搬浮山」的路线。班群通知：今晚第一次班会，竞选班委。',
     choices: [
-      { t: '和室友开黑，先熟起来', e: { social: 6, study: -3, mind: 2 }, next: 'classmeet', note: '一局打完，你们已经互相起了外号。' },
+      { t: '和室友开黑，先熟起来', e: { social: 6, study: -3, mind: 2 }, f: 'roomie', next: 'classmeet', note: '一局打完，你们已经互相起了外号。' },
       { t: '婉拒，去教室准备班会', e: { study: 4, social: -2 }, next: 'classmeet', note: '你提前到了教室，把竞选稿写在本子上。' }
     ]
   },
@@ -59,7 +59,7 @@ export const ADV = {
     title: '图书馆偶遇',
     text: '金家岭校区的图书馆不大，但自习的人不少。你在书架间遇到一位抱着厚厚专业书的学长，他看你盯着课程表发呆，主动问你是不是新生。窗外能看到剑湖的一角。',
     choices: [
-      { t: '请他推荐选课和老师', e: { study: 4, social: 3 }, next: 'classmeet', note: '学长给你列了一份「避坑清单」，你如获至宝。' },
+      { t: '请他推荐选课和老师', e: { study: 4, social: 3 }, f: 'mentor', next: 'classmeet', note: '学长给你列了一份「避坑清单」，你如获至宝。' },
       { t: '道谢后自己安静看书', e: { study: 6, mind: 2 }, next: 'classmeet', note: '你借了一本专业导论，在窗边坐到闭馆。' }
     ]
   },
@@ -80,7 +80,7 @@ export const ADV = {
     choices: [
       { t: '泡图书馆，规律复习', e: { study: 9, body: -3, mind: -1 }, next: 'move', note: '你每天八点出门，闭馆才回，笔记写了厚厚一本。' },
       { t: '和室友通宵突击', e: { study: 5, body: -6, social: 3 }, next: 'move', note: '凌晨三点的宿舍，泡面味和公式一起飘。' },
-      { t: '去剑湖边背书，抓重点', e: { study: 6, mind: 4 }, next: 'move', note: '湖风把困意吹走，你按重点复习，考试时反而很清醒。' }
+      { t: '去剑湖边背书，抓重点', e: { study: 6, mind: 4 }, f: 'lake_study', next: 'move', note: '湖风把困意吹走，你按重点复习，考试时反而很清醒。' }
     ]
   },
   move: {
@@ -90,7 +90,7 @@ export const ADV = {
     choices: [
       { t: '提前去踩点教学楼', e: { body: 6, mind: 4, study: 2 }, next: 'sophomore', note: '你从宿舍走到博文楼，来回两趟，腿已经开始酸。' },
       { t: '先和室友把宿舍收拾好', e: { social: 5, body: 3 }, next: 'sophomore', note: '你们把行李归位，窗外能看见浮山的轮廓。' },
-      { t: '坐校车回金家岭再看一眼剑湖', e: { mind: 5, social: 2 }, next: 'sophomore', note: '你在剑湖边站了一会儿，和一年前的自己说了声再见。' }
+      { t: '坐校车回金家岭再看一眼剑湖', e: { mind: 5, social: 2 }, f: 'nostalgic', next: 'sophomore', note: '你在剑湖边站了一会儿，和一年前的自己说了声再见。' }
     ]
   },
   sophomore: {
@@ -231,6 +231,30 @@ export const ADV = {
     emoji: '🎒',
     title: '普通而闪光的四年',
     text: '你没有成为传奇，也没有掉队。你有过通宵、挂科边缘、心动和告别，也有一群能随时约饭的朋友。毕业照上你笑得很普通，但你知道，这四年只属于你。'
+  },
+  end_duck: {
+    end: true,
+    emoji: '🦆',
+    title: '剑湖鸭王',
+    text: '四年里你喂胖了剑湖一整群鸭子。毕业那天，它们摇摇晃晃地把你送到校门口。学弟学妹说，剑湖有一只鸭子会认人——它只认你。你把最后一块面包掰碎，忽然有点舍不得这片湖。'
+  },
+  end_food: {
+    end: true,
+    emoji: '🍱',
+    title: '食堂终身 VIP',
+    text: '你吃遍了仁园、滢园、浩园、莘园和水上餐厅。仁园的烤鸭饭、浩园的掉渣饼、莘园大姨的馄饨，都被你写进了《青大食堂测评》。毕业时，学弟学妹把你的帖子奉为圣经，阿姨还多给你打了一勺。'
+  },
+  end_love: {
+    end: true,
+    emoji: '💞',
+    title: '校园爱情长跑',
+    text: '你和那个总在图书馆同一张桌子出现的人一起毕业了。你们去过台东、石老人、小麦岛，也一起在食堂吃过很多顿饭。未来还不确定，但你们决定一起去看看。'
+  },
+  end_sea: {
+    end: true,
+    emoji: '🌊',
+    title: '海边诗人',
+    text: '你把大学过成了一首海边长诗：石老人的日出、小麦岛的日落、台东的夜市、浮山的坡。毕业时你坐在海边，忽然明白青岛给你的不只是四年，还有一种慢下来的能力。'
   }
 }
 
@@ -242,7 +266,11 @@ export const ADV_ENDINGS = [
   'end_sport',
   'end_happy',
   'end_comeback',
-  'end_normal'
+  'end_normal',
+  'end_duck',
+  'end_food',
+  'end_love',
+  'end_sea'
 ]
 
 export function advDefault() {
@@ -257,7 +285,7 @@ export function advDefault() {
   }
 }
 
-/** 结局判定：顺序经过 2 万次模拟校准，保证 8 种结局均可达 */
+/** 结局判定：12 种结局均可达，彩蛋结局只在对应经历下触发 */
 export function advEndingNode(attrs, flags) {
   const a = attrs || {}
   const f = flags || []
@@ -267,6 +295,10 @@ export function advEndingNode(attrs, flags) {
   if ((f.includes('comeback') && a.study < 60) || (a.study < 55 && a.mind >= 70)) return 'end_comeback'
   if (a.social >= 80) return 'end_leader'
   if (a.body >= 70) return 'end_sport'
+  if (f.includes('love') && a.mind >= 65) return 'end_love'
+  if (f.includes('duck_friend') && a.mind >= 60) return 'end_duck'
+  if (f.includes('foodie') && a.body >= 55) return 'end_food'
+  if (f.includes('trip_sea') && a.mind >= 70) return 'end_sea'
   if (a.mind >= 80) return 'end_happy'
   return 'end_normal'
 }
