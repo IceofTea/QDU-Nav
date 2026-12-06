@@ -242,6 +242,28 @@ export const DETAIL_RANDOM_EVENTS = [
     ]
   },
   {
+    id: 'r_makeup', stage: [3, 4, 5, 6, 7], weight: 3, tags: ['study'],
+    req: { flag: 'failed_course' },
+    title: '补考与重修',
+    text: '补考安排在教学周第三周。你翻开那本已经卷边的教材，发现上学期画的重点还在，但公式已经想不起怎么推。室友说：「这次别再挂了。」',
+    choices: [
+      { t: '认真复习，补考通过', e: { study: 5, mind: 3 }, f: 'makeup_pass', removeFlag: 'failed_course', note: '补考 68 分，你把这门课从培养方案里划掉。' },
+      { t: '找同学要重点，低空飘过', e: { study: 3, social: 2 }, f: 'makeup_pass', removeFlag: 'failed_course', note: '你靠同学的重点和一点运气过了，决定以后不再拖。' },
+      { t: '继续摆烂，准备重修', e: { study: -5, mind: -5 }, money: -200, f: 'failed_course', note: '补考没过，重修费和一学期的课表一起压了下来。' }
+    ]
+  },
+  {
+    id: 'r_gpa_warning', stage: [3, 4, 5, 6, 7], weight: 5, tags: ['study'],
+    req: { max: { study: 48 } },
+    title: '绩点预警',
+    text: '教务系统弹出一条绩点预警：再这样下去，保研、评优和部分选修课都会受影响。辅导员在群里点名让相关同学去办公室聊聊。你盯着屏幕，第一次认真算了一遍自己的学分和绩点。',
+    choices: [
+      { t: '去找辅导员，把问题摊开说', e: { study: 5, mind: 4 }, f: 'gpa_rescue', note: '辅导员帮你排了课表，还推了一个学习小组。' },
+      { t: '报重修班，把学分补回来', e: { study: 7, body: -3 }, money: -300, f: 'retake_class', note: '你交完重修费，把周末重新排满了课。' },
+      { t: '先不管，等下学期再说', e: { study: -6, mind: -5 }, f: 'failed_course', note: '你把预警关掉，心里却一直惦记着那个红色感叹号。' }
+    ]
+  },
+  {
     id: 'r_winter', stage: [1, 2, 3, 4], weight: 2, tags: ['life'],
     title: '青岛初雪',
     text: '青岛下雪了。南方的室友兴奋地冲下楼，北方的室友淡定地说「这点雪算什么」。操场上一群人堆雪人，有人把雪球塞进了你的帽子。',
@@ -412,6 +434,46 @@ export const DETAIL_RANDOM_EVENTS = [
     choices: [
       { t: '挨个敬酒，把话说开', e: { social: 7, mind: 5 }, f: 'farewell_talk', note: '你们聊到凌晨，把四年的误会和感谢都说了。' },
       { t: '安静地吃到最后', e: { mind: 5 }, f: 'farewell_quiet', note: '你没有说太多，但把每个人的样子都记住了。' }
+    ]
+  },
+  {
+    id: 'r_defense', stage: [7, 8], weight: 3, tags: ['study'],
+    title: '论文答辩',
+    text: '答辩前一晚，你把 PPT 改到第七版。导师在群里发了句「别紧张，把做过的东西讲清楚」。你看着密密麻麻的图表，忽然发现四年真的被压缩进了这十几页。',
+    choices: [
+      { t: '按逻辑重新梳理一遍', e: { study: 4, skill: 3, mind: 3 }, f: 'defense_ready', note: '答辩时老师问的问题你基本都准备到了，结束时导师点了点头。' },
+      { t: '通宵改 PPT，赌临场发挥', e: { body: -5, mind: -3, skill: 2 }, f: 'defense_allnight', note: '你顶着黑眼圈讲完，老师笑着说：「内容不错，下次别熬夜。」' },
+      { t: '把重点讲清楚，不追求完美', e: { study: 3, mind: 4 }, f: 'defense_calm', note: '你没有堆砌结果，反而把思路讲明白了，答辩顺利通过。' }
+    ]
+  },
+  {
+    id: 'r_grad_photo', stage: [8], weight: 3, tags: ['social', 'life'],
+    title: '毕业照',
+    text: '学位服发下来的那天，校园里到处都是拍照的人。图书馆台阶、剑湖边的柳树、学院门口的石碑，每一处都要排队。室友说：「再不拍，人就凑不齐了。」',
+    choices: [
+      { t: '和室友拍一整套搞怪的', e: { social: 6, mind: 5 }, f: 'photo_roommates', note: '你们在剑湖边跳起来那张，后来成了宿舍群的群头像。' },
+      { t: '和社团、球队的朋友合影', e: { social: 5, body: 2, mind: 4 }, f: 'photo_club', note: '你把认识的人都拍了一遍，手机相册多了三百张照片。' },
+      { t: '一个人把校园拍一遍', e: { mind: 6, body: 3 }, f: 'photo_solo', note: '你从金家岭走到浮山，把每个待过的地方都留了一张。' }
+    ]
+  },
+  {
+    id: 'r_last_class', stage: [8], weight: 2, tags: ['study', 'life'],
+    title: '最后一课',
+    text: '毕业前的最后一节课，教室里没坐满。老师没有点名，只把四年的课程串了一遍，最后说：「以后遇到问题，还可以回来问我。」下课铃响的时候，没有人急着走。',
+    choices: [
+      { t: '认真听完，记下最后一页笔记', e: { study: 3, mind: 5 }, f: 'last_class', note: '你把那页笔记夹进书里，决定以后也常回来看看。' },
+      { t: '下课去和老师道谢', e: { social: 4, mind: 4 }, f: 'thank_teacher', note: '老师愣了一下，然后笑着说：「你这届，我记住了。」' },
+      { t: '翘课去海边，看最后一次日落', e: { mind: 6, body: 2, study: -1 }, f: 'last_sunset', note: '海风很大，你坐在礁石上，把这四年想了一遍。' }
+    ]
+  },
+  {
+    id: 'r_move_out', stage: [8], weight: 2, tags: ['life', 'social'],
+    title: '搬空宿舍',
+    text: '四年攒下的东西比想象中多：旧教材、电风扇、没拆封的考研资料、一箱不知道什么时候买的泡面。楼下收废品的阿姨已经等了很久。',
+    choices: [
+      { t: '把还能用的送给学弟学妹', e: { social: 4, mind: 4 }, f: 'give_away', note: '学弟抱着台灯连说谢谢，你忽然有点舍不得这间宿舍。' },
+      { t: '卖给收废品的，轻装离校', e: { mind: 3 }, money: 120, f: 'sell_books', note: '一摞书换了 120 元，你拿着钱请室友喝了最后一杯奶茶。' },
+      { t: '全部打包寄回家', e: { body: -3, mind: 2 }, money: -80, f: 'ship_home', note: '快递站排了很长的队，你把四年的东西一件件寄走。' }
     ]
   },
   {

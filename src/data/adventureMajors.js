@@ -243,14 +243,14 @@ export const DETAIL_YEARS = [
 ]
 
 export const DETAIL_STAGES = [
-  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'legend_bxs_2021'] },
-  { i: 2, label: '大一下', short: '大一小下', fixed: ['s1_final', 's1_dorm'] },
-  { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major'] },
-  { i: 4, label: '大二下', short: '大二小下', fixed: ['s2_contest', 's2_love'] },
-  { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future'] },
-  { i: 6, label: '大三下', short: '大三小下', fixed: ['s3_pressure', 's3_choice'] },
-  { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job'] },
-  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4_trip', 's4_grad'] }
+  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'legend_bxs_2021', 'nostalgia_early_holiday'] },
+  { i: 2, label: '大一下', short: '大一小下', fixed: ['s1_final', 's1_dorm', 'nostalgia_makeup_exam'] },
+  { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major', 'nostalgia_early_holiday'] },
+  { i: 4, label: '大二下', short: '大二小下', fixed: ['s2_contest', 's2_love', 'nostalgia_makeup_exam'] },
+  { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future', 'nostalgia_early_holiday'] },
+  { i: 6, label: '大三下', short: '大三小下', fixed: ['s3_pressure', 's3_choice', 'nostalgia_makeup_exam'] },
+  { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job', 'nostalgia_early_holiday'] },
+  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4_trip', 's4_grad', 'nostalgia_makeup_exam'] }
 ]
 
 export const DETAIL_TOTAL_STAGES = DETAIL_STAGES.length

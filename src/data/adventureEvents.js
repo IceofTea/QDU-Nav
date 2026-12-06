@@ -7,10 +7,12 @@
 import { DETAIL_FIXED_EVENTS as CORE_FIXED_EVENTS, DETAIL_RANDOM_EVENTS } from './adventureEventsCore.js'
 import { DETAIL_MAJOR_EVENTS, DETAIL_NOSTALGIA_EVENTS, DETAIL_EGG_EVENTS } from './adventureEventsExtra.js'
 import { DETAIL_LEGEND_EVENTS } from './adventureEventsLegends.js'
+import { DETAIL_CALENDAR_EVENTS } from './adventureEventsCalendar.js'
 import { DETAIL_STAGES, DETAIL_YEARS } from './adventureMajors.js'
 
 const FIXED_EVENTS = { ...CORE_FIXED_EVENTS }
 for (const e of DETAIL_LEGEND_EVENTS) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_CALENDAR_EVENTS) FIXED_EVENTS[e.id] = e
 
 export { FIXED_EVENTS as DETAIL_FIXED_EVENTS }
 
@@ -30,6 +32,13 @@ export function eventById(id) {
   return BY_ID[id] || null
 }
 
+/** 学期换算成公历年份：大一上=入学年，大一下=入学年+1，以此类推。 */
+export function calendarYearOf(state) {
+  const year = Number(state?.year) || 0
+  const stage = Number(state?.stage) || 1
+  return year + Math.floor(stage / 2)
+}
+
 export function eventEligible(e, state) {
   if (!e || !state) return false
   if (Array.isArray(e.stage) && !e.stage.includes(state.stage)) return false
@@ -37,10 +46,16 @@ export function eventEligible(e, state) {
   if (req.major && !req.major.includes(state.majorId)) return false
   if (req.yearMin != null && Number(state.year) < req.yearMin) return false
   if (req.yearMax != null && Number(state.year) > req.yearMax) return false
+  if (req.calendarYear != null && calendarYearOf(state) !== req.calendarYear) return false
   if (req.flag && !(state.flags || []).includes(req.flag)) return false
   if (req.min) {
     for (const k of Object.keys(req.min)) {
       if (Number(state.attrs?.[k] || 0) < req.min[k]) return false
+    }
+  }
+  if (req.max) {
+    for (const k of Object.keys(req.max)) {
+      if (Number(state.attrs?.[k] || 0) > req.max[k]) return false
     }
   }
   return true
@@ -108,8 +123,31 @@ function fixedForStage(state) {
   })
 }
 
+/**
+ * 随机池被 seen 抽干时的兜底：优先补未经历过的事件，仍不够才允许重复
+ * 通用事件；传说 / 错误结局事件永不重复，避免二次误触。
+ */
+function fallbackRandom(state, fixed, excludeIds, count) {
+  if (count <= 0) return []
+  const seen = new Set(state.seen || [])
+  const exclude = new Set(excludeIds || [])
+  const eligible = DETAIL_RANDOM_POOL.filter((e) =>
+    eventEligible(e, state) &&
+    !fixed.includes(e.id) &&
+    !exclude.has(e.id) &&
+    !(e.tags || []).includes('legend')
+  )
+  const picked = pickRandomEvents(eligible.filter((e) => !seen.has(e.id)), state, count)
+  if (picked.length < count) {
+    const used = new Set(picked.map((e) => e.id))
+    picked.push(...pickRandomEvents(eligible.filter((e) => !used.has(e.id)), state, count - picked.length))
+  }
+  return picked
+}
+
 function randomCountFor(fixed) {
-  return Math.max(1, 4 - fixed.length)
+  // 固定事件可能因真实时间线 / 校园传说增加到 3–4 条；始终保证每学期 4 个事件。
+  return Math.max(0, 4 - fixed.length)
 }
 
 /**
@@ -125,6 +163,10 @@ export function drawSemesterEvents(state) {
       !fixed.includes(e.id)
   )
   const picked = pickRandomEvents(pool, state, randomCountFor(fixed))
+  const need = 4 - fixed.length - picked.length
+  if (need > 0) {
+    picked.push(...fallbackRandom(state, fixed, picked.map((e) => e.id), need))
+  }
   return fixed.concat(picked.map((e) => e.id))
 }
 
@@ -136,8 +178,11 @@ export function redrawRandomEvents(state, currentQueue) {
   const pool = DETAIL_RANDOM_POOL.filter(
     (e) => eventEligible(e, state) && !exclude.has(e.id) && !fixed.includes(e.id)
   )
-  if (!pool.length) return currentQueue
   const picked = pickRandomEvents(pool, state, randomCountFor(fixed))
-  if (!picked.length) return currentQueue
+  const need = 4 - fixed.length - picked.length
+  if (need > 0) {
+    picked.push(...fallbackRandom(state, fixed, [...picked.map((e) => e.id), ...currentRandom], need))
+  }
+  if (!picked.length) return fixed.length ? fixed : currentQueue
   return fixed.concat(picked.map((e) => e.id))
 }

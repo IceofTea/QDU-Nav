@@ -88,7 +88,29 @@ export const DETAIL_EGG_TITLES = [
   { flag: 'scam_aware', emoji: '🛡️', title: '反诈达人' },
   { flag: 'scam_reporter', emoji: '📢', title: '反诈吹哨人' },
   { flag: 'fish_escape', emoji: '🏃', title: '剑湖跑路王' },
-  { flag: 'fish_watcher', emoji: '🎣', title: '剑湖观鱼' }
+  { flag: 'fish_watcher', emoji: '🎣', title: '剑湖观鱼' },
+  { flag: 'holiday_study', emoji: '📚', title: '寒假自律人' },
+  { flag: 'holiday_fun', emoji: '🎮', title: '寒假快乐人' },
+  { flag: 'holiday_group', emoji: '👥', title: '打卡搭子' },
+  { flag: 'exam_pass', emoji: '✅', title: '推迟期末幸存者' },
+  { flag: 'makeup_pass', emoji: '🩹', title: '补考幸存者' },
+  { flag: 'failed_course', emoji: '📉', title: '挂科选手' },
+  { flag: 'defense_ready', emoji: '🎓', title: '答辩稳了' },
+  { flag: 'defense_allnight', emoji: '☕', title: '通宵答辩人' },
+  { flag: 'photo_roommates', emoji: '📸', title: '宿舍合影王' },
+  { flag: 'last_class', emoji: '📖', title: '最后一课' },
+  { flag: 'thank_teacher', emoji: '🙏', title: '谢师恩' },
+  { flag: 'last_sunset', emoji: '🌅', title: '海边落日' },
+  { flag: 'give_away', emoji: '🎁', title: '毕业传承' },
+  { flag: 'sell_books', emoji: '📚', title: '旧书换奶茶' },
+  { flag: 'grad_ceremony', emoji: '🎟️', title: '毕业典礼见证者' },
+  { flag: 'grad_ticket_seller', emoji: '💸', title: '毕业典礼出票人' },
+  { flag: 'grad_ticket_gift', emoji: '🎁', title: '毕业典礼送票人' },
+  { flag: 'grad_ticket_buyer', emoji: '🎫', title: '毕业典礼求票人' },
+  { flag: 'grad_fake_ticket', emoji: '🚫', title: '假票受害者' },
+  { flag: 'grad_exposed', emoji: '😅', title: '校园墙当事人' },
+  { flag: 'grad_friend_bring', emoji: '🤝', title: '被朋友带进场' },
+  { flag: 'grad_live', emoji: '📺', title: '毕业典礼云观众' }
 ]
 
 export const DETAIL_ENDING_IDS = DETAIL_ENDINGS.map((e) => e.id)

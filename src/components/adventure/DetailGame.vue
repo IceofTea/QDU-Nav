@@ -1,9 +1,12 @@
 <!-- @模块：src/components/adventure/DetailGame.vue —— 青大奇遇记 · 详细版 -->
 <script setup>
 /**
- * 详细版：8 学期 / 14 专业 / 8 个入学年级 / 84 个事件池 / 46 个结局。
+ * 详细版：8 学期 / 14 专业 / 8 个入学年级 / 92 个事件池 / 46 个结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
+ * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
+ * - 挂科 / 绩点预警 / 补考随机事件，属性条实时标注结局线
+ * - 玩法导览 + 毕业典礼 1/3 抽票 / 买票 / 卖票（不触发错误结局）
  * - 修改器阈值：累计 6 个结局解锁，12 个显示提示，20 个解锁普通结局，30 个全解锁
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
@@ -17,6 +20,10 @@ import {
   detailEndingById, resolveDetailEnding, DETAIL_EXTENDED_ROUTES, resolveExtendedEnding
 } from '../../data/adventureDetailEndings.js'
 import { DETAIL_LEGENDS } from '../../data/adventureEventsLegends.js'
+import {
+  DETAIL_ATTR_GUIDE, DETAIL_STAT_GUIDE, DETAIL_GUIDE_INTRO,
+  DETAIL_ENDING_GUIDE, DETAIL_LEGEND_GUIDE, DETAIL_GRADUATION_GUIDE
+} from '../../data/adventureGuide.js'
 import { getJson, setJson } from '../../utils/safeStorage.js'
 import { ADV_ENDINGS } from '../../data/adventure.js'
 
@@ -62,6 +69,18 @@ function newAttrs(major) {
   return a
 }
 
+function defaultGraduation() {
+  return {
+    active: false,
+    stage: 'draw',
+    ticket: '',
+    result: '',
+    title: '',
+    detail: '',
+    risk: false
+  }
+}
+
 function defaultState() {
   return {
     version: 1,
@@ -80,6 +99,7 @@ function defaultState() {
     resultNote: '',
     pending: null,
     endingId: '',
+    graduation: defaultGraduation(),
     extendedRoute: '',
     extendedStage: 0,
     extendedLog: [],
@@ -115,6 +135,7 @@ function loadState() {
     seen: Array.isArray(saved.seen) ? saved.seen : [],
     log: Array.isArray(saved.log) ? saved.log : [],
     queue: Array.isArray(saved.queue) ? saved.queue : [],
+    graduation: { ...defaultGraduation(), ...(saved.graduation || {}) },
     extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : []
   }
 }
@@ -130,6 +151,15 @@ const bookReturn = ref('play')
 const showModifier = ref(false)
 const showRestart = ref(false)
 const slotExists = ref(false)
+const showGuide = ref(false)
+const guideTab = ref('intro')
+const GUIDE_TABS = [
+  { id: 'intro', label: '快速上手', icon: '🚀' },
+  { id: 'attrs', label: '属性说明', icon: '📊' },
+  { id: 'ending', label: '结局条件', icon: '🏆' },
+  { id: 'legend', label: '校园传说', icon: '🚨' },
+  { id: 'graduation', label: '毕业典礼', icon: '🎟️' }
+]
 const tip = ref('')
 let tipTimer = null
 
@@ -140,13 +170,88 @@ const progress = computed(() => {
   const inner = state.value.queue.length ? state.value.currentIndex / state.value.queue.length : 0
   return Math.min(100, Math.round(((state.value.stage - 1 + inner) / DETAIL_TOTAL_STAGES) * 100))
 })
+const termLabel = computed(() => {
+  const y = Number(state.value.year) + Math.floor(state.value.stage / 2)
+  return y + ' 年 ' + (state.value.stage % 2 === 1 ? '秋' : '春')
+})
 const currentEvent = computed(() => eventById(state.value.queue[state.value.currentIndex]))
+const eventToneClass = computed(() => {
+  const tags = currentEvent.value?.tags || []
+  if (tags.includes('legend')) return 'tone-legend'
+  if (tags.includes('calendar')) return 'tone-calendar'
+  if (tags.includes('nostalgia')) return 'tone-nostalgia'
+  if (tags.includes('egg')) return 'tone-egg'
+  return 'tone-main'
+})
 const semesterLog = computed(() => state.value.log.filter((l) => l.stage === state.value.stage))
 const selectedMajorData = computed(() => majorById(selectedMajor.value))
 const selectedYearData = computed(() => yearById(selectedYear.value))
 const hasProgress = computed(() => state.value.started && state.value.queue.length > 0)
 const endingData = computed(() => detailEndingById(state.value.endingId) || detailEndingById('end_ordinary'))
 const eggTitles = computed(() => DETAIL_EGG_TITLES.filter((x) => state.value.flags.includes(x.flag)))
+const gradState = computed(() => state.value.graduation || defaultGraduation())
+const graduationView = computed(() => {
+  const g = gradState.value
+  if (g.stage === 'won') return { emoji: '🎉', title: '中签了', desc: '你抽中了毕业典礼的票。座位不多，但足够让你在离开前再坐一次。' }
+  if (g.stage === 'lost') return { emoji: '😮‍💨', title: '没中签', desc: '1/3 的概率没有落在你头上。没关系，还有买票、找朋友带和宿舍直播。' }
+  if (g.stage === 'result' || g.stage === 'done') {
+    return { emoji: g.risk ? '😅' : '🎓', title: g.title || '毕业典礼', desc: g.detail || '' }
+  }
+  return { emoji: '🎟️', title: '毕业典礼抽票', desc: '毕业典礼座位有限，中签概率 1/3。中签可以自己看、送人，或卖给别人；没中签可以买票、找朋友带，或蹲直播。' }
+})
+const canHoldGraduation = computed(() => {
+  const id = state.value.endingId
+  const e = detailEndingById(id)
+  return !!e && ['graduate', 'egg'].includes(e.group) && !['end_delay', 'end_dropout'].includes(id)
+})
+const gradBuyRisk = computed(() => {
+  const s = Number(state.value.attrs.social) || 0
+  return s >= 75 ? 5 : s >= 60 ? 15 : 35
+})
+const gradSellRisk = computed(() => {
+  const s = Number(state.value.attrs.social) || 0
+  return s >= 75 ? 0 : s >= 60 ? 15 : 40
+})
+const gradTicketPrice = computed(() => ticketPrice(state.value.attrs.social))
+const eventProgress = computed(() => {
+  const total = state.value.queue.length || 4
+  const done = Math.min(total, state.value.currentIndex + (state.value.resultNote ? 1 : 0))
+  return { done, total }
+})
+const semesterAdvice = computed(() => {
+  const s = state.value.stage
+  if (s <= 2) return '打基础：学业和技能优先，别让心态掉太快。'
+  if (s <= 4) return '定方向：科研、社交、竞赛开始拉开差距。'
+  if (s <= 6) return '冲刺期：保研 / 考研 / 实习，科研和学业别断。'
+  return '收尾期：论文、去向和毕业典礼；留一点体力给毕业季。'
+})
+const statusBadges = computed(() => {
+  const f = state.value.flags || []
+  const has = (x) => f.includes(x)
+  const out = []
+  if (has('failed_course')) out.push({ label: '📉 挂科待补考', tone: 'danger' })
+  if (has('route_baoyan')) out.push({ label: '🏅 保研路线', tone: 'gold' })
+  else if (has('route_kaoyan_self') || has('route_kaoyan_out')) out.push({ label: '📖 考研路线', tone: 'gold' })
+  if (has('intern_bigco') || has('bigco_offer')) out.push({ label: '💼 大厂实习', tone: 'good' })
+  if (has('teacher_cert')) out.push({ label: '📚 教资在手', tone: 'good' })
+  if (has('love')) out.push({ label: '💞 恋爱中', tone: 'good' })
+  if (has('army')) out.push({ label: '🪖 已报名参军', tone: 'good' })
+  if (has('volunteer_teach')) out.push({ label: '🌱 支教志愿', tone: 'good' })
+  return out.slice(0, 4)
+})
+const endingReadout = computed(() => {
+  const attrs = DETAIL_ATTR_GUIDE.map((a) => ({
+    ...a,
+    value: Number(state.value.attrs[a.k]) || 0,
+    note: attrNote(a.k, state.value.attrs[a.k])
+  }))
+  const stats = DETAIL_STAT_GUIDE.map((s) => ({
+    ...s,
+    value: s.k === 'research' ? Number(state.value.research) || 0 : Number(state.value.money) || 0,
+    note: statNote(s.k, s.k === 'research' ? state.value.research : state.value.money)
+  }))
+  return attrs.concat(stats)
+})
 const canExtend = computed(() => ['end_baoyan', 'end_kaoyan_self', 'end_academic', 'end_phd_self'].includes(state.value.endingId))
 const extendRoute = computed(() => state.value.endingId === 'end_phd_self' ? 'phd' : 'grad')
 const extendData = computed(() => DETAIL_EXTENDED_ROUTES[state.value.extendedRoute] || null)
@@ -168,6 +273,238 @@ const hintsUnlocked = computed(() => totalUnlocked.value >= 12)
 const unlockNormalUnlocked = computed(() => totalUnlocked.value >= 20)
 const unlockAllUnlocked = computed(() => totalUnlocked.value >= 30)
 
+function attrNote(k, v) {
+  const n = Number(v) || 0
+  if (k === 'study') {
+    if (n >= 85) return '学术 / 传奇线'
+    if (n >= 82) return '保研线'
+    if (n >= 68) return '考研线'
+    if (n < 35) return '延毕风险'
+    if (n < 50) return '需要补强'
+    return '基础尚可'
+  }
+  if (k === 'social') {
+    if (n >= 72) return '创业 / 媒体线'
+    if (n >= 70) return '媒体线'
+    if (n >= 65) return '爱情线'
+    if (n >= 62) return '考公线'
+    if (n >= 60) return '教师线'
+    return '人缘积累中'
+  }
+  if (k === 'body') {
+    if (n >= 85) return '传奇线'
+    if (n >= 60) return '续航不错'
+    return '容易累'
+  }
+  if (k === 'mind') {
+    if (n >= 85) return '传奇线'
+    if (n >= 70) return '爱情 / 逆风线'
+    if (n < 45) return '退学风险区'
+    return '还能扛'
+  }
+  if (k === 'skill') {
+    if (n >= 75) return '大厂线'
+    if (n >= 70) return '工程师线'
+    if (n >= 68) return '法律人线'
+    if (n >= 65) return '电网 / 医生线'
+    if (n >= 62) return '艺术 / 药学线'
+    return '技能积累中'
+  }
+  return ''
+}
+
+function statNote(k, v) {
+  const n = Number(v) || 0
+  if (k === 'research') {
+    if (n >= 55) return '学术 / 传奇线'
+    if (n >= 45) return '直博 / 读博线'
+    if (n >= 30) return '保研线'
+    return '科研起步'
+  }
+  if (k === 'money') {
+    if (n >= 800) return '宽裕'
+    if (n >= 300) return '够用'
+    return '紧张'
+  }
+  return ''
+}
+
+function guideValue(k) {
+  if (k === 'research') return Number(state.value.research) || 0
+  if (k === 'money') return Number(state.value.money) || 0
+  return Number(state.value.attrs[k]) || 0
+}
+
+function bonusText(m) {
+  const b = m?.bonus || {}
+  const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能' }
+  const parts = Object.keys(b).map((k) => labels[k] + ' +' + b[k])
+  return parts.length ? parts.join(' · ') : '无额外加成'
+}
+
+function openGuide(tab) {
+  guideTab.value = tab || 'intro'
+  showGuide.value = true
+}
+
+function addFlagSilent(flag) {
+  if (flag && !state.value.flags.includes(flag)) {
+    state.value.flags = state.value.flags.concat([flag])
+  }
+}
+
+function ticketPrice(social) {
+  const s = Math.max(0, Math.min(100, Number(social) || 0))
+  return 300 + Math.min(300, Math.round((s * 3) / 10) * 10)
+}
+
+function updateGraduation(patch) {
+  state.value.graduation = { ...gradState.value, ...patch, active: true }
+  save()
+}
+
+function openGraduation() {
+  if (!canHoldGraduation.value) return
+  if (!gradState.value.active) {
+    state.value.graduation = { ...defaultGraduation(), active: true }
+  }
+  setPhase('graduation')
+}
+
+function drawGraduationTicket() {
+  if (gradState.value.stage !== 'draw') return
+  const won = Math.random() < 1 / 3
+  state.value.graduation = {
+    ...gradState.value,
+    stage: won ? 'won' : 'lost',
+    ticket: won ? 'won' : 'lost',
+    result: '',
+    title: '',
+    detail: '',
+    risk: false
+  }
+  save()
+}
+
+function gradAttend() {
+  addFlagSilent('grad_ceremony')
+  updateGraduation({
+    stage: 'done',
+    result: 'attend',
+    title: '毕业典礼见证者',
+    detail: '你穿着学位服走进体育馆，和全场一起唱校歌。学位帽抛起来的那一刻，你忽然想起四年前在金家岭校门口拖着行李箱的自己。',
+    risk: false
+  })
+}
+
+function gradGift() {
+  addFlagSilent('grad_ticket_gift')
+  state.value.attrs.social = clamp((Number(state.value.attrs.social) || 0) + 4, 0, 100)
+  updateGraduation({
+    stage: 'done',
+    result: 'gift',
+    title: '把票送给了朋友',
+    detail: '朋友在朋友圈发了九宫格，配文「谢谢我的神仙同学」。你点了个赞，觉得这张票比自己去还值。',
+    risk: false
+  })
+}
+
+function gradSell() {
+  const social = Number(state.value.attrs.social) || 0
+  const price = ticketPrice(social)
+  state.value.money = Math.max(0, state.value.money + price)
+  addFlagSilent('grad_ticket_seller')
+  const risk = social >= 75 ? 0 : social >= 60 ? 0.15 : 0.4
+  if (Math.random() < risk) {
+    state.value.attrs.social = clamp(social - 6, 0, 100)
+    addFlagSilent('grad_exposed')
+    updateGraduation({
+      stage: 'done',
+      result: 'sell_risk',
+      title: '卖票被挂上了校园墙',
+      detail: '票卖了 ' + price + ' 元，但聊天记录被截了图。校园墙那条投稿下面，有人说「吃相难看」。你退了群，决定以后这种事只找熟人。',
+      risk: true
+    })
+    return
+  }
+  updateGraduation({
+    stage: 'done',
+    result: 'sell',
+    title: '把票出给了学弟',
+    detail: '票卖了 ' + price + ' 元，学弟连说谢谢。你拿着这笔钱请室友吃了顿烧烤，算是给毕业季加了个菜。',
+    risk: false
+  })
+}
+
+function gradBuy() {
+  if (state.value.money < 200) {
+    setTip('钱不够买票，先找朋友带或看直播吧')
+    return
+  }
+  state.value.money -= 200
+  const social = Number(state.value.attrs.social) || 0
+  const risk = social >= 75 ? 0.05 : social >= 60 ? 0.15 : 0.35
+  if (Math.random() < risk) {
+    addFlagSilent('grad_fake_ticket')
+    updateGraduation({
+      stage: 'done',
+      result: 'fake',
+      title: '买到假票',
+      detail: '你把 200 元转过去，对方发来一张截图就再也没回消息。检票口刷不出信息，你站在体育馆外听完了一首校歌。',
+      risk: true
+    })
+    return
+  }
+  addFlagSilent('grad_ticket_buyer')
+  addFlagSilent('grad_ceremony')
+  updateGraduation({
+    stage: 'done',
+    result: 'buy',
+    title: '花钱进了场',
+    detail: '你从同学的同学手里买到一张票，位置不算好，但能看清台上。毕业典礼结束时，你跟着人群慢慢往外走，觉得这 200 元花得挺值。',
+    risk: false
+  })
+}
+
+function gradFriend() {
+  const social = Number(state.value.attrs.social) || 0
+  if (social >= 60) {
+    addFlagSilent('grad_ceremony')
+    addFlagSilent('grad_friend_bring')
+    updateGraduation({
+      stage: 'done',
+      result: 'friend',
+      title: '蹭到了朋友的票',
+      detail: '朋友把你带进了场，还分了你一半荧光棒。你坐在他旁边，听台上念到一个又一个名字，觉得人缘这东西，关键时候真有用。',
+      risk: false
+    })
+    return
+  }
+  addFlagSilent('grad_live')
+  updateGraduation({
+    stage: 'done',
+    result: 'friend_fail',
+    title: '没找到能带人的朋友',
+    detail: '你在群里问了一圈，大家都说票不够。最后你回到宿舍，和室友挤在电脑前看直播，顺便把学士服拍照发给了爸妈。',
+    risk: true
+  })
+}
+
+function gradLive() {
+  addFlagSilent('grad_live')
+  updateGraduation({
+    stage: 'done',
+    result: 'live',
+    title: '宿舍直播毕业典礼',
+    detail: '你买了炸鸡和可乐，和室友围在电脑前看直播。镜头扫过观众席时，你们一起找认识的人。虽然没有入场，但这场毕业典礼你也没缺席。',
+    risk: false
+  })
+}
+
+function leaveGraduation() {
+  setPhase('ending')
+}
+
 function save() {
   state.value.phase = phase.value === 'book' ? (bookReturn.value || 'play') : phase.value
   setJson(STATE_KEY, state.value)
@@ -176,6 +513,7 @@ function setPhase(p) {
   phase.value = p
   state.value.phase = p
   save()
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
 }
 function setTip(t) {
   tip.value = t
@@ -222,7 +560,7 @@ function startNew() {
 
 function continueGame() {
   if (!state.value.queue.length && state.value.stage <= DETAIL_TOTAL_STAGES) buildQueue()
-  setPhase(['review', 'ending', 'extend', 'extendEnding'].includes(state.value.phase) ? state.value.phase : 'play')
+  setPhase(['review', 'ending', 'graduation', 'extend', 'extendEnding'].includes(state.value.phase) ? state.value.phase : 'play')
 }
 
 function choose(i) {
@@ -249,7 +587,12 @@ function choose(i) {
   if (research) state.value.research = clamp(state.value.research + research, 0, 100)
   const flags = state.value.flags.slice()
   if (c.f && !flags.includes(c.f)) flags.push(c.f)
-  state.value.flags = flags
+  if (c.removeFlag) {
+    const remove = Array.isArray(c.removeFlag) ? c.removeFlag : [c.removeFlag]
+    state.value.flags = flags.filter((x) => !remove.includes(x))
+  } else {
+    state.value.flags = flags
+  }
   if ((e.tags || []).includes('legend')) {
     const legends = meta.value.legends || []
     if (!legends.includes(e.id)) {
@@ -385,7 +728,9 @@ function loadSlot() {
     flags: Array.isArray(saved.flags) ? saved.flags : [],
     seen: Array.isArray(saved.seen) ? saved.seen : [],
     log: Array.isArray(saved.log) ? saved.log : [],
-    queue: Array.isArray(saved.queue) ? saved.queue : []
+    queue: Array.isArray(saved.queue) ? saved.queue : [],
+    graduation: { ...defaultGraduation(), ...(saved.graduation || {}) },
+    extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : []
   })
   phase.value = state.value.phase || 'play'
   if (phase.value === 'play' && !state.value.queue.length) buildQueue()
@@ -473,7 +818,7 @@ function unlockAll() {
 }
 
 function deltaText(delta) {
-  const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能' }
+  const labels = { study: '📚 学业', social: '🤝 社交', body: '🏃 体力', mind: '🌤️ 心态', skill: '🛠️ 技能' }
   return Object.keys(delta || {})
     .filter((k) => delta[k])
     .map((k) => labels[k] + (delta[k] > 0 ? ' +' : ' ') + delta[k])
@@ -484,18 +829,23 @@ function pendingText(p) {
   const parts = []
   const d = deltaText(p.delta)
   if (d) parts.push(d)
-  if (p.money) parts.push('金钱 ' + (p.money > 0 ? '+' : '') + p.money)
-  if (p.research) parts.push('科研 +' + p.research)
+  if (p.money) parts.push('💰 金钱 ' + (p.money > 0 ? '+' : '') + p.money)
+  if (p.research) parts.push('🔬 科研 ' + (p.research > 0 ? '+' : '') + p.research)
   return parts.join(' · ')
 }
 
 async function shareEnding() {
   const e = endingData.value
+  const gradLine = gradState.value.active && gradState.value.title
+    ? '毕业典礼：' + gradState.value.title + '\n'
+    : ''
   const text = '我在《青大奇遇记·详细版》解锁了「' + e.title + '」\n' +
     major.value.name + ' · ' + year.value.label + '\n' +
     '学业 ' + state.value.attrs.study + ' · 社交 ' + state.value.attrs.social +
     ' · 体力 ' + state.value.attrs.body + ' · 心态 ' + state.value.attrs.mind +
-    ' · 专业 ' + state.value.attrs.skill + '\n来青大导航游戏角，把四年读得更细一点。'
+    ' · 专业 ' + state.value.attrs.skill + '\n' +
+    gradLine +
+    '来青大导航游戏角，把四年读得更细一点。'
   try {
     if (navigator.share) {
       await navigator.share({ title: '青大奇遇记 · ' + e.title, text })
@@ -514,6 +864,7 @@ async function shareEnding() {
 
 onMounted(() => {
   slotExists.value = !!getJson(SLOT_KEY, null)
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
   if (phase.value === 'play' && !state.value.queue.length && state.value.stage <= DETAIL_TOTAL_STAGES) {
     buildQueue()
   }
@@ -529,7 +880,10 @@ onBeforeUnmount(() => {
     <div class="view-top">
       <button class="back-btn" @click="emit('back')">← 回简单版</button>
       <div class="view-title">青大奇遇记 · 详细版</div>
-      <div class="view-sub">{{ major.name }} · {{ year.label }} · {{ stageCfg.label }}</div>
+      <div class="view-sub">
+        <template v-if="phase === 'config'">{{ selectedMajorData.name }} · {{ selectedYearData.label }} · 选择专业与年级</template>
+        <template v-else>{{ major.name }} · {{ year.label }} · {{ stageCfg.label }} · {{ termLabel }}</template>
+      </div>
     </div>
 
     <div v-if="tip" class="detail-tip">{{ tip }}</div>
@@ -537,11 +891,27 @@ onBeforeUnmount(() => {
     <!-- 配置 -->
     <template v-if="phase === 'config'">
       <div class="detail-hero">
-        <div class="dh-badge">详细版</div>
+        <div class="dh-badge">详细版 · 2022 时间线</div>
         <div class="dh-title">把四年读得更细一点</div>
         <div class="dh-sub">8 学期 · 14 专业 · 8 个入学年级 · {{ DETAIL_ENDINGS.length }} 个详细版结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每学期 4 个事件</div>
+        <div class="dh-chips">
+          <span>🌊 海风</span>
+          <span>🦆 剑湖</span>
+          <span>🍜 食堂</span>
+          <span>📅 真实时间线</span>
+          <span>🎟️ 毕业典礼</span>
+        </div>
         <div class="dh-note">比简单版更庞大：专业差异、随机事件、怀旧年级、校园传说与错误结局、考研本校 / 读博本校 / 本校任教延长路线。进度自动保存，也可手动存档；传说事件的危险选项会提前结束本局，结局照样收进图鉴。</div>
       </div>
+
+      <button class="guide-cta" @click="openGuide('intro')">
+        <b>🧭 第一次玩？先看 30 秒导览</b>
+        <span>属性范围 / 结局条件 / 校园传说 / 毕业典礼抽票 →</span>
+      </button>
+      <div class="config-meta">
+        🏆 已解锁 {{ totalUnlocked }} / {{ TOTAL_ENDINGS }} 个结局 · 👀 目击 {{ (meta.legends || []).length }} / {{ DETAIL_LEGENDS.length }} 条校园传说
+      </div>
+      <div class="config-progress"><i :style="{ width: Math.min(100, totalUnlocked / TOTAL_ENDINGS * 100) + '%' }"></i></div>
 
       <div class="detail-sec">选择专业</div>
       <div class="major-grid">
@@ -592,6 +962,7 @@ onBeforeUnmount(() => {
         <button class="btn accent" @click="startNew">开始详细版</button>
         <button v-if="hasProgress" class="btn" @click="continueGame">继续上次进度</button>
         <button v-if="slotExists" class="btn ghost" @click="loadSlot">读取手动存档</button>
+        <button class="btn ghost" @click="openGuide('intro')">玩法导览</button>
         <button class="btn ghost" @click="openBook('config')">结局册 / 校园传说</button>
         <button class="btn ghost" @click="emit('back')">回简单版</button>
       </div>
@@ -601,23 +972,40 @@ onBeforeUnmount(() => {
     <!-- 游戏 -->
     <template v-else-if="phase === 'play'">
       <div class="detail-progress"><i :style="{ width: progress + '%' }"></i></div>
-      <div class="detail-hud">
-        <span>{{ stageCfg.label }} · 第 {{ state.stage }}/8 学期</span>
-        <span>💰 {{ state.money }} · 🔬 {{ state.research }}</span>
+      <div class="semester-line">
+        <div
+          v-for="s in DETAIL_STAGES"
+          :key="s.i"
+          class="sl-item"
+          :class="{ done: s.i < state.stage, active: s.i === state.stage }"
+        >
+          <i class="sl-dot"></i>
+          <span>{{ s.label }}</span>
+        </div>
       </div>
+      <div class="detail-hud">
+        <span>{{ stageCfg.label }} · {{ termLabel }} · 第 {{ state.stage }}/8 学期</span>
+        <span>💰 {{ state.money }} <em>{{ statNote('money', state.money) }}</em> · 🔬 {{ state.research }} <em>{{ statNote('research', state.research) }}</em></span>
+      </div>
+      <div class="semester-tip"><span>🗺️ {{ semesterAdvice }} · 属性 0–100</span><button class="link-btn" @click="openGuide('attrs')">数值说明</button></div>
       <div class="detail-attrs">
         <div v-for="a in DETAIL_ATTRS" :key="a.k" class="da-row">
           <span class="da-ico">{{ a.e }}</span>
           <span class="da-name">{{ a.n }}</span>
           <span class="da-track"><i :style="{ width: state.attrs[a.k] + '%', background: a.c }"></i></span>
-          <b>{{ state.attrs[a.k] }}</b>
+          <b :style="{ color: a.c }">{{ state.attrs[a.k] }}</b>
+          <small class="da-note" :style="{ color: a.c }">{{ attrNote(a.k, state.attrs[a.k]) }}</small>
         </div>
       </div>
+      <div v-if="statusBadges.length" class="status-row">
+        <span v-for="s in statusBadges" :key="s.label" class="status-badge" :class="s.tone">{{ s.label }}</span>
+      </div>
 
-      <div v-if="currentEvent" class="event-card">
+      <div v-if="currentEvent" class="event-card" :class="eventToneClass">
         <div class="ec-tag">
           {{ stageCfg.label }}
           <span v-if="currentEvent.tags?.includes('legend')" class="tag danger">传说</span>
+          <span v-else-if="currentEvent.tags?.includes('calendar')" class="tag gold">真实时间线</span>
           <span v-else-if="currentEvent.tags?.includes('nostalgia')" class="tag warn">怀旧</span>
           <span v-else-if="currentEvent.tags?.includes('egg')" class="tag gold">彩蛋</span>
         </div>
@@ -646,6 +1034,7 @@ onBeforeUnmount(() => {
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
         <button class="btn ghost" @click="openBook('play')">结局册</button>
+        <button class="btn ghost" @click="openGuide('attrs')">导览</button>
         <button class="btn ghost" @click="showModifier = true">修改器</button>
         <button class="btn ghost" @click="showRestart = true">重开</button>
         <button class="btn ghost" @click="emit('back')">回简单版</button>
@@ -654,7 +1043,7 @@ onBeforeUnmount(() => {
 
     <!-- 学期小结 -->
     <template v-else-if="phase === 'review'">
-      <div class="review-hero">
+      <div class="review-hero tone-review">
         <div class="rh-emoji">🗓️</div>
         <div class="rh-title">{{ stageCfg.label }}结束</div>
         <div class="rh-sub">这一学期，你做了 {{ semesterLog.length }} 个选择。</div>
@@ -677,13 +1066,14 @@ onBeforeUnmount(() => {
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
         <button class="btn ghost" @click="openBook('review')">结局册</button>
+        <button class="btn ghost" @click="openGuide('ending')">导览</button>
         <button class="btn ghost" @click="showModifier = true">修改器</button>
       </div>
     </template>
 
     <!-- 结局 -->
     <template v-else-if="phase === 'ending' || phase === 'extendEnding'">
-      <div class="ending-hero">
+      <div class="ending-hero" :class="'tone-' + endingData.group">
         <div class="eh-emoji">{{ endingData.emoji }}</div>
         <div class="eh-label">{{ phase === 'extendEnding' ? '延长路线结局' : endingData.group === 'bad' ? '错误结局' : '毕业结局' }}</div>
         <div class="eh-title">{{ endingData.title }}</div>
@@ -706,17 +1096,72 @@ onBeforeUnmount(() => {
           <span v-for="e in eggTitles" :key="e.flag">{{ e.emoji }} {{ e.title }}</span>
         </div>
       </div>
+      <div v-if="gradState.active" class="grad-summary" :class="{ risk: gradState.risk }">
+        <b>{{ graduationView.emoji }} {{ graduationView.title }}</b>
+        <p>{{ graduationView.desc }}</p>
+      </div>
       <div class="ending-actions">
         <button v-if="canExtend && phase === 'ending'" class="btn accent" @click="startExtended">
           继续走：{{ extendRoute === 'phd' ? '本校读博' : '本校读研' }}
         </button>
+        <button v-if="canHoldGraduation && !gradState.active" class="btn accent" @click="openGraduation">🎟️ 毕业典礼抽票</button>
+        <button v-else-if="canHoldGraduation" class="btn" @click="openGraduation">🎟️ 毕业典礼回顾</button>
         <button class="btn" @click="shareEnding">分享结局</button>
         <button class="btn ghost" @click="openBook('ending')">结局册</button>
+        <button class="btn ghost" @click="openGuide('graduation')">导览</button>
         <button class="btn ghost" @click="showModifier = true">修改器</button>
         <button class="btn ghost" @click="restart">再玩一次</button>
         <button class="btn ghost" @click="emit('back')">回简单版</button>
       </div>
       <div class="detail-foot">已解锁 {{ totalUnlocked }} / {{ TOTAL_ENDINGS }} 个结局（含简单版 {{ ADV_ENDINGS.length }} 个）</div>
+    </template>
+
+    <!-- 毕业典礼抽票 -->
+    <template v-else-if="phase === 'graduation'">
+      <div class="grad-hero tone-grad">
+        <div class="gh-emoji">{{ graduationView.emoji }}</div>
+        <div class="gh-label">毕业典礼</div>
+        <div class="gh-title">{{ graduationView.title }}</div>
+        <div class="gh-desc">{{ graduationView.desc }}</div>
+      </div>
+
+      <div v-if="gradState.stage === 'draw'" class="grad-card">
+        <p>体育馆座位有限，抽签中签概率固定为 <b>1/3</b>。中签可以自己看、送朋友或卖票；没中签可以买票、找朋友带，或回宿舍看直播。</p>
+        <p class="muted">你现在的社交是 <b>{{ state.attrs.social }}</b>：买票遇到假票的概率约 {{ gradBuyRisk }}%，卖票被挂校园墙的概率约 {{ gradSellRisk }}%。</p>
+        <button class="btn accent" style="width:100%;" @click="drawGraduationTicket">开始抽签</button>
+      </div>
+
+      <div v-else-if="gradState.stage === 'won'" class="grad-card">
+        <p>🎉 你中签了。票在你手里，怎么处理都行。</p>
+        <div class="grad-actions">
+          <button class="btn accent" @click="gradAttend">自己入场</button>
+          <button class="btn" @click="gradGift">送给朋友</button>
+          <button class="btn ghost" @click="gradSell">卖票（约 {{ gradTicketPrice }} 元）</button>
+        </div>
+        <p class="muted">卖票的钱和社交有关；社交低于 60 时，被挂上校园墙的概率约 {{ gradSellRisk }}%。</p>
+      </div>
+
+      <div v-else-if="gradState.stage === 'lost'" class="grad-card">
+        <p>😮‍💨 没中签。1/3 的概率这次没有落在你头上，但毕业典礼还有别的进场方式。</p>
+        <div class="grad-actions">
+          <button class="btn accent" @click="gradBuy">花 200 元买票（假票风险 {{ gradBuyRisk }}%）</button>
+          <button class="btn" @click="gradFriend">找朋友带（需社交 60）</button>
+          <button class="btn ghost" @click="gradLive">回宿舍看直播</button>
+        </div>
+        <p class="muted">买票和卖票都可能出小状况，但不会影响你的毕业去向，也不会出现错误结局。</p>
+      </div>
+
+      <div v-else class="grad-card">
+        <div class="grad-result" :class="{ risk: gradState.risk }">
+          <b>{{ gradState.risk ? '😅' : '🎓' }} {{ gradState.title }}</b>
+          <p>{{ gradState.detail }}</p>
+        </div>
+        <div class="grad-actions">
+          <button class="btn accent" @click="leaveGraduation">回到结局页</button>
+        </div>
+        <p class="muted">毕业典礼只是尾声，不会改变已经结算的毕业去向。</p>
+      </div>
+      <div class="detail-foot">🎟️ 抽签 1/3 · 买票 200 元 · 卖票 300–600 元 · 社交影响假票与校园墙风险</div>
     </template>
 
     <!-- 延长路线 -->
@@ -801,6 +1246,86 @@ onBeforeUnmount(() => {
         <br>「校园传说」按目击事件收录，不要求走到毕业。
       </div>
     </template>
+
+    <!-- 玩法导览 -->
+    <div v-if="showGuide" class="overlay" @click.self="showGuide = false">
+      <div class="guide-card">
+        <div class="guide-head">
+          <div>
+            <b>详细版导览</b>
+            <span>规则、数值范围、结局条件与毕业典礼，都在这里</span>
+          </div>
+          <button class="btn ghost" @click="showGuide = false">关闭</button>
+        </div>
+        <div class="guide-tabs">
+          <button
+            v-for="t in GUIDE_TABS"
+            :key="t.id"
+            class="guide-tab"
+            :class="{ active: guideTab === t.id }"
+            @click="guideTab = t.id"
+          >
+            {{ t.icon }} {{ t.label }}
+          </button>
+        </div>
+        <div class="guide-body">
+          <template v-if="guideTab === 'intro'">
+            <div v-for="g in DETAIL_GUIDE_INTRO" :key="g.title" class="guide-block">
+              <b>{{ g.icon }} {{ g.title }}</b>
+              <p>{{ g.text }}</p>
+            </div>
+          </template>
+
+          <template v-else-if="guideTab === 'attrs'">
+            <div class="guide-block">
+              <b>📊 数值怎么用</b>
+              <p>五项属性范围都是 0–100，开局约 40–50 并按专业加成；科研 0–100，金钱起始 1000 且不为负。选择后马上结算，左上角会显示变化。</p>
+            </div>
+            <div v-for="a in DETAIL_ATTR_GUIDE.concat(DETAIL_STAT_GUIDE)" :key="a.k" class="guide-block guide-attr">
+              <div class="ga-head">
+                <b>{{ a.icon }} {{ a.name }}</b>
+                <span>{{ a.range }}</span>
+                <em>当前 {{ guideValue(a.k) }}</em>
+              </div>
+              <p class="ga-role">{{ a.role }}</p>
+              <p>{{ a.desc }}</p>
+              <ul>
+                <li v-for="(x, i) in a.effects" :key="i">{{ x }}</li>
+              </ul>
+            </div>
+          </template>
+
+          <template v-else-if="guideTab === 'ending'">
+            <div v-for="g in DETAIL_ENDING_GUIDE" :key="g.title" class="guide-block">
+              <b>{{ g.title }}</b>
+              <p>{{ g.text }}</p>
+            </div>
+          </template>
+
+          <template v-else-if="guideTab === 'legend'">
+            <div class="guide-block">
+              <b>🚨 知道梗，就一眼知道该躲</b>
+              <p>校园传说只在特定年级、专业、学期或天气出现。危险选项会提前结束本局并收进错误结局册，安全选项会留下称号。</p>
+            </div>
+            <div v-for="g in DETAIL_LEGEND_GUIDE" :key="g.title" class="guide-block">
+              <b>{{ g.title }}</b>
+              <p>{{ g.text }}</p>
+            </div>
+          </template>
+
+          <template v-else>
+            <div v-for="g in DETAIL_GRADUATION_GUIDE" :key="g.title" class="guide-block">
+              <b>{{ g.title }}</b>
+              <p>{{ g.text }}</p>
+            </div>
+            <div class="guide-block">
+              <b>🎟️ 当前概率</b>
+              <p>中签概率 1/3；买票假票风险 {{ gradBuyRisk }}%；卖票被挂校园墙风险 {{ gradSellRisk }}%；社交越高，两个风险越低。毕业典礼不会触发错误结局。</p>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
 
     <!-- 修改器 -->
     <div v-if="showModifier" class="overlay" @click.self="showModifier = false">
@@ -890,6 +1415,10 @@ onBeforeUnmount(() => {
 .dh-title { margin-top: 8px; font-size: 23px; font-weight: 900; }
 .dh-sub { margin-top: 6px; font-size: 12px; opacity: 0.9; }
 .dh-note { margin-top: 10px; font-size: 12px; line-height: 1.8; opacity: 0.9; }
+.guide-cta { width: 100%; margin-top: 10px; padding: 12px 14px; border-radius: 12px; border: 1px dashed var(--primary); background: var(--primary-soft); color: var(--text); font-family: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px; }
+.guide-cta b { font-size: 12px; color: var(--primary); }
+.guide-cta span { font-size: 10px; color: var(--text-sub); }
+.config-meta { margin-top: 8px; font-size: 10px; color: var(--text-light); text-align: center; }
 .detail-sec { margin: 18px 0 9px; font-size: 14px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
 .major-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .major-card {
@@ -905,7 +1434,10 @@ onBeforeUnmount(() => {
   font-family: inherit;
   text-align: left;
   cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
+.major-card:hover { transform: translateY(-2px); border-color: var(--primary); box-shadow: 0 6px 16px rgba(27, 102, 201, 0.1); }
+.major-card.active { background: linear-gradient(160deg, var(--primary-soft), var(--card)); }
 .major-card b { font-size: 13px; }
 .major-card span { font-size: 10px; color: var(--text-light); }
 .major-card small { font-size: 10px; color: var(--text-sub); line-height: 1.4; }
@@ -920,7 +1452,8 @@ onBeforeUnmount(() => {
 .tag.gold { background: #fef3c7; color: #92400e; }
 .tag.danger { background: #fee2e2; color: #991b1b; }
 .year-row { display: flex; flex-wrap: wrap; gap: 6px; }
-.year-btn { padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: inherit; font-size: 12px; cursor: pointer; }
+.year-btn { padding: 7px 11px; border-radius: 9px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: inherit; font-size: 12px; cursor: pointer; transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease; }
+.year-btn:hover { transform: translateY(-1px); border-color: var(--primary); }
 .year-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
 .year-note { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--soft-fg); border: 1px solid var(--border); font-size: 11px; line-height: 1.8; color: var(--text-sub); }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
@@ -929,13 +1462,22 @@ onBeforeUnmount(() => {
 .detail-progress { height: 6px; border-radius: 6px; background: var(--bar); overflow: hidden; margin-top: 2px; }
 .detail-progress i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #1b66c9, #38bdf8); transition: width 0.25s; }
 .detail-hud { display: flex; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 11px; color: var(--text-light); }
+.detail-hud em { font-style: normal; color: var(--text-sub); }
+.semester-tip { margin-top: 6px; padding: 7px 10px; border-radius: 9px; background: var(--soft-fg); border: 1px solid var(--border); font-size: 10px; color: var(--text-sub); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.link-btn { border: none; background: none; color: var(--primary); font-family: inherit; font-size: 10px; cursor: pointer; text-decoration: underline; padding: 0; }
 .detail-attrs { margin-top: 8px; padding: 12px 13px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; }
-.da-row { display: grid; grid-template-columns: 20px 34px 1fr 26px; align-items: center; gap: 7px; }
+.da-row { display: grid; grid-template-columns: 20px 34px 1fr 26px; align-items: center; gap: 7px; row-gap: 1px; }
 .da-ico { font-size: 13px; }
 .da-name { font-size: 11px; color: var(--text-sub); }
 .da-track { height: 6px; border-radius: 999px; background: var(--bar); overflow: hidden; }
 .da-track i { display: block; height: 100%; border-radius: 999px; transition: width 0.3s; }
 .da-row b { font-size: 12px; text-align: right; }
+.da-note { grid-column: 2 / -1; font-size: 9px; line-height: 1.4; color: var(--text-light); }
+.status-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.status-badge { padding: 3px 8px; border-radius: 999px; font-size: 9px; font-weight: 700; border: 1px solid var(--border); background: var(--soft-fg); color: var(--text-sub); }
+.status-badge.danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+.status-badge.gold { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.status-badge.good { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
 .event-card { margin-top: 11px; padding: 17px; border-radius: 15px; background: var(--card); border: 1px solid var(--border); }
 .ec-tag { font-size: 10px; color: var(--primary); font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; gap: 6px; }
 .ec-title { margin-top: 5px; font-size: 19px; font-weight: 900; }
@@ -985,7 +1527,8 @@ onBeforeUnmount(() => {
 .book-head b { font-size: 18px; }
 .book-head span { display: block; margin-top: 3px; font-size: 11px; color: var(--text-light); }
 .book-tabs { display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
-.book-tab { padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text-sub); font-family: inherit; font-size: 11px; cursor: pointer; }
+.book-tab { padding: 7px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text-sub); font-family: inherit; font-size: 11px; cursor: pointer; transition: transform 0.18s ease, border-color 0.18s ease; }
+.book-tab:hover { transform: translateY(-1px); border-color: var(--primary); }
 .book-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
 .book-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
 .book-item { padding: 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--border); opacity: 0.62; }
@@ -1014,9 +1557,217 @@ onBeforeUnmount(() => {
 .mod-row button.danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
 .mod-flags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 .mod-note { margin-top: 10px; font-size: 10px; line-height: 1.7; color: var(--text-light); }
+.grad-summary { margin-top: 12px; padding: 13px; border-radius: 12px; background: var(--soft-fg); border: 1px solid var(--border); }
+.grad-summary.risk { background: #fffbeb; border-color: #fde68a; }
+.grad-summary b { font-size: 13px; }
+.grad-summary p { margin: 6px 0 0; font-size: 12px; line-height: 1.8; color: var(--text-sub); }
+.grad-hero { padding: 24px 20px; border-radius: 18px; text-align: center; background: linear-gradient(160deg, #ecfdf5, var(--soft-fg)); border: 1px solid var(--border); }
+.gh-emoji { font-size: 44px; line-height: 1.1; }
+.gh-label { margin-top: 6px; font-size: 10px; letter-spacing: 2px; color: var(--primary); font-weight: 800; }
+.gh-title { margin-top: 4px; font-size: 22px; font-weight: 900; }
+.gh-desc { margin-top: 8px; font-size: 12px; line-height: 1.8; color: var(--text-sub); }
+.grad-card { margin-top: 12px; padding: 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--border); }
+.grad-card p { margin: 0 0 10px; font-size: 12px; line-height: 1.85; color: var(--text-sub); }
+.grad-card p.muted { margin-top: 10px; color: var(--text-light); font-size: 11px; }
+.grad-actions { display: flex; flex-direction: column; gap: 8px; }
+.grad-actions .btn { width: 100%; }
+.grad-result { padding: 13px; border-radius: 11px; background: var(--soft-fg); border: 1px solid var(--border); }
+.grad-result.risk { background: #fffbeb; border-color: #fde68a; }
+.grad-result b { font-size: 14px; }
+.grad-result p { margin: 6px 0 0; font-size: 12px; line-height: 1.8; color: var(--text-sub); }
+.grad-result + .grad-actions { margin-top: 12px; }
+.guide-card { width: 100%; max-width: 560px; max-height: 86vh; overflow-y: auto; padding: 18px; border-radius: 16px; background: var(--card); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.guide-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.guide-head b { display: block; font-size: 16px; }
+.guide-head span { display: block; margin-top: 3px; font-size: 10px; color: var(--text-light); }
+.guide-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.guide-tab { padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text-sub); font-family: inherit; font-size: 11px; cursor: pointer; }
+.guide-tab.active { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 700; }
+.guide-body { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.guide-block { padding: 12px 13px; border-radius: 11px; background: var(--soft-fg); border: 1px solid var(--border); }
+.guide-block b { font-size: 12px; }
+.guide-block p { margin: 6px 0 0; font-size: 11px; line-height: 1.8; color: var(--text-sub); }
+.guide-block ul { margin: 7px 0 0; padding-left: 16px; }
+.guide-block li { font-size: 10px; line-height: 1.75; color: var(--text-sub); }
+.ga-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ga-head b { font-size: 13px; }
+.ga-head span { font-size: 9px; padding: 1px 6px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
+.ga-head em { margin-left: auto; font-style: normal; font-size: 10px; font-weight: 700; color: var(--primary); }
+.ga-role { color: var(--text) !important; font-weight: 700; }
+
+/* —— 视觉增强：海风、青春与一点毕业季的亮色 —— */
+@keyframes detailRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes detailPop { 0% { transform: scale(0.92); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.detail-hero {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 14px 34px rgba(27, 102, 201, 0.22);
+}
+.detail-hero::before {
+  content: '';
+  position: absolute;
+  top: -90px;
+  right: -60px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.28), transparent 68%);
+}
+.detail-hero::after {
+  content: '';
+  position: absolute;
+  left: -25%;
+  right: -25%;
+  bottom: -58px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.2), transparent 68%);
+  transform: rotate(-5deg);
+}
+.detail-hero > * { position: relative; z-index: 1; }
+.dh-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.dh-chips span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 10px;
+  line-height: 1.4;
+  backdrop-filter: blur(2px);
+}
+.guide-cta { transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
+.guide-cta:hover { transform: translateY(-1px); border-color: var(--accent); box-shadow: 0 8px 20px rgba(27, 102, 201, 0.1); }
+.config-progress { height: 5px; margin: 8px 4px 0; border-radius: 999px; background: var(--bar); overflow: hidden; }
+.config-progress i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1b66c9, #38bdf8, #f59e0b); transition: width 0.4s ease; }
+.semester-line {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 10px;
+  padding: 10px 7px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.sl-item { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 8px; line-height: 1.2; color: var(--text-light); white-space: nowrap; }
+.sl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--bar); border: 1px solid var(--border); transition: 0.2s; }
+.sl-item.done .sl-dot { background: linear-gradient(135deg, #38bdf8, #1b66c9); border-color: transparent; }
+.sl-item.done { color: var(--text-sub); }
+.sl-item.active .sl-dot { width: 12px; height: 12px; background: linear-gradient(135deg, #f59e0b, #fb923c); border: 2px solid var(--card); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18); }
+.sl-item.active { color: var(--text); font-weight: 800; }
+.da-track i { box-shadow: 0 0 8px rgba(27, 102, 201, 0.22); }
+.da-note { font-weight: 700; opacity: 0.88; }
+.status-badge { animation: detailPop 0.25s ease both; }
+.event-card {
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(16, 42, 80, 0.05);
+  animation: detailRise 0.32s ease both;
+}
+.event-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #1b66c9, #38bdf8, #f59e0b);
+}
+.event-card.tone-calendar { background: linear-gradient(180deg, rgba(245, 158, 11, 0.07), transparent 42%), var(--card); }
+.event-card.tone-calendar::before { background: linear-gradient(90deg, #f59e0b, #fbbf24, #38bdf8); }
+.event-card.tone-nostalgia { background: linear-gradient(180deg, rgba(139, 92, 246, 0.07), transparent 42%), var(--card); }
+.event-card.tone-nostalgia::before { background: linear-gradient(90deg, #8b5cf6, #f472b6); }
+.event-card.tone-legend { background: linear-gradient(180deg, rgba(239, 68, 68, 0.07), transparent 42%), var(--card); }
+.event-card.tone-legend::before { background: linear-gradient(90deg, #dc2626, #f97316); }
+.event-card.tone-egg { background: linear-gradient(180deg, rgba(245, 158, 11, 0.08), transparent 42%), var(--card); }
+.event-card.tone-egg::before { background: linear-gradient(90deg, #f59e0b, #84cc16); }
+.ec-choice { transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease; }
+.ec-choice:hover { transform: translateY(-1px); background: var(--card); box-shadow: 0 6px 16px rgba(27, 102, 201, 0.1); }
+.ec-choice:active { transform: scale(0.995); }
+.ec-no { border: 1px solid rgba(27, 102, 201, 0.14); }
+.detail-root .btn { border-radius: 12px; transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease; }
+.detail-root .btn:hover { transform: translateY(-1px); }
+.detail-root .btn.accent { background: linear-gradient(135deg, #f59e0b, #fb923c); box-shadow: 0 6px 16px rgba(245, 158, 11, 0.22); }
+.detail-root .btn.accent:hover { filter: brightness(1.04); box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3); }
+.review-hero { position: relative; overflow: hidden; animation: detailRise 0.32s ease both; }
+.review-hero::after {
+  content: '';
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -46px;
+  height: 90px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.18), transparent 68%);
+}
+.review-hero > * { position: relative; z-index: 1; }
+.ending-hero { position: relative; overflow: hidden; animation: detailRise 0.35s ease both; }
+.ending-hero::before {
+  content: '';
+  position: absolute;
+  top: -60px;
+  right: -40px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.22), transparent 68%);
+}
+.ending-hero > * { position: relative; z-index: 1; }
+.ending-hero.tone-graduate { background: linear-gradient(160deg, rgba(56, 189, 248, 0.2), rgba(16, 185, 129, 0.1) 60%, var(--soft-fg)); }
+.ending-hero.tone-egg { background: linear-gradient(160deg, rgba(245, 158, 11, 0.22), rgba(251, 191, 36, 0.1) 60%, var(--soft-fg)); }
+.ending-hero.tone-bad { background: linear-gradient(160deg, rgba(239, 68, 68, 0.18), rgba(244, 63, 94, 0.08) 60%, var(--soft-fg)); }
+.ending-hero.tone-extended { background: linear-gradient(160deg, rgba(16, 185, 129, 0.2), rgba(56, 189, 248, 0.08) 60%, var(--soft-fg)); }
+.ending-hero.tone-bad .eh-label { color: var(--soft-red-text); }
+.ending-hero.tone-egg .eh-label { color: var(--accent); }
+.grad-hero { position: relative; overflow: hidden; background: linear-gradient(160deg, rgba(16, 185, 129, 0.18), rgba(245, 158, 11, 0.14) 55%, var(--soft-fg)); animation: detailRise 0.35s ease both; }
+.grad-hero::before, .grad-hero::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.grad-hero::before {
+  top: -70px;
+  right: -50px;
+  width: 180px;
+  height: 180px;
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.24), transparent 68%);
+}
+.grad-hero::after {
+  bottom: -80px;
+  left: -40px;
+  width: 160px;
+  height: 160px;
+  background: radial-gradient(circle, rgba(16, 185, 129, 0.2), transparent 68%);
+}
+.grad-hero > * { position: relative; z-index: 1; }
+.gh-emoji { animation: detailPop 0.35s ease both; }
+.grad-card { animation: detailRise 0.32s ease both; box-shadow: 0 8px 24px rgba(16, 42, 80, 0.05); }
+.grad-result.risk { background: linear-gradient(135deg, rgba(245, 158, 11, 0.12), transparent 70%), var(--soft-fg); }
+.book-item { transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease; }
+.book-item.got:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(27, 102, 201, 0.1); }
+.bi-emoji { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 10px; background: var(--soft-fg); }
+.book-item.got .bi-emoji { background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(245, 158, 11, 0.18)); }
+.guide-card { animation: detailRise 0.24s ease both; }
+.guide-tab { transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease; }
+.guide-tab:hover { transform: translateY(-1px); }
+.guide-tab.active { background: linear-gradient(135deg, #1b66c9, #38bdf8); border-color: transparent; box-shadow: 0 4px 12px rgba(27, 102, 201, 0.18); }
+.guide-block { border-left: 3px solid var(--primary); }
+.guide-attr { border-left-color: #f59e0b; }
+.guide-block:nth-child(even) { background: linear-gradient(135deg, var(--soft-fg), var(--card)); }
+@media (prefers-reduced-motion: reduce) {
+  .detail-hero, .guide-cta, .config-progress i, .status-badge, .event-card,
+  .ec-choice, .detail-root .btn, .review-hero, .ending-hero, .grad-hero,
+  .gh-emoji, .grad-card, .book-item, .guide-card, .guide-tab { animation: none; transition: none; }
+  .detail-root .btn:hover, .guide-cta:hover, .ec-choice:hover, .book-item.got:hover, .guide-tab:hover { transform: none; }
+}
+
 @media (max-width: 360px) {
   .major-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ending-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .detail-toolbar .btn { min-width: 60px; }
+  .detail-hud { flex-direction: column; gap: 3px; }
+  .guide-card { padding: 14px; }
+  .guide-head { flex-direction: column; }
 }
 </style>
