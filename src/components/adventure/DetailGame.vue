@@ -1,7 +1,7 @@
 <!-- @模块：src/components/adventure/DetailGame.vue —— 青大模拟器 -->
 <script setup>
 /**
- * 青大模拟器：8–10 学期 / 14 专业 / 8 个入学年级 / 120+ 事件池 / 56 个结局。
+ * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 240 事件 / 57 个完整版结局 + 12 个经典版结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
  * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
@@ -135,7 +135,7 @@ function defaultState() {
     version: 2,
     phase: 'config',
     majorId: 'cs',
-    year: 2022,
+    year: 0,
     gender: 'male',
     stage: 1,
     month: 1,
@@ -228,7 +228,7 @@ const phase = ref(state.value.phase || 'config')
 const meta = ref(loadMeta())
 const classicEndings = ref(Array.isArray(getJson(CLASSIC_KEY, [])) ? getJson(CLASSIC_KEY, []) : [])
 const selectedMajor = ref(state.value.majorId || 'cs')
-const selectedYear = ref(state.value.year || 2022)
+const selectedYear = ref(state.value.year == null ? 0 : state.value.year)
 const selectedGender = ref(state.value.gender || 'male')
 const selectedLoan = ref(!!state.value.loan)
 const showGenderTip = ref(false)
@@ -274,8 +274,11 @@ const progress = computed(() => {
 })
 const monthInfo = computed(() => monthMeta(state.value))
 const termLabel = computed(() => {
-  const y = Number(state.value.year) + Math.floor(state.value.stage / 2)
-  return y + ' 年 ' + (state.value.stage % 2 === 1 ? '秋' : '春') + ' · ' + monthInfo.value.label
+  const y = Number(state.value.year) || 0
+  if (!y) {
+    return (state.value.stage % 2 === 1 ? '秋季学期' : '春季学期') + ' · ' + monthInfo.value.label
+  }
+  return (y + Math.floor(state.value.stage / 2)) + ' 年 ' + (state.value.stage % 2 === 1 ? '秋' : '春') + ' · ' + monthInfo.value.label
 })
 const currentEvent = computed(() => eventById(state.value.queue[state.value.currentIndex]))
 const eventToneClass = computed(() => {
@@ -490,6 +493,9 @@ const semesterAdvice = computed(() => {
 })
 const anxietyWarning = computed(() => {
   const n = Number(state.value.attrs.anxiety) || 0
+  const m = Number(state.value.attrs.mind) || 0
+  if (n >= 85 && m < 30) return '🚨 身心警报：焦虑 85+、心态低于 30，学期末将触发休学结局。现在去海边走走、好好睡一觉，还来得及。'
+  if (n >= 85 && m < 40) return '⚠️ 临界状态：焦虑 85+、心态偏低，再扛一个高压选择就可能休学。'
   if (n >= 80) return '⚠️ 焦虑过高：进入下一阶段时心态 -6，去海边走走、跑跑步或找朋友聊聊。'
   if (n >= 60) return '焦虑偏高：再做几个高压选择，可能会影响心态和毕业判定。'
   return ''
@@ -1278,6 +1284,12 @@ function finishMonth() {
 function finishSemester() {
   const attrs = state.value.attrs
   const lastStage = state.value.stage >= totalStages.value
+  if (!lastStage && Number(attrs.anxiety) >= 85 && Number(attrs.mind) < 30) {
+    state.value.endingId = 'end_suspension'
+    recordEnding('end_suspension')
+    setPhase('ending')
+    return
+  }
   if (lastStage) {
     // 最后学期保留焦虑原值参与退学 / 延毕判定，只结算高焦虑的心态惩罚。
     if (Number(attrs.anxiety) >= 80) {
@@ -1419,7 +1431,7 @@ function loadSlot() {
     extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : []
   })
   selectedMajor.value = state.value.majorId || 'cs'
-  selectedYear.value = state.value.year || 2022
+  selectedYear.value = state.value.year == null ? 0 : state.value.year
   selectedGender.value = state.value.gender || 'male'
   phase.value = state.value.phase || 'play'
   if (phase.value === 'play' && !state.value.queue.length) beginMonth()
@@ -1771,7 +1783,8 @@ onBeforeUnmount(() => {
 
       <div class="detail-sec">
         选择入学年级
-        <span v-if="selectedYearData.nostalgia" class="tag warn">怀旧版</span>
+        <span v-if="selectedYearData.default" class="tag">推荐 · 无年份门槛</span>
+        <span v-else-if="selectedYearData.nostalgia" class="tag warn">怀旧版</span>
       </div>
       <div class="year-row">
         <button

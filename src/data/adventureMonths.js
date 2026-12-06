@@ -283,37 +283,37 @@ export function budgetPlansFor(state) {
    固定月份事件：把校园大事件钉在具体月份
    ============================================================ */
 export const MONTH_SPECIAL_FIXED = {
-  '1-1': ['cal_military', 'now_ac', 'cal_mooncake'],
+  '1-1': ['cal_military', 'now_ac', 'cal_mooncake', 'cal_textbook'],
   '1-2': ['cal_national_day', 'r_tieba_smallbar'],
   '1-3': ['cal_welcome_gala', 'cal_double11', 'cal_sports_meet', 'legend_bxs_2021'],
   '1-4': ['cal_new_year', 'nostalgia_early_holiday'],
-  '2-1': ['nostalgia_makeup_exam'],
+  '2-1': ['nostalgia_makeup_exam', 'cal_textbook'],
   '2-2': ['r_tieba_smallbar'],
   '2-3': ['cal_sports_meet', 'now_scooter_launch'],
   '2-4': ['cal_zongzi'],
-  '3-1': ['cal_mooncake'],
+  '3-1': ['cal_mooncake', 'cal_textbook'],
   '3-2': ['r_tieba_smallbar'],
   '3-3': ['cal_sports_meet'],
   '3-4': ['nostalgia_early_holiday'],
-  '4-1': ['r_tieba_smallbar', 'nostalgia_makeup_exam'],
+  '4-1': ['r_tieba_smallbar', 'nostalgia_makeup_exam', 'cal_textbook'],
   '4-2': ['cal_spring_outing'],
   '4-3': ['cal_sports_meet', 'now_scooter_launch'],
   '4-4': ['cal_zongzi'],
-  '5-1': ['cal_mooncake'],
+  '5-1': ['cal_mooncake', 'cal_textbook'],
   '5-2': ['r_tieba_barowner'],
   '5-3': ['r_tieba_scandal', 'cal_winter_exam'],
   '5-4': ['r_tieba_meetup', 'nostalgia_early_holiday'],
-  '6-1': ['nostalgia_makeup_exam'],
+  '6-1': ['nostalgia_makeup_exam', 'cal_textbook'],
   '6-4': ['cal_zongzi'],
-  '7-1': ['cal_mooncake', 'now_ac', 'nostalgia_ac'],
+  '7-1': ['cal_mooncake', 'now_ac', 'nostalgia_ac', 'cal_textbook'],
   '7-3': ['cal_license_credit', 'cal_license_miss', 'cal_winter_exam'],
   '7-4': ['nostalgia_ac_wait', 'nostalgia_early_holiday'],
-  '8-1': ['nostalgia_makeup_exam'],
+  '8-1': ['nostalgia_makeup_exam', 'cal_textbook'],
   '8-3': ['cal_graduation_photo'],
   '8-4': ['cal_graduation_gala', 'cal_zongzi', 'nostalgia_ac_grad'],
-  '9-1': ['cal_mooncake'],
+  '9-1': ['cal_mooncake', 'cal_textbook'],
   '9-4': ['cal_zongzi'],
-  '10-1': ['cal_mooncake'],
+  '10-1': ['cal_mooncake', 'cal_textbook'],
   '10-3': ['cal_graduation_photo'],
   '10-4': ['cal_graduation_gala', 'cal_zongzi']
 }
@@ -867,6 +867,28 @@ export const DETAIL_MONTHLY_EVENTS = [
       { t: '认真整理证书和志愿记录', e: { study: 2, anxiety: 1 }, comp: 3, f: 'comp_review_full', note: '你把证书按时间排好，班委说你的材料最省心，综测也拿满了。' },
       { t: '帮班委核对同学的材料', e: { social: 4, body: -2 }, comp: 2, f: 'comp_review_help', note: '你核对到晚上十点，发现有人把同一张奖状填了两次。' },
       { t: '随便填填，成绩才是硬道理', e: { study: 1, mind: 1 }, comp: 0, f: 'comp_review_min', note: '你只填了学业分，活动栏空着。省下的时间看了会儿书，但综测分也飞了。' }
+    ]
+  },
+  {
+    id: 'cal_textbook', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], random: false, repeatable: true, weight: 30, tags: ['monthly', 'study', 'life', 'calendar'],
+    title: '开学第一周：买教材',
+    text: '课程表刚定下来，班群就开始统计教材。新书一套 130 元，二手群里学长半价出，电子版在网盘里传得飞快，图书馆也能借到几本。室友翻着购物车说：「高数那种书，买新的也用不了几次。」',
+    choices: [
+      { t: '买全新教材，笔记从第一页开始', e: { study: 5, mind: 2, anxiety: 1 }, money: -130, f: 'book_new', note: '新书带着油墨味，你在扉页写下名字，决定这学期好好记笔记。' },
+      { t: '去二手群淘，扉页还有学长的重点', e: { study: 3, social: 2, mind: 1 }, money: -45, f: 'book_used', note: '你淘到一本画满重点的旧书，学长还在群里说：「那本书帮我考过 85。」' },
+      { t: '电子版 + 图书馆借阅，能省则省', e: { study: 1, skill: 3, mind: 1 }, money: 0, f: 'book_digital', note: '你把 PDF 塞进平板，又去图书馆借了两本，书包轻了不少。' },
+      { t: '先不买，蹭室友的看', e: { study: -1, social: 1, anxiety: 3 }, money: 0, f: 'book_share', note: '室友没说什么，但每次你借书，他都要先放下手里的事。你开始有点不好意思。' }
+    ]
+  },
+  {
+    id: 'cal_final_review', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [4], weight: 14, repeatable: true, tags: ['monthly', 'study', 'exam', 'life'],
+    title: '期末复习资料',
+    text: '期末周前，打印店排起了长队。有人抱着学长传下来的「重点」，有人开着二倍速网课，有人在群里问「老师划范围了吗」。你看着桌上没翻几页的书，决定这周怎么过。',
+    choices: [
+      { t: '打印全套资料，再买杯咖啡', e: { study: 4, body: -1, anxiety: 1 }, money: -35, f: 'review_print', note: '你把资料按章节排好，咖啡续到第三杯，终于把重点过完一遍。' },
+      { t: '找学长要重点，请他吃顿饭', e: { study: 2, social: 3 }, money: -40, f: 'review_senior', note: '学长把当年的笔记发给你，还画了几道「年年考」的题。' },
+      { t: '自己整理笔记，慢但扎实', e: { study: 5, body: -3, mind: 1 }, money: 0, f: 'review_self', note: '你花了三个晚上重写笔记，虽然慢，但合上书也能讲出来。' },
+      { t: '买份「保过」资料，赌一把', e: { study: 3, anxiety: 5, experience: 1 }, money: -80, f: 'review_gamble', note: '资料封面写着「不过退款」，你翻了两页，发现和课件对不上，但里面确实有几道原题。' }
     ]
   }
 ]

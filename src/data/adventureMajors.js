@@ -205,6 +205,11 @@ export const DETAIL_MAJORS = [
 
 export const DETAIL_YEARS = [
   {
+    id: 0, label: '默认 · 青大版', span: '不限入学年份', nostalgia: false, default: true,
+    note: '不绑定具体入学年份：时事、怀旧与年份限定事件较少，但食堂、楼宇、社团、期末、节日、经济、专业线与校园传说照常丰富出现。想体验空调、核酸、校易行等真实时间线，再选具体年级。',
+    events: []
+  },
+  {
     id: 2018, label: '2018 级', span: '2018–2022', nostalgia: true,
     note: '疫情前入学，大二下学期撞上居家网课，毕业季云答辩；上合峰会志愿者是入学前的夏天。',
     events: ['nostalgia_summit', 'nostalgia_online', 'nostalgia_lockdown', 'nostalgia_cloud']
@@ -276,7 +281,7 @@ export function majorById(id) {
 }
 
 export function yearById(id) {
-  return DETAIL_YEARS.find((y) => y.id === Number(id)) || DETAIL_YEARS[4]
+  return DETAIL_YEARS.find((y) => y.id === Number(id)) || DETAIL_YEARS[0]
 }
 
 /** 专业读博资格：full=有博士点，pro=博士专业学位，related=可跨方向，none=需外校 */
