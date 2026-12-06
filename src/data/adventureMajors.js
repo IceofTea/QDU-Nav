@@ -36,10 +36,12 @@ export const DETAIL_MAJORS = [
     college: '青岛医学院',
     campus: '浮山校区（医学部；部分教学环节在松山）',
     phd: 'pro',
+    terms: 10,
+    degree: '五年制',
     master: '临床医学一级学科硕士 + 临床医学博士专业学位（专博）',
     phdNote: '本校有临床医学一级学科博士点和临床医学博士专业学位，可读学术型博士或专博；规培与读博要提前规划',
-    tags: ['医学', '规培', '附院'],
-    desc: '解剖课、诊断学、见习、规培；青大附院与 12 所附属医院是主场。',
+    tags: ['医学', '规培', '附院', '五年制'],
+    desc: '解剖、诊断、见习、实习、规培；青大附院与 12 所附属医院是主场。临床医学本科五年，大五整年临床轮转。',
     bonus: { study: 6, body: 2, mind: 2 },
     routes: ['doctor', 'phd_self', 'kaoyan_self']
   },
@@ -245,17 +247,29 @@ export const DETAIL_YEARS = [
 ]
 
 export const DETAIL_STAGES = [
-  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'legend_bxs_2021', 'nostalgia_early_holiday', 'now_ac'] },
+  { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 'r_tieba_join', 'legend_bxs_2021', 'nostalgia_early_holiday', 'now_ac'] },
   { i: 2, label: '大一下', short: '大一小下', fixed: ['s1_final', 's1_dorm', 'nostalgia_makeup_exam'] },
   { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major', 'nostalgia_early_holiday', 'now_ac'] },
   { i: 4, label: '大二下', short: '大二小下', fixed: ['s2_contest', 's2_love', 'nostalgia_makeup_exam'] },
   { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future', 'nostalgia_early_holiday', 'now_ac'] },
   { i: 6, label: '大三下', short: '大三小下', fixed: ['s3_pressure', 's3_choice', 'nostalgia_makeup_exam'] },
   { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job', 'nostalgia_early_holiday', 'nostalgia_ac_wait', 'nostalgia_ac'] },
-  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4_trip', 's4_grad', 'nostalgia_makeup_exam', 'nostalgia_ac_grad'] }
+  { i: 8, label: '大四下', short: '大四小下', fixed: ['s4_trip', 's4_grad', 'nostalgia_makeup_exam', 'nostalgia_ac_grad'] },
+  { i: 9, label: '大五上', short: '大五上', fixed: ['m_clinical_rotation'] },
+  { i: 10, label: '大五下', short: '大五下', fixed: ['m_clinical_match'] }
 ]
 
-export const DETAIL_TOTAL_STAGES = DETAIL_STAGES.length
+/** 普通专业 8 学期；临床医学本科五年，10 学期。 */
+export function totalStagesFor(majorId) {
+  return majorById(majorId)?.terms === 10 ? 10 : 8
+}
+
+export function stagesForMajor(majorId) {
+  return DETAIL_STAGES.slice(0, totalStagesFor(majorId))
+}
+
+/** 兼容旧代码的默认值；新逻辑请用 totalStagesFor(majorId)。 */
+export const DETAIL_TOTAL_STAGES = 8
 
 export function majorById(id) {
   return DETAIL_MAJORS.find((m) => m.id === id) || DETAIL_MAJORS[0]

@@ -1,11 +1,12 @@
 {
   "name": "qdu-nav",
-  "version": "1.16.0",
+  "version": "1.17.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/postbuild.mjs",
+    "build:tieba": "node scripts/build-tieba-game.mjs --build",
     "preview": "vite preview",
     "server": "node server/index.mjs",
     "start": "npm run build && node server/index.mjs"

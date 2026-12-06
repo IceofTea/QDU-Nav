@@ -34,6 +34,12 @@ export const DETAIL_ENDINGS = [
   { id: 'end_delay', group: 'graduate', emoji: '⏳', title: '延毕警告', desc: '学分没修够，论文也没写完。你看着延毕通知，想起那些被浪费的早八和被拖到最后的作业。好在大学还愿意再给你一年，这一次，你决定认真一点。', hint: '学业过低或挂科过多' },
   { id: 'end_dropout', group: 'graduate', emoji: '🚪', title: '退学警告', desc: '你很久没去上课了，宿舍的床帘一直拉着。辅导员找你谈了几次，你都说「再想想」。这不是一个漂亮的结局，但人生有时候需要先停下来，才能重新开始。', hint: '连续摆烂，学业低于 25、心态低于 45' },
   { id: 'end_ordinary', group: 'graduate', emoji: '🎒', title: '普通而闪光的四年', desc: '你没有成为传奇，也没有掉队。你有过通宵、挂科边缘、心动和告别，也有一群能随时约饭的朋友。毕业照上你笑得很普通，但你知道，这四年只属于你。', hint: '默认结局' },
+  { id: 'end_ai_engineer', group: 'graduate', emoji: '🤖', title: 'AI 时代的造船人', desc: '你没有把 AI 当成替代自己的浪潮，而是把它当成一条新船。你懂模型的边界，也懂业务真正的痛点；你能让 Agent 跑起来，也能在它出错时兜住底。毕业那年，面试官问你怕不怕被取代，你说：「工具会变，但知道要造什么的人，一直很少。」', hint: '计算机 + Agent 工程化 + 技能 70+' },
+  { id: 'end_tieba_baron', group: 'graduate', emoji: '📣', title: '青大吧守夜人', desc: '你从一个小吧主做到吧主，把青大吧从一个只会吵架的地方，慢慢管成了一个能问路、能找人、能吐槽、也能认真说再见的地方。毕业那天，置顶帖换成了一张吧友合照，标题写着：「此去山高水长，记得常回来看看。」', hint: '贴吧线 + 当上吧主 + 社交 65+' },
+  { id: 'end_med_master', group: 'graduate', emoji: '🩺', title: '四证合一', desc: '专硕三年，规培和论文一起压过来。你在病房里学会和家属解释病情，也在凌晨的实验室里改过统计方法。毕业时，执业医师证、规培证、学位证、毕业证都拿到了手。你把白大褂叠好，想起大五第一次独立问诊时发抖的手。', hint: '临床医学 + 考研专硕 + 大五轮转' },
+  { id: 'end_med_public', group: 'graduate', emoji: '🏥', title: '白大褂之外', desc: '你没有留在临床一线，而是去了疾控、卫健委或药企。有人替你惋惜，说五年医学白读了。你没有争辩。后来你参与的一次流调、一份药品说明、一次基层培训，让某个陌生人少走了弯路。你忽然明白，医学的路不止病房一条。', hint: '临床医学 + 转疾控 / 药企 / 考公' },
+  { id: 'end_textile_postgrad', group: 'graduate', emoji: '🧵', title: '把线接下去', desc: '纺织的秋招不算热闹，你决定再读几年。你从纤维、面料做到功能材料，实验台上的样品越堆越多。亲戚问你这个专业是不是「织布的」，你笑着说：「差不多，只是我织的东西，能用在更远的地方。」', hint: '纺织 + 考研 + 学业 70+' },
+  { id: 'end_textile_civil', group: 'graduate', emoji: '🏛️', title: '经纬里的编制', desc: '你考回了山东的岗位。工作不写诗，也不常提专业，但每次下乡检查企业、审一份产业项目，你都知道一块布是怎么从纤维变成成品的。有人问你后不后悔学纺织，你说：「不后悔，它教会我怎么把一根线接下去。」', hint: '纺织 + 考公 / 事业编 + 社交 55+' },
 
   { id: 'end_duck', group: 'egg', emoji: '🦆', title: '剑湖鸭王', desc: '四年里你喂胖了剑湖一整群鸭子。毕业那天，它们摇摇晃晃地把你送到校门口。学弟学妹说，剑湖有一只鸭子会认人——它只认你。', hint: '和剑湖的鸭子成为朋友，并普通毕业' },
   { id: 'end_cat', group: 'egg', emoji: '🐱', title: '校园猫守护者', desc: '你手机相册里有一半是校园猫。你给它们起名字、带猫粮、冬天搭纸箱。毕业时，橘猫在快递柜旁等了你三天，好像在说：以后也要好好吃饭。', hint: '和校园猫成为朋友，并普通毕业' },
@@ -59,7 +65,9 @@ export const DETAIL_ENDINGS = [
   { id: 'end_professor', group: 'extended', emoji: '👨‍🏫', title: '本校任教', desc: '你留校当了老师。第一次站上讲台，面对和你当年一样迷茫的大一新生，你忽然理解了那些曾经唠叨过你的老师。下课后你去食堂，刷的还是那张旧校园卡。', hint: '延长路线：博士 + 科研 60+ + 争取留校' },
   { id: 'end_associate', group: 'extended', emoji: '🏆', title: '副教授', desc: '你熬过了非升即走，评上了副教授。办公室从四人一间变成了两人一间，窗外的浮山还是老样子。你带的学生开始叫你「老师」，你偶尔会想起自己当年喊「老师」的样子。', hint: '延长路线：博士 + 科研 85+ + 论文 + 留校' },
   { id: 'end_postdoc', group: 'extended', emoji: '🧪', title: '博后 / 科研院所', desc: '你去了高校或科研院所做博士后。实验室更大，设备更好，压力也更大。你偶尔回青大开会，路过剑湖时会停下来，看一眼那些无忧无虑的鸭子。', hint: '延长路线：读博后继续科研' },
-  { id: 'end_industry_phd', group: 'extended', emoji: '🏭', title: '博士进企业', desc: '你带着博士学位进了企业研发部门。薪资不错，项目很实。你把论文里的方法做成了产品，第一次觉得「产学研」这三个字离自己这么近。', hint: '延长路线：读博后进企业' }
+  { id: 'end_industry_phd', group: 'extended', emoji: '🏭', title: '博士进企业', desc: '你带着博士学位进了企业研发部门。薪资不错，项目很实。你把论文里的方法做成了产品，第一次觉得「产学研」这三个字离自己这么近。', hint: '延长路线：读博后进企业' },
+  { id: 'end_grad_pause', group: 'extended', emoji: '🧳', title: '研途折返', desc: '研二这年，你决定不再把三年读完。不是读不下去，而是你终于承认：这条路和你想要的生活不完全一样。你带着已经学会的东西去找工作，面试时有人问你为什么退学，你说：「我想清楚了，比坚持更难。」', hint: '延长路线：研一 / 研二选择就此收束' },
+  { id: 'end_phd_pause', group: 'extended', emoji: '🚪', title: '博士之外', desc: '博士第三年，你带着硕士学位离开。导师沉默了很久，最后说：「想清楚就好。」你收拾工位时，把那本写满批注的论文放进箱子。有人觉得可惜，你却第一次睡得踏实。人生不是只有把一条路走到底，才算赢。', hint: '延长路线：博一 / 博二选择就此收束' }
 ]
 
 export const DETAIL_ENDING_GROUPS = [
@@ -180,11 +188,19 @@ export function resolveDetailEnding(state) {
   if (has('route_kaoyan_self') && a.study >= 68) return 'end_kaoyan_self'
   if (has('route_kaoyan_out') && a.study >= 72) return 'end_kaoyan_out'
 
+  // 新增专业线：AI 工程化、临床专硕 / 转岗、纺织升学 / 考公
+  if (isMajor('cs') && (has('agent_engineer') || has('agent_builder')) && a.skill >= 70) return 'end_ai_engineer'
+  if (isMajor('clinical') && has('clinical_master') && a.study >= 70) return 'end_med_master'
+  if (isMajor('clinical') && has('clinical_public')) return 'end_med_public'
+  if (isMajor('textile') && has('textile_grad') && a.study >= 72) return 'end_textile_postgrad'
+  if (isMajor('textile') && has('textile_civil') && a.social >= 55) return 'end_textile_civil'
+
   if (has('bigco_offer') || (has('intern_bigco') && a.skill >= 75)) return 'end_bigco'
   if (isMajor('electrical') && has('grid_intern') && a.skill >= 65) return 'end_grid'
   if (isMajor('clinical') && (has('anatomy_lover') || has('hospital_pharm')) && a.skill >= 65) return 'end_doctor'
   if (isMajor('law') && has('moot_court') && a.skill >= 68) return 'end_lawyer'
   if (has('teacher_cert') && isMajor('edu', 'chinese', 'english', 'math', 'music') && a.social >= 60) return 'end_teacher'
+  if (has('tieba_barowner') && a.social >= 65) return 'end_tieba_baron'
   if ((has('gongkao_qingdao') || has('gongkao_home')) && a.social >= 62) return 'end_civil'
   if (has('startup_seed') && a.social >= 72 && a.skill >= 55) return 'end_startup'
   if (has('media_creator') && a.social >= 70) return 'end_media'
@@ -272,6 +288,11 @@ export const DETAIL_EXTENDED_ROUTES = {
       }
     ]
   }
+}
+
+/** 延长路线中途收束：研一/研二或博一/博二选择就此结局 */
+export function resolveExtendedEarly(routeId, state) {
+  return routeId === 'phd' ? 'end_phd_pause' : 'end_grad_pause'
 }
 
 /** 延长路线最终结局 */

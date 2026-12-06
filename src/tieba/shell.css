@@ -1,0 +1,97 @@
+/* 贴吧小应用 · 青大奇遇记完整版外壳
+   组件本身使用站点 CSS 变量；这里在贴吧容器内补一套同名变量与基础组件。 */
+.qdu-adv-host {
+  --primary: #1b66c9;
+  --primary-dark: #144e9c;
+  --primary-soft: #e8f0fb;
+  --accent: #f59e0b;
+  --bg: #f2f6fc;
+  --card: #ffffff;
+  --text: #1c2430;
+  --text-sub: #6b7686;
+  --text-light: #98a4b5;
+  --border: #e4ebf5;
+  --shadow: 0 6px 24px rgba(27, 102, 201, 0.08);
+  --radius: 16px;
+  --bar: #eef3fb;
+  --soft: #fafcff;
+  --soft-fg: #f6f9ff;
+  --soft-gray: #eef3fa;
+  --soft-red-text: #b91c1c;
+  --nav-h: 60px;
+  min-height: 100vh;
+  padding: 14px 14px 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+.qdu-adv-host, .qdu-adv-host * { box-sizing: border-box; }
+.qdu-adv-host img { max-width: 100%; }
+.qdu-adv-host button, .qdu-adv-host input, .qdu-adv-host textarea { font-family: inherit; }
+.qdu-adv-host .view-top { margin-bottom: 18px; }
+.qdu-adv-host .back-btn {
+  background: none;
+  border: none;
+  color: var(--primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.qdu-adv-host .view-title { font-size: 22px; font-weight: 800; margin: 8px 0 2px; }
+.qdu-adv-host .view-sub { color: var(--text-sub); font-size: 13px; }
+.qdu-adv-host .btn {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  padding: 12px 22px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+  font-family: inherit;
+}
+.qdu-adv-host .btn:hover { background: var(--primary-dark); }
+.qdu-adv-host .btn.accent { background: var(--accent); }
+.qdu-adv-host .btn.ghost { background: var(--primary-soft); color: var(--primary); }
+.qdu-adv-host .muted { color: var(--text-sub); }
+.qdu-adv-host .tiny { font-size: 10px; }
+.qdu-adv-host .center { text-align: center; }
+.qdu-adv-host .adv-boot {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 50vh; gap: 10px; color: var(--text-sub); font-size: 12px;
+}
+.qdu-adv-host .adv-boot i {
+  display: block; width: 34px; height: 34px; border-radius: 50%;
+  border: 3px solid var(--border); border-top-color: var(--primary);
+  animation: advSpin 0.9s linear infinite;
+}
+@keyframes advSpin { to { transform: rotate(360deg); } }
+body.dark .qdu-adv-host {
+  --primary: #5b9cf0;
+  --primary-dark: #3b7fd4;
+  --primary-soft: #1d2c44;
+  --bg: #10141b;
+  --card: #1a212b;
+  --text: #e6edf6;
+  --text-sub: #9aa8bb;
+  --text-light: #79879b;
+  --border: #2b3645;
+  --bar: #2a3442;
+  --soft: #151b24;
+  --soft-fg: #1d2632;
+  --soft-gray: #1b2430;
+  --soft-red-text: #fca5a5;
+}
+body.dark .qdu-adv-host .btn { color: #fff; }
+body.dark .qdu-adv-host .btn.ghost { color: var(--primary); }
+@media (max-width: 360px) {
+  .qdu-adv-host { padding: 10px 10px 0; }
+}

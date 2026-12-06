@@ -10,11 +10,14 @@ import { DETAIL_LEGEND_EVENTS } from './adventureEventsLegends.js'
 import { DETAIL_CALENDAR_EVENTS } from './adventureEventsCalendar.js'
 import { DETAIL_STUDENT_LIFE_EVENTS } from './adventureEventsStudentLife.js'
 import { DETAIL_TOURISM_EVENTS } from './adventureEventsTourism.js'
+import { DETAIL_PROFESSIONAL_EVENTS } from './adventureEventsProfessional.js'
 import { DETAIL_STAGES, DETAIL_YEARS } from './adventureMajors.js'
 
 const FIXED_EVENTS = { ...CORE_FIXED_EVENTS }
 for (const e of DETAIL_LEGEND_EVENTS) FIXED_EVENTS[e.id] = e
 for (const e of DETAIL_CALENDAR_EVENTS) FIXED_EVENTS[e.id] = e
+// 专业线里少数事件按学期固定出现（如临床大五轮转、首学期贴吧入口）
+for (const e of DETAIL_PROFESSIONAL_EVENTS) FIXED_EVENTS[e.id] = e
 
 export { FIXED_EVENTS as DETAIL_FIXED_EVENTS }
 
@@ -25,7 +28,8 @@ export const DETAIL_RANDOM_POOL = [
   ...DETAIL_EGG_EVENTS,
   ...DETAIL_LEGEND_EVENTS,
   ...DETAIL_STUDENT_LIFE_EVENTS,
-  ...DETAIL_TOURISM_EVENTS
+  ...DETAIL_TOURISM_EVENTS,
+  ...DETAIL_PROFESSIONAL_EVENTS
 ]
 
 const BY_ID = {}

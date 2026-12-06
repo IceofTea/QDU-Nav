@@ -3,7 +3,7 @@
 /**
  * 青大奇遇记（贴吧小应用「游戏角」移植版）
  * - 简单版：4 章 16 个决策节点 + 12 种结局，选择改变学业/社交/体力/心态
- * - 完整版：8 学期 / 14 专业 / 8 个入学年级 / 48 个结局 / 111 个事件，见 DetailGame.vue
+ * - 完整版：8–10 学期 / 14 专业 / 8 个入学年级 / 56 个结局 / 120+ 事件，见 DetailGame.vue
  * - 进度与结局册仅存本机 localStorage，无后端、无云同步
  * - 简单版 12 结局经穷举模拟验证可达；完整版 48 结局均有对应路径 / 延长路线
  */
@@ -234,7 +234,7 @@ onBeforeUnmount(() => {
         <p>{{ t('adventure.completeTeaserText') }}</p>
         <div class="ade-preview">
           <span>{{ DETAIL_ENDINGS.length }} 结局</span>
-          <span>8 学期</span>
+          <span>8–10 学期</span>
           <span>7 属性</span>
           <span>真实时间线</span>
         </div>

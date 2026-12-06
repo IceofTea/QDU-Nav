@@ -15,3 +15,6 @@ example/
 
 # 本地测试网关数据副本（COMMUNITY_DATA 指向它，勿污染正式 community.json）
 server/data/community.test.json
+
+# 贴吧 IIFE 构建中间产物（上传产物在 ../QDU-Tieba-Miniapps）
+tieba-dist/
