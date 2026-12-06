@@ -97,7 +97,7 @@
 2. 改数据/逻辑：先修规则性 bug（季节、体力、金额、支配），再调 UI。
 3. 运行审计：`node scripts/audit-adventure.mjs`（季节、体力、纯负面、高额扣款、支配、影响力）。
 4. 构建：`npm run build:tieba`。
-5. 回归：`full_run.py`（40 月/122 事件/0 报错）、`mobile_check.py`（320/360 无溢出）、主题截图、期末奖学金脚本。
+5. 回归：`full_run.py`（40 月 / 122 事件 / 0 报错）、`mobile_check.py`（320 / 360 / 390px 无溢出）、主题截图、期末奖学金脚本。这些 Playwright 脚本不在仓库内，位于本机 `%TEMP%\opencode`；换机时按本清单重建即可。
 6. `node shared/verify.mjs` 全部通过。
 7. 更新 README/CHANGELOG/本文件，提交 `QDU-Nav` 与 `QDU-Tieba-Miniapps` 并推送。
 
