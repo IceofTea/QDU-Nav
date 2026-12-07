@@ -212,27 +212,27 @@ export const DETAIL_YEARS = [
   {
     id: 2018, label: '2018 级', span: '2018–2022', nostalgia: true,
     note: '疫情前入学，大二下学期撞上居家网课，毕业季云答辩；上合峰会志愿者是入学前的夏天。',
-    events: ['nostalgia_summit', 'nostalgia_online', 'nostalgia_lockdown', 'nostalgia_cloud']
+    events: ['nostalgia_summit', 'nostalgia_online', 'nostalgia_cloud']
   },
   {
     id: 2019, label: '2019 级', span: '2019–2023', nostalgia: true,
     note: '大一下遇到疫情，核酸、网课、封校、解封全赶上了；毕业时生活已慢慢回正。',
-    events: ['nostalgia_nucleic', 'nostalgia_online', 'nostalgia_lockdown', 'nostalgia_unlock', 'tour_shilaoren']
+    events: ['tour_shilaoren']
   },
   {
     id: 2020, label: '2020 级', span: '2020–2024', nostalgia: true,
     note: '高考延期一个月，戴着口罩入学；大学前两年和核酸、健康码深度绑定。',
-    events: ['nostalgia_gaokao', 'nostalgia_nucleic', 'nostalgia_lockdown', 'nostalgia_unlock', 'tour_shilaoren']
+    events: ['nostalgia_gaokao', 'tour_shilaoren']
   },
   {
     id: 2021, label: '2021 级', span: '2021–2025', nostalgia: true,
     note: '核酸常态化、封校与解封都经历；大四时听说要装空调，2025 年 9 月正式安装时已经毕业。考研本校留下的研究生才吹上，其他人只能在群里吐槽。',
-    events: ['nostalgia_nucleic', 'nostalgia_online', 'nostalgia_unlock', 'nostalgia_ac_wait', 'nostalgia_ac_grad', 'tour_shilaoren']
+    events: ['nostalgia_ac_wait', 'nostalgia_ac_grad', 'tour_shilaoren']
   },
   {
     id: 2022, label: '2022 级', span: '2022–2026', nostalgia: true,
     note: '入学不久就封校，年末迎来解封；大四上终于等到 7566 台空调装进宿舍。',
-    events: ['nostalgia_nucleic', 'nostalgia_lockdown', 'nostalgia_unlock', 'nostalgia_ac', 'tour_shilaoren']
+    events: ['nostalgia_ac', 'tour_shilaoren']
   },
   {
     id: 2023, label: '2023 级', span: '2023–2027', nostalgia: false,

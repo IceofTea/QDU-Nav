@@ -890,6 +890,60 @@ export const DETAIL_MONTHLY_EVENTS = [
       { t: '自己整理笔记，慢但扎实', e: { study: 5, body: -3, mind: 1 }, money: 0, f: 'review_self', note: '你花了三个晚上重写笔记，虽然慢，但合上书也能讲出来。' },
       { t: '买份「保过」资料，赌一把', e: { study: 3, anxiety: 5, experience: 1 }, money: -80, f: 'review_gamble', note: '资料封面写着「不过退款」，你翻了两页，发现和课件对不上，但里面确实有几道原题。' }
     ]
+  },
+  {
+    id: 'cal_exam_cheat', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [4], weight: 28, repeatable: true, tags: ['monthly', 'exam', 'risk', 'study'],
+    title: '考场上递来的小抄',
+    text: '期末周最后一科，隔壁宿舍的同学在进考场前塞给你一张缩印小抄：「一起？监考老师在前面看手机。」你摸了摸口袋，又看了看监考老师。',
+    choices: [
+      { t: '拒绝，自己把重点再过一遍', e: { study: 4, mind: 2, anxiety: -1 }, f: 'exam_honest', note: '你把小抄推回去，进考场前在走廊上又翻了一遍笔记。' },
+      { t: '带进考场，赌老师不回头', e: { study: -2, anxiety: 8 }, badEnd: 'end_cheat', note: '你把小抄压在试卷下面。监考老师停在你旁边时，你听见自己的心跳。' },
+      { t: '帮朋友传答案，讲义气', e: { social: 3, anxiety: 6 }, badEnd: 'end_cheat', note: '你刚把纸条递出去，监考老师的手就按在了桌角。' },
+      { t: '举手告诉监考老师', e: { social: -3, study: 2, mind: 3, anxiety: 2 }, f: 'exam_report', note: '老师收走了小抄。朋友没再跟你说话，但你交卷时心里很稳。' }
+    ]
+  },
+  {
+    id: 'cal_final_week', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [4], weight: 18, repeatable: true, tags: ['monthly', 'exam', 'study', 'life'],
+    title: '期末周的通宵自习室',
+    text: '期末周，图书馆和自习室通宵开放。有人抱着被子占座，有人在走廊背名词解释，有人已经开始收拾行李准备考完就走。你看着还剩三章没看的书。',
+    choices: [
+      { t: '通宵刷夜，把重点过完', e: { study: 5, body: -4, anxiety: 2 }, f: 'final_allnight', note: '你靠咖啡撑到凌晨四点，第二天考试时手都在抖，但题基本都会。' },
+      { t: '按部就班，每天复习两章', e: { study: 4, mind: 2 }, f: 'final_steady', note: '你没有熬夜，按计划把书过完，进考场时心里很稳。' },
+      { t: '找学长要往年题，押重点', e: { study: 3, social: 2, anxiety: 1 }, f: 'final_predict', note: '学长给了你一份「年年考」的清单，你发现老师真的很懒。' },
+      { t: '考完再说，先和室友吃顿好的', e: { mind: 4, study: -3 }, money: -60, f: 'final_treat', note: '你们在烧烤摊坐到很晚，回来时图书馆还亮着灯。' }
+    ]
+  },
+  {
+    id: 'cal_skip_class', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [1, 2, 3], weight: 10, repeatable: true, tags: ['monthly', 'life', 'study', 'risk'],
+    title: '早八的雨',
+    text: '早八，外面下着雨。群里有人说老师今天点名，有人说「上周也没点」。你躺在床上，闹钟已经响了三遍，室友在门口喊「走不走」。',
+    choices: [
+      { t: '爬起来，踩点进教室', e: { body: -2, study: 2, mind: -1 }, f: 'attend_class', note: '你湿着裤脚走进教室，老师刚好开始点名。' },
+      { t: '继续睡，赌老师不点名', e: { study: -2, mind: 3, anxiety: 2 }, f: 'skipped_class', note: '你睡到自然醒，群里已经有人发了点名名单。' },
+      { t: '让室友帮忙答到', e: { social: 2, anxiety: 4 }, f: 'skipped_class', note: '室友帮你应了一声，你却在床上翻来覆去睡不着。' }
+    ]
+  },
+  {
+    id: 'cal_roll_call', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [1, 2, 3, 4], weight: 12, repeatable: true, tags: ['monthly', 'study', 'risk'],
+    req: { flag: 'skipped_class' },
+    title: '点名名单',
+    text: '辅导员在群里发了一张课堂照片，圈出几个空位：「这几位同学下课来办公室。」你的名字在第三个。',
+    choices: [
+      { t: '主动承认，去办公室解释', e: { study: 1, anxiety: 4, mind: -2 }, removeFlag: 'skipped_class', f: 'attend_own', note: '辅导员没骂你，只让你把落下的笔记补上。' },
+      { t: '说那天生病了，补张假条', e: { study: -1, anxiety: 6, mind: 1 }, removeFlag: 'skipped_class', f: 'attendance_warning', note: '假条交上去了，辅导员看了你一眼，没说话。你暂时松了口气。' },
+      { t: '不理，继续翘', e: { study: -3, anxiety: 6, mind: 2, experience: 1 }, removeFlag: 'skipped_class', f: 'attendance_warning', note: '你没去办公室。第二天，班群里多了一份考勤通报。你倒是第一次知道通报长什么样。' }
+    ]
+  },
+  {
+    id: 'cal_attendance_talk', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [1, 2, 3, 4], weight: 14, repeatable: true, tags: ['monthly', 'study', 'risk', 'story'],
+    req: { flag: 'attendance_warning' },
+    title: '辅导员办公室',
+    text: '辅导员把你这学期的考勤记录打印出来，红笔圈了三处。「再这样下去，平时分和考试资格都保不住。」他把笔推到你面前，「写个保证吧。」',
+    choices: [
+      { t: '认真写检讨，保证出勤', e: { study: 2, mind: 2, anxiety: -2 }, removeFlag: 'attendance_warning', f: 'attendance_recover', note: '你写了整整两页，最后一周真的全勤。' },
+      { t: '找任课老师求情', e: { social: 2, anxiety: 2 }, removeFlag: 'attendance_warning', f: 'attendance_plea', note: '老师说你平时作业还行，给你留了一次机会。' },
+      { t: '觉得无所谓，继续逃', e: { study: -4, anxiety: 10, mind: -3 }, badEnd: 'end_dropout', note: '你把保证书揉成一团。学期末，学院发来了学业预警通知。' }
+    ]
   }
 ]
 
@@ -1027,10 +1081,10 @@ export const DETAIL_LICENSE_EVENTS = [
     id: 'vac_license_start', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 30, tags: ['vacation', 'license', 'money'],
     req: { notFlag: 'license_enrolled' },
     title: '驾校报名',
-    text: '假期回家，爸妈说：「趁有空把驾照考了吧，以后工作就没时间了。」驾校报名费 3200，包含科目一到科目四。你看了看自己的存款，又看了看训练场里晒得黝黑的学员。',
+    text: '假期回家，爸妈说：「趁有空把驾照考了吧，以后工作就没时间了。」驾校报名费 3200，包含科目一到科目四的培训和首次考试，补考另收 80。你看了看自己的存款，又看了看训练场里晒得黝黑的学员。',
     choices: [
-      { t: '让家里先垫上，工作后还', e: { mind: -1, anxiety: 2, experience: 1 }, f: 'license_enrolled', note: '爸妈转了报名费，说「好好学，别半途而废」。你在心里记下了这笔账。' },
-      { t: '用自己的存款报名', e: { mind: 4, experience: 3 }, money: -3200, needMoney: 3200, f: 'license_enrolled', note: '你刷完卡，余额一下少了一截，但心里很确定。' },
+      { t: '让家里先垫上，工作后还', e: { mind: -1, anxiety: 2, experience: 1 }, f: 'license_enrolled', note: '爸妈转了报名费，说「好好学，别半途而废」。补考费得你自己出。' },
+      { t: '用自己的存款报名', e: { mind: 4, experience: 3 }, money: -3200, needMoney: 3200, f: 'license_enrolled', note: '你刷完卡，余额一下少了一截，但心里很确定。补考费得自己想办法。' },
       { t: '再等等，等工作以后再说', e: { mind: 1 }, f: 'license_wait', note: '你把驾校传单折好放进抽屉，想着「下次一定」。' }
     ]
   },
@@ -1040,8 +1094,8 @@ export const DETAIL_LICENSE_EVENTS = [
     title: '科目一 · 交规',
     text: '科目一是理论考试，题库一千多道。教练说：「刷完题基本都能过。」你坐在驾校大厅里，周围全是低头刷题的人，墙上贴着「安全第一」。',
     choices: [
-      { t: '认真刷完题库，再去考', e: { study: 3, anxiety: 1 }, money: -100, licenseStep: 1, licenseNeed: { study: 30 }, f: 'license_1', note: '你考了 96 分，出来时给家里发了消息。' },
-      { t: '裸考，凭感觉试试', e: { experience: 2, anxiety: 3 }, money: -100, licenseStep: 1, licenseNeed: { study: 55 }, f: 'license_1', note: '你压线通过，出来时后背全是汗。' },
+      { t: '认真刷完题库，再去考', e: { study: 3, anxiety: 1 }, licenseStep: 1, licenseNeed: { study: 30 }, f: 'license_1', note: '你考了 96 分，出来时给家里发了消息。' },
+      { t: '裸考，凭感觉试试', e: { experience: 2, anxiety: 3 }, licenseStep: 1, licenseNeed: { study: 55 }, f: 'license_1', note: '你压线通过，出来时后背全是汗。' },
       { t: '这个假期先不考，下次再说', e: { mind: 1 }, f: 'license_delay', note: '你把题库 APP 往后挪了一页，决定先休息。' }
     ]
   },
@@ -1051,8 +1105,8 @@ export const DETAIL_LICENSE_EVENTS = [
     title: '科目二 · 倒车入库',
     text: '训练场的地面被晒得发白，教练坐在副驾，手里拿着保温杯。「看左后视镜，打死，回正。」你手心全是汗，方向盘打得忽快忽慢。',
     choices: [
-      { t: '每天早到一小时，认真练', e: { skill: 4, body: -2, anxiety: 1 }, money: -200, licenseStep: 2, licenseNeed: { skill: 35 }, f: 'license_2', note: '考试那天你一把入库，教练在终点冲你竖了个大拇指。' },
-      { t: '突击练两天，凭手感上', e: { skill: 1, anxiety: 3 }, money: -200, licenseStep: 2, licenseNeed: { skill: 50 }, f: 'license_2', note: '你压线通过，下车时腿都在抖。' },
+      { t: '每天早到一小时，认真练', e: { skill: 4, body: -2, anxiety: 1 }, licenseStep: 2, licenseNeed: { skill: 35 }, f: 'license_2', note: '考试那天你一把入库，教练在终点冲你竖了个大拇指。' },
+      { t: '突击练两天，凭手感上', e: { skill: 1, anxiety: 3 }, licenseStep: 2, licenseNeed: { skill: 50 }, f: 'license_2', note: '你压线通过，下车时腿都在抖。' },
       { t: '太热了，等凉快点再练', e: { mind: 2 }, f: 'license_delay', note: '你躲在空调房里，看了一下午剧。' }
     ]
   },
@@ -1062,8 +1116,8 @@ export const DETAIL_LICENSE_EVENTS = [
     title: '科目三 · 路考',
     text: '科目三上了真实道路。教练说：「看到路口先减速，转向灯别忘了。」你握着方向盘，旁边坐着考官，后座还有两个学员。前面的车突然变道，你一脚刹车。',
     choices: [
-      { t: '把路线跑熟，注意每个细节', e: { skill: 4, mind: 2, anxiety: 1 }, money: -200, licenseStep: 3, licenseNeed: { skill: 40, mind: 40 }, f: 'license_3', note: '你平稳跑完全程，考官在单子上签了字。' },
-      { t: '凭反应开，问题不大', e: { skill: 1, experience: 2, anxiety: 4 }, money: -200, licenseStep: 3, licenseNeed: { skill: 55 }, f: 'license_3', note: '你惊险通过，考官说「回去多练练」。' },
+      { t: '把路线跑熟，注意每个细节', e: { skill: 4, mind: 2, anxiety: 1 }, licenseStep: 3, licenseNeed: { skill: 40, mind: 40 }, f: 'license_3', note: '你平稳跑完全程，考官在单子上签了字。' },
+      { t: '凭反应开，问题不大', e: { skill: 1, experience: 2, anxiety: 4 }, licenseStep: 3, licenseNeed: { skill: 55 }, f: 'license_3', note: '你惊险通过，考官说「回去多练练」。' },
       { t: '再练一个假期，不急着考', e: { skill: 2, mind: 2 }, f: 'license_delay', note: '你决定把基础打牢，约了下个假期的考试。' }
     ]
   },
@@ -1073,9 +1127,9 @@ export const DETAIL_LICENSE_EVENTS = [
     title: '科目四 · 安全文明',
     text: '最后一科，还是理论。题库里有很多情景题：雨夜会车、行人突然横穿、高速爆胎。教练说：「这科考的是心态，不是技术。」',
     choices: [
-      { t: '把错题过一遍，稳稳考完', e: { study: 3, mind: 3 }, money: -100, licenseStep: 4, licenseNeed: { study: 40 }, f: 'license_4', note: '你考完当场拿证，塑封的驾驶证带着一点温度。' },
-      { t: '刷两套题就上', e: { experience: 1, anxiety: 3 }, money: -100, licenseStep: 4, licenseNeed: { study: 60 }, f: 'license_4', note: '你低空飘过，拿到证的那一刻才敢笑。' },
-      { t: '先不考，反正只剩一科', e: { mind: 1 }, f: 'license_delay', note: '你把准考证放进钱包，想着下次一定。' }
+      { t: '把错题过一遍，稳稳考完', e: { study: 3, mind: 3 }, licenseStep: 4, licenseNeed: { study: 40 }, f: 'license_4', note: '你考完当场拿证，塑封的驾驶证带着一点温度。' },
+      { t: '刷两套题就上', e: { experience: 1, anxiety: 3 }, licenseStep: 4, licenseNeed: { study: 60 }, f: 'license_4', note: '你低空飘过，拿到证的那一刻才敢笑。' },
+      { t: '先不考，反正只剩一科', e: { mind: 2, body: 2 }, f: 'license_delay', note: '你把准考证放进钱包，决定给自己放个假。睡到自然醒的那天，你确实轻松了不少。' }
     ]
   }
 ]

@@ -163,7 +163,9 @@ function pickRandomEvents(pool, state, count) {
 
   const ownIds = ownYearEventIds(state.year)
   const ownPool = pool.filter((e) => ownIds.has(e.id) && !exclude.has(e.id))
-  if (ownPool.length && picked.length < count) {
+  // 本年级专属事件优先，但只给一半概率：否则通用随机事件（翘课、点名、
+  // 期末作弊等）会被专属事件长期挤掉，玩家很难遇到。
+  if (ownPool.length && picked.length < count && (count - picked.length > 1 || Math.random() < 0.5)) {
     const e = pickWeighted(ownPool)
     picked.push(e)
     exclude.add(e.id)
@@ -297,6 +299,13 @@ function fixedForMonth(state) {
   for (const id of special) {
     const e = BY_ID[id]
     if (!e || (!e.repeatable && seen.has(e.id))) continue
+    if (!eventEligible(e, state)) continue
+    if (!out.some((x) => x.id === e.id)) out.push(e)
+  }
+  // 真实时间线事件：带 month 的按入学年级 + 公历 + 月份自动挂载，
+  // 避免每个 stage-month 手工登记（疫情、提前放假、空调等）。
+  for (const e of DETAIL_CALENDAR_EVENTS) {
+    if (!e.month) continue
     if (!eventEligible(e, state)) continue
     if (!out.some((x) => x.id === e.id)) out.push(e)
   }

@@ -160,43 +160,13 @@ export const DETAIL_NOSTALGIA_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_nucleic', stage: [1, 2, 3, 4, 5, 6, 7], weight: 8, tags: ['nostalgia'],
-    req: { yearMin: 2019, yearMax: 2022, calendarYear: [2022] }, egg: true,
-    title: '核酸排队',
-    text: '清晨六点半，宿舍楼下已经排起了做核酸的长队。喇叭循环播放「请提前打开健康码，保持一米距离」。有人拿着书背单词，有人还在打哈欠。',
-    choices: [
-      { t: '主动当志愿者，维持秩序', e: { social: 5, body: 4, mind: 3 }, f: 'covid_captain', note: '你戴上了红袖标，成了队伍里最忙的人。' },
-      { t: '排完队赶紧去上课', e: { study: 3, mind: -1 }, f: 'covid_queue', note: '你做完核酸，踩着点进了教室。' }
-    ]
-  },
-  {
     id: 'nostalgia_online', stage: [2, 3, 4], weight: 6, tags: ['nostalgia'],
-    req: { yearMin: 2018, yearMax: 2021, calendarYear: [2020] }, egg: true,
+    req: { yearMin: 2018, yearMax: 2018, calendarYear: [2020] }, egg: true,
     title: '网课签到',
     text: '早八的课改成了线上。你躺在床上打开腾讯会议，老师的声音从手机里传来。签到链接刚发出来，群里就炸了：「谁签了？帮我签一下！」',
     choices: [
       { t: '爬起来认真听课', e: { study: 5, mind: 2 }, f: 'online_focus', note: '你坐在书桌前，笔记记得比线下还认真。' },
       { t: '挂机，继续睡', e: { study: -3, mind: 3 }, f: 'online_sleeper', note: '你睡到下课，签到差点错过。' }
-    ]
-  },
-  {
-    id: 'nostalgia_lockdown', stage: [1, 3, 4, 5, 7], weight: 6, tags: ['nostalgia'],
-    req: { yearMin: 2018, yearMax: 2022, calendarYear: [2022] }, egg: true,
-    title: '封校与外卖墙',
-    text: '校门关了，外卖只能送到栅栏边。傍晚的「外卖墙」前挤满了人，保安在旁边喊「保持距离」。你点的烧烤已经凉了，但拿到手的那一刻还是很开心。',
-    choices: [
-      { t: '帮室友一起带饭', e: { social: 5, body: 3 }, f: 'takeout_wall', note: '你拎着六份饭穿过操场，像送外卖的。' },
-      { t: '在宿舍研究厨艺', e: { skill: 4, mind: 3 }, f: 'dorm_chef', note: '你用热水壶煮了泡面，被宿管阿姨提醒了。' }
-    ]
-  },
-  {
-    id: 'nostalgia_unlock', stage: [1, 3, 5, 7], month: [4], weight: 8, tags: ['nostalgia'],
-    req: { yearMin: 2019, yearMax: 2022, calendarYear: [2022] }, egg: true,
-    title: '解封那天',
-    text: '通知说校门恢复开放。起初大家还不太敢相信，直到有人真的刷开了闸机。晚上，你和室友走出校门，街上灯火通明，像做了一场很长的梦。',
-    choices: [
-      { t: '出去吃一顿火锅', e: { social: 6, mind: 6 }, money: -120, f: 'unlock_hotpot', note: '你们吃了很久，聊到宿舍快关门才回去。' },
-      { t: '去海边吹风', e: { mind: 7, body: 3 }, f: 'unlock_sea', note: '你在海边站了很久，觉得自由真好。' }
     ]
   },
   {
