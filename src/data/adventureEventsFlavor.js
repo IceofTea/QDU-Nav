@@ -135,9 +135,9 @@ export const DETAIL_FLAVOR_EVENTS = [
     title: '校园跑，回来了',
     text: '2025 年 11 月，停了三年的校园跑突然恢复。体育老师在课上宣布：「从第九周开始，每学期 30 公里，和体育成绩挂钩。」群里瞬间炸了，有人问「之前跑的算不算」，有人说「谢谢计院」。你打开那个熟悉的 App，发现它还认得你的学号。',
     choices: [
-      { t: '老老实实跑完，体重轻了精神也好了', e: { body: 5, mind: 3, anxiety: -1 }, f: 'campus_run_return_run', note: '你沿着操场一圈一圈地跑，耳机里放着三年前常听的歌。跑完第一周，你发现自己居然有点期待下一次。' },
+      { t: '老老实实跑完，体重轻了精神也好了', e: { body: -1, mind: 4, anxiety: -1 }, f: 'campus_run_return_run', note: '你沿着操场一圈一圈地跑，耳机里放着三年前常听的歌。跑完腿有点酸，但精神好了不少，你发现自己居然有点期待下一次。' },
       { t: '骑车代跑，被 App 抓了', e: { body: 1, mind: -2, anxiety: 3 }, comp: -2, f: 'campus_run_return_cheat', note: '你骑共享单车刷了两公里，第二天收到「配速异常」的提醒。体育老师没点名，只在群里说：「有些同学，骑得比跑得还慢。」' },
-      { t: '先吐槽，再慢慢跑', e: { body: 3, social: 2, mind: 2 }, f: 'campus_run_return_slow', note: '你在群里发了一长串「谢谢计院」，然后认命地换上跑鞋。跑不完没关系，先跑起来。' }
+      { t: '先吐槽，再慢慢跑', e: { body: -1, social: 2, mind: 2 }, f: 'campus_run_return_slow', note: '你在群里发了一长串「谢谢计院」，然后认命地换上跑鞋。跑不完没关系，先跑起来。' }
     ]
   },
   {

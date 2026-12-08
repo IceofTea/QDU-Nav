@@ -38,8 +38,8 @@ export const DETAIL_CAMPUS_EVENTS = [
     title: '四六级报名',
     text: '班级群弹出四六级报名通知：报名费 32 元，考场分浮山和金家岭两个校区，名额有限，先到先得。群里瞬间刷了几十条消息：「金家岭四级还有吗？」「浮山六级谁抢到了？」你打开报名页面，登录框转了很久。',
     choices: [
-      { t: '报四级，先把这个证拿下', e: { study: 2, anxiety: 1 }, cet: 'cet4', note: '你盯着报名页面，手心有点出汗。' },
-      { t: '报六级，冲一次高分', e: { study: 3, anxiety: 2 }, cet: 'cet6', note: '你翻出上次四级的成绩单，决定再试一次。' },
+      { t: '报四级，先把这个证拿下', e: { study: 3, anxiety: 1 }, cet: 'cet4', note: '你盯着报名页面，手心有点出汗。' },
+      { t: '报六级，冲一次高分', e: { study: 4, anxiety: 2 }, cet: 'cet6', note: '你翻出上次四级的成绩单，决定再试一次。' },
       { t: '这次不报，先把专业课稳住', e: { study: 2, mind: 2 }, f: 'cet_skip', note: '你关掉报名页面，把时间留给了专业课。' }
     ]
   },
@@ -52,7 +52,7 @@ export const DETAIL_CAMPUS_EVENTS = [
     text: '开学第一周，宿舍四个人难得坐下来开了个“卧谈会”。有人要考研，想十一点熄灯；有人打游戏，凌晨一点还在语音；有人早睡浅眠，翻个身都能醒。大家看着你，等你先表态。',
     choices: [
       { t: '早睡早起，十一点前上床', e: { body: 3, mind: 2, study: 2 }, dormPlan: 'early', f: 'dorm_early', note: '你把闹钟调到六点半，室友说“你坚持不了一周”，你决定试试。' },
-      { t: '正常作息，十二点左右睡', e: { body: 1, mind: 1, study: 1 }, dormPlan: 'normal', f: 'dorm_normal', note: '你们约好十二点后戴耳机、关大灯，至少表面达成了和平。' },
+      { t: '正常作息，十二点左右睡', e: { body: 1, mind: 1, study: 1, social: 2 }, dormPlan: 'normal', f: 'dorm_normal', note: '你们约好十二点后戴耳机、关大灯，至少表面达成了和平。' },
       { t: '晚睡党，一点后才是我的时间', e: { skill: 3, study: 2, body: -2, anxiety: 2 }, dormPlan: 'late', f: 'dorm_late', note: '夜里安静，你写代码、刷题、看视频，效率高得让自己心虚。' }
     ]
   },
@@ -63,9 +63,9 @@ export const DETAIL_CAMPUS_EVENTS = [
     text: '你十一点上了床，翻到十二点半还没睡着。对面床的室友戴着耳机打游戏，键盘敲得噼里啪啦，偶尔还压低声音喊一句「上上上」。你盯着天花板，听见自己的心跳越来越响。',
     choices: [
       { t: '掀开床帘，好好说一次', e: { social: 3, mind: 2, anxiety: -1 }, dormMood: 4, f: 'dorm_talk', note: '你尽量平静地说完，室友愣了一下，把键盘换成了静音款。第二天他还给你带了杯豆浆。' },
-      { t: '忍不住吵一架', e: { social: -3, mind: -4, anxiety: 5, body: -2 }, dormMood: -12, f: 'dorm_fight', note: '你们声音越来越大，最后全宿舍都醒了。第二天谁也没理谁，宿舍安静得可怕。' },
-      { t: '戴上耳塞，忍到天亮', e: { mind: -2, anxiety: 3, body: -2 }, dormMood: -5, f: 'dorm_endure', note: '你戴上耳塞，还是能听见键盘声。第二天上课，你趴在桌上睡着了。' },
-      { t: '去找辅导员调宿舍', e: { social: -2, anxiety: -2, mind: 1 }, dormMood: 2, f: 'dorm_counselor', note: '辅导员没有立刻同意调宿，但把四个人叫去聊了一次。回到宿舍，键盘声确实小了一点。' }
+      { t: '忍不住吵一架', e: { social: -3, mind: 3, anxiety: 5, body: -2 }, dormMood: -12, f: 'dorm_fight', note: '那口气是出了，但你们声音越来越大，最后全宿舍都醒了。第二天谁也没理谁，宿舍安静得可怕。' },
+      { t: '戴上耳塞，忍到天亮', e: { social: 1, mind: -2, anxiety: 3, body: -2, study: 1 }, dormMood: -5, f: 'dorm_endure', note: '你没撕破脸，戴上耳塞，还是能听见键盘声。索性把明天的预习看了，第二天上课困得直点头。' },
+      { t: '去找辅导员调宿舍', e: { social: -2, anxiety: -2, mind: 1, body: 1, study: 1 }, dormMood: 2, f: 'dorm_counselor', note: '辅导员没有立刻同意调宿，但把四个人叫去聊了一次。回到宿舍，键盘声确实小了一点，你也终于睡了个整觉。' }
     ]
   },
   {
@@ -76,7 +76,7 @@ export const DETAIL_CAMPUS_EVENTS = [
     choices: [
       { t: '关掉语音，把声音压到最低', e: { social: 2, mind: 1, anxiety: -1 }, dormMood: 4, f: 'dorm_quiet', note: '你把游戏静音，打字跟队友说「宿舍有人睡了」。那一局输了，但你睡得很踏实。' },
       { t: '嘴上答应，继续打到两点', e: { mind: 2, social: -3, anxiety: 3, body: -2 }, dormMood: -9, f: 'dorm_ignore', note: '你嘴上说「马上马上」，又开了一局。第二天室友没跟你说话。' },
-      { t: '搬去楼道打完这一把', e: { body: -3, mind: -2, social: 1 }, dormMood: 2, f: 'dorm_hallway', note: '楼道里信号不好，你蹲在墙角打完，回宿舍时手脚冰凉。' },
+      { t: '搬去楼道打完这一把', e: { body: -3, mind: 2, skill: 2, social: 1 }, dormMood: 2, f: 'dorm_hallway', note: '楼道里信号不好，你蹲在墙角打完，居然还赢了。回宿舍时手脚冰凉，但心里有点爽。' },
       { t: '点份夜宵，请室友一起吃', e: { social: 4, mind: 2, body: 1 }, money: -35, dormMood: 6, f: 'dorm_snack', note: '一份炸串把两个人拉回了同一张桌子。室友说「下次别打了」，你说「尽量」。' }
     ]
   },
@@ -89,9 +89,9 @@ export const DETAIL_CAMPUS_EVENTS = [
     text: '室友从楼下彩票店回来，手里举着一张刮刮乐：「中了二十！走走走，再买一张。」店里挂着一排红红绿绿的刮刮乐，十元、二十元、五十元都有。老板说：「学生啊，娱乐为主，别上头。」',
     choices: [
       { t: '不买，站旁边看他们刮', e: { mind: 2, social: 1 }, f: 'lottery_watch', note: '队友刮了三张，中了十块，笑得像捡了钱。你算了算概率，决定把钱留给晚饭。' },
-      { t: '来一张 10 块的', e: { mind: 1 }, money: -10, lottery: 10, f: 'lottery_10', note: '你刮开第一张，手指停在最后一个数字上。' },
-      { t: '来一张 20 块的', e: { mind: 2, anxiety: 1 }, money: -20, lottery: 20, f: 'lottery_20', note: '你挑了张印着“好运十倍”的，老板说这张卖得最好。' },
-      { t: '来一张 50 块的，搏一把', e: { mind: 2, anxiety: 2 }, money: -50, lottery: 50, f: 'lottery_50', note: '你扫码付了五十，室友吹了声口哨。你刮得很慢，像在拆一个不太敢打开的盲盒。' }
+      { t: '来一张 10 块的', e: { mind: 1, experience: 1 }, money: -10, lottery: 10, f: 'lottery_10', note: '你刮开第一张，手指停在最后一个数字上。' },
+      { t: '来一张 20 块的', e: { mind: 2, anxiety: 1, experience: 1 }, money: -20, lottery: 20, f: 'lottery_20', note: '你挑了张印着“好运十倍”的，老板说这张卖得最好。' },
+      { t: '来一张 50 块的，搏一把', e: { mind: 2, anxiety: 2, experience: 2 }, money: -50, lottery: 50, f: 'lottery_50', note: '你扫码付了五十，室友吹了声口哨。你刮得很慢，像在拆一个不太敢打开的盲盒。' }
     ]
   },
 

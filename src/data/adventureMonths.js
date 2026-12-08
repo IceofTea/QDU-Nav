@@ -373,22 +373,23 @@ export const MONTH_SPECIAL_FIXED = {
   '2-4': ['cal_zongzi'],
   '2-5': ['cal_military_2022'],
   '3-1': ['cal_freshman_help', 'dorm_plan', 'cet_signup', 'cal_sell_card'],
-  '3-2': ['r_tieba_smallbar', 'cal_holiday_trip'],
-  '3-3': ['cal_sports_meet', 'lottery_scratch'],
+  '3-2': ['r_tieba_smallbar', 'cal_national_day'],
+  '3-3': ['cal_sports_meet', 'lottery_scratch', 'cal_double11'],
   '3-4': ['nostalgia_early_holiday'],
   '4-1': ['r_tieba_smallbar', 'nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
   '4-2': ['cal_spring_outing', 'cal_holiday_trip'],
   '4-3': ['cal_sports_meet', 'now_scooter_launch'],
   '4-4': ['cal_zongzi'],
   '5-1': ['dorm_plan', 'cet_signup', 'cal_sell_quilt'],
-  '5-2': ['r_tieba_barowner', 'cal_holiday_trip'],
-  '5-3': ['r_tieba_scandal', 'cal_winter_exam'],
+  '5-2': ['r_tieba_barowner', 'cal_national_day'],
+  '5-3': ['r_tieba_scandal', 'cal_winter_exam', 'cal_double11'],
   '5-4': ['r_tieba_meetup', 'nostalgia_early_holiday'],
   '6-1': ['nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
   '6-2': ['cal_holiday_trip'],
   '6-4': ['cal_zongzi'],
   '7-1': ['now_ac', 'nostalgia_ac', 'dorm_plan', 'cet_signup', 'cal_sell_card'],
-  '7-3': ['cal_license_credit', 'cal_license_miss', 'cal_winter_exam'],
+  '7-2': ['cal_national_day'],
+  '7-3': ['cal_license_credit', 'cal_license_miss', 'cal_winter_exam', 'cal_double11'],
   '7-4': ['nostalgia_ac_wait', 'nostalgia_early_holiday'],
   '8-1': ['nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
   '8-2': ['cal_holiday_trip'],
@@ -417,16 +418,17 @@ export const DETAIL_MONTHLY_EVENTS = [
   },
   {
     id: 'cal_midautumn', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], weight: 20, tags: ['monthly', 'life', 'food', 'calendar'],
-    title: '中秋不回家',
+    title: '中秋怎么过',
     text: '中秋和国庆挨得很近，宿舍群里讨论要不要回家。有人抢到了票，有人嫌路远。楼下超市的月饼买一送一，阿姨说：「不回家就给自己买块好的。」',
     choices: [
+      { t: '回家，吃顿团圆饭', e: { mind: 5, body: 2, social: 2 }, homeTrip: true, f: 'midautumn_home', note: '你赶在晚饭前到家，桌上摆着螃蟹和月饼。妈妈说：「回来就好，别买东西。」' },
+      { t: '留在青岛，去海边看月亮', e: { mind: 4, experience: 3, body: -1 }, travelPicker: true, f: 'midautumn_travel', note: '你坐公交到海边，月亮从海面升起来，风有点凉，但很值得。' },
       { t: '买月饼，和室友在阳台赏月', e: { social: 5, mind: 4 }, money: -60, f: 'midautumn_room', note: '你们把椅子搬到阳台，月亮被云挡了一半，笑声没停。' },
-      { t: '给家里打视频，报个平安', e: { mind: 5, social: 2 }, f: 'midautumn_call', note: '妈妈把镜头转向餐桌，说给你留了螃蟹。你说食堂也有。' },
       { t: '去图书馆，把假期当自习室', e: { study: 5, mind: 2 }, f: 'midautumn_study', note: '图书馆几乎没人，你独占了一张靠窗的桌子。' }
     ]
   },
   {
-    id: 'cal_national_day', stage: [1, 2, 3, 4], month: [2], weight: 16, req: { term: 'fall' }, tags: ['monthly', 'life', 'money', 'calendar'],
+    id: 'cal_national_day', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [2], weight: 16, req: { term: 'fall' }, tags: ['monthly', 'life', 'money', 'calendar'],
     title: '国庆七天',
     text: '国庆七天假，宿舍里分成三派：回家、留青、出去旅游。车票已经涨了一轮，台东的民宿也贵得离谱。你打开记账软件，看了看这个月剩下的钱。',
     choices: [
@@ -436,7 +438,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_double11', stage: [1, 2, 3, 4], month: [3], weight: 18, req: { term: 'fall' }, tags: ['monthly', 'money', 'life'],
+    id: 'cal_double11', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [3], weight: 18, req: { term: 'fall' }, tags: ['monthly', 'money', 'life'],
     title: '双十一',
     text: '零点还没到，宿舍里已经有人把购物车截图发到群里：「帮我看看还差多少满减。」你的购物车里躺着球鞋、外套、纸巾和一本一直没舍得买的专业书。',
     choices: [
@@ -915,13 +917,14 @@ export const DETAIL_MONTHLY_EVENTS = [
   },
   {
     id: 'cal_zongzi', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [4], random: false, repeatable: true, weight: 8, tags: ['monthly', 'calendar', 'food', 'social'],
-    title: '端午粽子券',
-    text: '学校发端午粽子券，班委统计人数、去后勤领券再分发。券能换两个粽子，食堂窗口前排起了队。有人说甜粽才是正统，有人说肉粽才配叫粽子。',
+    title: '端午怎么过',
+    text: '端午三天假，学校发粽子券，班委统计人数、去后勤领券再分发。宿舍群里有人抢回家的票，有人计划去老城区转转。食堂窗口前排起了队，有人说甜粽才是正统，有人说肉粽才配叫粽子。',
     choices: [
+      { t: '回家过端午，吃妈妈包的粽子', e: { mind: 5, body: 2, social: 2 }, homeTrip: true, f: 'zongzi_home', note: '你到家时粽叶还在锅里冒着热气。妈妈说外面的粽子哪有家里的实在。' },
+      { t: '留在青岛，去老城区逛逛', e: { mind: 4, experience: 3, body: -1 }, travelPicker: true, f: 'zongzi_travel', note: '你沿着老城区的坡路慢慢走，买了两个粽子，坐在路边看游客拍照。' },
       { t: '帮班委领券、发券', e: { body: -1, social: 4 }, comp: 1, f: 'zongzi_help', note: '你抱着一摞券跑了两栋楼，最后自己那份差点忘了领。' },
       { t: '领了券，和室友去食堂换粽子', e: { social: 3, mind: 3 }, f: 'zongzi_eat', note: '你们甜咸各买了一个，互相尝了一口，谁也没说服谁。' },
-      { t: '把券送给没回家的同学', e: { social: 4, mind: 2 }, f: 'zongzi_gift', note: '同学说下次请你吃饭，你说不用，记得把粽叶扔对垃圾桶就行。' },
-      { t: '懒得去领，券过期了', e: { study: 1, mind: -1 }, f: 'zongzi_miss', note: '你看到群里有人晒粽子，才想起自己还有一张券。省下排队的时间，多看了一会儿书。' }
+      { t: '把券送给没回家的同学', e: { social: 4, mind: 2 }, f: 'zongzi_gift', note: '同学说下次请你吃饭，你说不用，记得把粽叶扔对垃圾桶就行。' }
     ]
   },
   {

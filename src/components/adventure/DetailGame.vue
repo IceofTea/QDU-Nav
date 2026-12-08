@@ -2427,7 +2427,7 @@ onBeforeUnmount(() => {
       <div class="detail-hero">
         <div class="dh-badge">青岛大学 · 四年生活模拟</div>
         <div class="dh-title">四十个月，从金家岭到浮山</div>
-        <div class="dh-sub">{{ DETAIL_ENDINGS.length }} 个结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 8 学期（临床 10 学期）</div>
+        <div class="dh-sub">{{ DETAIL_ENDINGS.length }} 个完整版结局 + 经典版 {{ ADV_ENDINGS.length }} 个 = 共 {{ TOTAL_ENDINGS }} 个 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 8 学期（临床 10 学期）</div>
         <div class="dh-chips">
           <span>早八</span>
           <span>封校</span>
