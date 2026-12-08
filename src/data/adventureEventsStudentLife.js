@@ -8,6 +8,7 @@
 export const DETAIL_STUDENT_LIFE_EVENTS = [
   {
     id: 'r_campus_run', stage: [1, 2, 3, 4], weight: 3, tags: ['life', 'money', 'body'],
+    req: { beforeDate: [2022, 9] },
     title: '校园跑',
     text: '体育课要求本学期完成 80 公里校园跑，APP 上的轨迹一圈圈叠在剑湖和操场之间。有人早起绕湖，有人在宿舍摇手机，还有人明码标价：代跑一次 20，包月 300。',
     choices: [

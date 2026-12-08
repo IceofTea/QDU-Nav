@@ -77,18 +77,90 @@ export function examRankFor(score) {
   return { label: '挂科边缘', tone: 'risk', note: '这个成绩单有点危险，假期得把短板补一补。' }
 }
 
-/** 学期评优：学年末志愿时长不足 20 小时会扣综测；期末前列还能再拿一点综测。 */
-export function semesterCompAfter(state, checkVolunteer = false, examScore = null) {
-  const base = Number(state?.comprehensive) || 40
-  const gain = termCompGain(state?.attrs?.study)
+/**
+ * 综测构成：智育 60 + 德育 15 + 体育 8 + 美育与劳动 7 + 加分 10，再扣违纪 / 挂科 / 志愿不足。
+ * 智育直接用期末成绩，保证「成绩好但综测低」和「活动多但挂科」都能被看见。
+ */
+export function compBreakdown(state, checkVolunteer = false, examScore = null) {
+  const attrs = state?.attrs || {}
+  const exam = examScore == null
+    ? examScoreFor(state)
+    : Math.max(0, Math.min(100, Number(examScore) || 0))
+  const flags = Array.isArray(state?.flags) ? state.flags : []
+  const dorm = Number(state?.dormMood) || 70
   const hours = Number(state?.volunteerHours ?? state?.termVolunteer) || 0
-  const penalty = checkVolunteer && hours < 20 ? 4 : 0
-  let examBonus = 0
-  if (examScore != null) {
-    const n = Number(examScore) || 0
-    examBonus = n >= 85 ? 2 : n >= 75 ? 1 : 0
+  const social = Number(attrs.social) || 0
+  const body = Number(attrs.body) || 0
+
+  const study = Math.round(exam * 0.6)
+  const moral = Math.min(15, Math.round(hours * 0.5)
+    + (flags.includes('volunteer_teach') ? 2 : 0)
+    + (flags.includes('student_union') ? 1 : 0)
+    + (flags.includes('comp_review_help') ? 1 : 0))
+  const sport = Math.round(Math.max(0, body) * 0.08)
+  const aesthetic = Math.min(7, Math.round(Math.max(0, social) * 0.03)
+    + (dorm >= 80 ? 4 : dorm >= 60 ? 2 : 0))
+
+  let bonus = 0
+  const bonusParts = []
+  if (flags.includes('competition') || flags.includes('comp_contest') || flags.includes('contest_join')) {
+    bonus += 3
+    bonusParts.push('竞赛')
   }
-  return Math.max(0, Math.min(100, base + gain + examBonus - penalty))
+  if (flags.includes('paper_revision') || flags.includes('paper_lower') || flags.includes('paper_writer')) {
+    bonus += 2
+    bonusParts.push('科研')
+  }
+  if (flags.includes('comp_union') || flags.includes('student_union')) {
+    bonus += 1
+    bonusParts.push('学生工作')
+  }
+  if (flags.includes('comp_sports')) {
+    bonus += 1
+    bonusParts.push('体育获奖')
+  }
+  bonus = Math.min(10, bonus)
+
+  let penalty = 0
+  const penaltyParts = []
+  if (flags.includes('failed_course')) {
+    penalty += 5
+    penaltyParts.push('课程不及格 -5')
+  }
+  if (flags.includes('discipline') || flags.includes('cook_caught') || flags.includes('close_call')) {
+    penalty += 4
+    penaltyParts.push('通报 / 违纪 -4')
+  }
+  if (checkVolunteer && hours < 20) {
+    penalty += 3
+    penaltyParts.push('志愿不足 20 小时 -3')
+  }
+
+  const raw = Math.max(0, Math.min(100, study + moral + sport + aesthetic + bonus - penalty))
+  return {
+    exam,
+    study,
+    moral,
+    sport,
+    aesthetic,
+    bonus,
+    penalty,
+    raw,
+    hours,
+    dorm,
+    bonusParts,
+    penaltyParts
+  }
+}
+
+/**
+ * 学期综测：80% 看本学期表现，20% 保留前几个学期积累的奖惩印象。
+ * 这样一次通报不会跟一辈子，但连续摆烂也拉不回来。
+ */
+export function semesterCompAfter(state, checkVolunteer = false, examScore = null) {
+  const now = compBreakdown(state, checkVolunteer, examScore)
+  const prev = Number(state?.comprehensive) || 40
+  return Math.max(0, Math.min(100, Math.round(now.raw * 0.8 + prev * 0.2)))
 }
 
 export const MONTH_LABELS = {
@@ -169,7 +241,7 @@ export function loanArrivalFor(state) {
   return ECONOMY.loanPerYear - ECONOMY.tuition - ECONOMY.dormFee
 }
 
-/** 非假期：七档月度生活方案，金额按青岛食堂真实价格与外卖/聚餐水平。 */
+/** 非假期：六档基础月度生活方案，买到小锅后多一档「小锅煮面」。 */
 export const BUDGET_PLANS = [
   {
     id: 'thrifty',
@@ -179,16 +251,6 @@ export const BUDGET_PLANS = [
     cost: 1050,
     e: { body: 1, mind: 1, social: 1 },
     note: '早餐 4 元、午晚各 12 元，一天约 28 元。一荤两素，偶尔加个鸡腿，月底不至于见底。'
-  },
-  {
-    id: 'cook',
-    emoji: '🍳',
-    title: '宿舍自己做饭',
-    tag: '省钱 · 违规风险',
-    cost: 900,
-    risk: 0.35,
-    e: { body: 1, mind: 1, skill: 1, social: -1, anxiety: 1 },
-    note: '买小锅和菜，番茄鸡蛋面、蒸红薯、煮玉米。比食堂省一点，也练出了手艺；但学校禁用大功率电器，这个月有概率查寝，被查到会没收、写检查、扣综测。'
   },
   {
     id: 'takeout',
@@ -276,7 +338,25 @@ export const VACATION_PLANS = [
 ]
 
 export function budgetPlansFor(state) {
-  return monthMeta(state).isVacation ? VACATION_PLANS : BUDGET_PLANS
+  if (monthMeta(state).isVacation) return VACATION_PLANS
+  const plans = BUDGET_PLANS.slice()
+  if ((state?.flags || []).includes('cook_device')) {
+    const i = plans.findIndex((p) => p.id === 'takeout')
+    const noodle = {
+      id: 'noodle',
+      emoji: '🍜',
+      title: '小锅煮面',
+      tag: '省钱 · 违规风险',
+      cost: 1050,
+      saving: 120,
+      risk: 0.12,
+      cook: true,
+      e: { body: 1, mind: 1, skill: 1, social: -1, anxiety: 1 },
+      note: '晚上在宿舍煮一把面、卧个蛋，一个月能比食堂省下 120 元左右。锅藏在衣柜最里面；查寝被翻出来就没收、写检查、扣综测。'
+    }
+    plans.splice(i >= 0 ? i : plans.length, 0, noodle)
+  }
+  return plans
 }
 
 /* ============================================================
@@ -361,7 +441,8 @@ export const DETAIL_MONTHLY_EVENTS = [
     text: '零点还没到，宿舍里已经有人把购物车截图发到群里：「帮我看看还差多少满减。」你的购物车里躺着球鞋、外套、纸巾和一本一直没舍得买的专业书。',
     choices: [
       { t: '只囤日用品，凑够满减', e: { mind: 2, experience: 2 }, money: -220, f: 'double11_need', note: '纸巾和洗衣液堆在柜子里，你觉得自己终于会过日子了。' },
-      { t: '买下那双看了很久的球鞋', e: { social: 3, mind: 4, anxiety: 2 }, money: -600, f: 'double11_shoes', note: '鞋盒打开的一瞬间很开心，月底看账单时又有点心虚。' },
+      { t: '买下那双看了很久的球鞋', e: { social: 3, mind: 4, anxiety: 2 }, money: -600, needMoney: 600, f: 'double11_shoes', note: '鞋盒打开的一瞬间很开心，月底看账单时又有点心虚。' },
+      { t: '换掉卡了三年的手机', e: { mind: 6, experience: 2, anxiety: 1 }, money: -2999, needMoney: 2999, f: 'double11_phone', note: '新手机到手，旧手机里的照片导了整整一晚。你把它擦干净，收进抽屉，没舍得扔。' },
       { t: '关掉购物车，去操场跑两圈', e: { body: -1, mind: 4, anxiety: -2 }, f: 'double11_skip', note: '你把想买的东西记在备忘录里，决定等真正需要时再说。' }
     ]
   },
@@ -452,7 +533,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '换到更便宜的窗口', e: { body: -1, mind: -1 }, money: 60, f: 'canteen_cheap', note: '你摸清了每个窗口的性价比，成了宿舍的「食堂活地图」，这个月也省下一点饭钱。' },
       { t: '该吃吃，身体要紧', e: { body: 3, mind: 2 }, money: -150, f: 'canteen_health', note: '你多花了点钱，但下午上课不再饿得发慌。' },
-      { t: '买锅在宿舍自己做', e: { skill: 4, body: 2, social: 2 }, money: -220, f: 'canteen_cook', note: '第一锅番茄鸡蛋面卖相一般，香味把隔壁宿舍都招来了。' }
+      { t: '买锅在宿舍自己做', e: { skill: 4, body: 2, social: 2 }, money: -220, f: 'cook_device', note: '第一锅番茄鸡蛋面卖相一般，香味把隔壁宿舍都招来了。你把锅藏进衣柜最里面，从此每个月都可以选「小锅煮面」。' }
     ]
   },
   {
@@ -578,11 +659,11 @@ export const DETAIL_MONTHLY_EVENTS = [
   {
     id: 'cal_graduation_photo', stage: [8, 10], month: [3], random: false, weight: 26, tags: ['monthly', 'social', 'calendar'],
     title: '毕业照',
-    text: '摄影师在图书馆门口架好机器，班里的人陆续到齐。有人穿了正装，有人还穿着拖鞋。摄影师喊：「看镜头，笑一笑！」你忽然发现，很多人是最后一次这样站在一起。',
+    text: '摄影师在图书馆门口架好机器，班里的人陆续到齐。有人穿了正装，有人还穿着拖鞋。摄影师喊：「看镜头，笑一笑！」你忽然发现，很多人是最后一次这样站在一起。拍完集体照，还有半天时间——你想叫谁来，把这一天过完整？',
     choices: [
-      { t: '认真拍完，和每个人都合影', e: { social: 6, mind: 5, experience: 3 }, money: -60, f: 'grad_photo_all', note: '你拍了很多张，回宿舍翻相册时笑出了声。' },
-      { t: '只和室友拍几张搞怪的', e: { social: 4, mind: 5 }, f: 'grad_photo_dorm', note: '你们把学士帽扔向天空，照片糊了，但每个人都笑得很真。' },
-      { t: '不太想去，觉得没必要', e: { study: 2, mind: -2, social: -2 }, f: 'grad_photo_skip', note: '你留在宿舍改论文，听见楼下传来的笑声，心里空了一下。照片可以补拍，有些人以后却很难再见。' }
+      { t: '把爸妈、室友和几个朋友都叫来', e: { social: 6, mind: 5, experience: 3 }, money: -200, family: 8, gradPhoto: 'all', f: 'grad_photo_all', note: '你给家里打了电话，又在群里发了定位。那天图书馆门口很热闹，有人帮你整理学士帽，有人举着手机拍了很久。' },
+      { t: '和室友、朋友拍完，晚上吃散伙饭', e: { social: 5, mind: 5, body: -1 }, money: -120, gradPhoto: 'friends', f: 'grad_photo_friends', note: '你们把学士帽扔向天空，照片糊了，但每个人都笑得很真。晚上那顿饭吃到很晚，谁也没先走。' },
+      { t: '爸妈来不了，自己拍完就回宿舍', e: { mind: -2, social: -2, experience: 1 }, gradPhoto: 'alone', f: 'grad_photo_alone', note: '你拍完集体照，站在人群外面看了一会儿。照片可以补拍，有些人以后却很难再见。' }
     ]
   },
   {
@@ -813,12 +894,12 @@ export const DETAIL_MONTHLY_EVENTS = [
   },
   {
     id: 'dorm_raid', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], random: false, weight: 0, repeatable: true, tags: ['monthly', 'dorm', 'risk'],
-    title: '查寝',
-    text: '宿管阿姨和辅导员突然敲门，说是例行检查大功率电器。你桌上还放着那个小电锅，插头没来得及拔。学校规定宿舍不能用大功率电器，走廊里已经有人被登记了房号。',
+    title: '查寝：衣柜里的锅',
+    text: '宿管阿姨和辅导员突然敲门，说是例行检查大功率电器。你衣柜最里面还压着那个小电锅，插头没来得及收。走廊里已经有人被登记了房号。',
     choices: [
-      { t: '主动认错，写份检查', e: { mind: -1, anxiety: 1 }, comp: -2, money: -50, f: 'dorm_raid_apologize', note: '你写了检查，锅被收走，阿姨说毕业再领。辅导员在班群里提醒了一句。' },
-      { t: '藏进柜子，说是室友的', e: { anxiety: 3, mind: -2, social: -2 }, comp: -4, f: 'dorm_raid_hide', note: '阿姨翻了两下没找到，但室友看你的眼神有点复杂。' },
-      { t: '找辅导员求情，保证不再用', e: { social: 2, mind: 1 }, comp: -1, money: -100, f: 'dorm_raid_plead', note: '辅导员念在初犯，只让你写检查、把锅交上去，没通报。' }
+      { t: '主动认错，写份检查', e: { mind: -1, anxiety: 1 }, comp: -2, money: -50, cookConfiscate: true, f: 'dorm_raid_apologize', note: '你写了检查，锅被收走，阿姨说毕业再领。辅导员在班群里提醒了一句。' },
+      { t: '藏进柜子，说是室友的', e: { anxiety: 3, mind: -2, social: -2 }, comp: -4, f: 'dorm_raid_hide', note: '阿姨翻了两下没找到，但室友看你的眼神有点复杂。锅保住了，宿舍气氛没保住。' },
+      { t: '找辅导员求情，保证不再用', e: { social: 2, mind: 1 }, comp: -1, money: -100, cookConfiscate: true, f: 'dorm_raid_plead', note: '辅导员念在初犯，只让你写检查、把锅交上去，没通报。' }
     ]
   },
   {

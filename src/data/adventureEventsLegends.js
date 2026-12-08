@@ -14,11 +14,12 @@ export const DETAIL_LEGEND_EVENTS = [
     text: '11 月 3 日，晚上九点。你在博学楼复习高等数学，期中还有一周。群里忽然有人发了句「小憩之隅那边出事了」，几秒后又撤回。室友问你：「还去那个角落背书吗？那儿安静。」',
     choices: [
       { t: '换个亮堂的教室，命要紧', e: { study: 4, mind: 3 }, f: 'bxs_avoid', note: '你收拾书包去了另一间教室。第二天听说，昨晚小憩之隅有人被通报了。' },
-      { t: '就去看看，能出什么事', e: { mind: -5 }, badEnd: 'end_bxs', note: '你走到小憩之隅，发现门口的声控灯一直亮着。第二天，学院通报栏更新了。' }
+      { t: '去门口看一眼，不进去', e: { mind: -6, anxiety: 8 }, comp: -6, f: 'bxs_witness', note: '你走到小憩之隅门口，看见辅导员和保安已经在了。第二天学院通报批评，你被叫去写了情况说明。没有更坏的事发生，但那几天你路过博学楼都绕着走。' },
+      { t: '绕到后面，翻进去看看', e: { mind: -2, anxiety: 10 }, badEnd: 'end_bxs', f: 'bxs_trespass', note: '你从侧门溜了进去。手电筒的光扫过来时，你才发现自己已经解释不清了。' }
     ]
   },
   {
-    id: 'legend_hongyuan', stage: [3, 4, 5], weight: 2, tags: ['legend', 'bad', 'life'],
+    id: 'legend_hongyuan', stage: [1, 3, 4, 5], weight: 2, tags: ['legend', 'bad', 'life'],
     req: { yearMin: 2021 },
     title: '泓园的下水道',
     text: '暴雨下了一整夜。早上你下楼，发现泓园宿舍区门口积了一大片水，颜色不太对，味道也不太对。群里有人说「下水道又返水了」，有人已经挽起裤腿准备蹚过去。',
@@ -38,7 +39,7 @@ export const DETAIL_LEGEND_EVENTS = [
     ]
   },
   {
-    id: 'legend_cheat', stage: [2, 3, 4, 5, 6, 7], weight: 1, tags: ['legend', 'bad', 'study'],
+    id: 'legend_cheat', stage: [1, 2, 3, 4, 5, 6, 7], weight: 1, tags: ['legend', 'bad', 'study'],
     title: '考试周的小纸条',
     text: '考试周，图书馆座位全满。你复习到凌晨，发现邻座有人在往手心抄公式。他看了你一眼，压低声音说：「明天那门，要不要一起？」',
     choices: [
@@ -47,7 +48,7 @@ export const DETAIL_LEGEND_EVENTS = [
     ]
   },
   {
-    id: 'legend_scam', stage: [2, 3, 4, 5, 6, 7], weight: 1, tags: ['legend', 'bad', 'life'],
+    id: 'legend_scam', stage: [1, 2, 3, 4, 5, 6, 7], weight: 1, tags: ['legend', 'bad', 'life'],
     title: '兼职刷单',
     text: '群里有人发兼职广告：「动动手指，日入三百，先交 99 元押金。」头像是个穿西装的年轻人，朋友圈里全是提车照片。你正好缺钱。',
     choices: [
@@ -72,7 +73,7 @@ export const DETAIL_LEGEND_EVENTS = [
 export const DETAIL_LEGENDS = [
   {
     id: 'legend_bxs_2021', emoji: '🚨', title: '博学楼小憩之隅',
-    hint: '2021 级、工科、大一上、11 月 3 日晚上。听说过那晚的通报，就知道该绕开哪里。',
+    hint: '2021 级、工科、大一上、11 月 3 日晚上。听说那晚的通报，就知道该绕开哪里；门口看一眼会被通报，翻进去则是另一回事。',
     desc: '你在博学楼撞见了那晚的通报，也明白了有些热闹不能凑。'
   },
   {

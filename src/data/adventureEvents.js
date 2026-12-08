@@ -12,6 +12,7 @@ import { DETAIL_STUDENT_LIFE_EVENTS } from './adventureEventsStudentLife.js'
 import { DETAIL_TOURISM_EVENTS } from './adventureEventsTourism.js'
 import { DETAIL_PROFESSIONAL_EVENTS } from './adventureEventsProfessional.js'
 import { DETAIL_CAMPUS_EVENTS, MILITARY_2022_EVENT } from './adventureEventsCampus.js'
+import { DETAIL_FLAVOR_EVENTS, PARTNER_EVENT } from './adventureEventsFlavor.js'
 import {
   DETAIL_MONTHLY_EVENTS,
   DETAIL_VACATION_EVENTS,
@@ -22,6 +23,7 @@ import {
   licenseEventIdFor
 } from './adventureMonths.js'
 import { DETAIL_STAGES, DETAIL_YEARS } from './adventureMajors.js'
+import { campusOf } from './adventureCareer.js'
 
 const FIXED_EVENTS = { ...CORE_FIXED_EVENTS }
 for (const e of DETAIL_LEGEND_EVENTS) FIXED_EVENTS[e.id] = e
@@ -32,6 +34,8 @@ for (const e of DETAIL_PROFESSIONAL_EVENTS) FIXED_EVENTS[e.id] = e
 for (const e of DETAIL_TERM_STORY_EVENTS) FIXED_EVENTS[e.id] = e
 // 校园生活扩展：延期军训等条件事件
 FIXED_EVENTS[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
+// 100% 触发一次的心动事件，按存档时间注入
+FIXED_EVENTS[PARTNER_EVENT.id] = PARTNER_EVENT
 
 export { FIXED_EVENTS as DETAIL_FIXED_EVENTS }
 
@@ -45,6 +49,7 @@ export const DETAIL_RANDOM_POOL = [
   ...DETAIL_TOURISM_EVENTS,
   ...DETAIL_PROFESSIONAL_EVENTS,
   ...DETAIL_CAMPUS_EVENTS,
+  ...DETAIL_FLAVOR_EVENTS,
   ...DETAIL_MONTHLY_EVENTS,
   ...DETAIL_TERM_STORY_EVENTS
 ]
@@ -58,6 +63,7 @@ for (const e of DETAIL_RANDOM_POOL) BY_ID[e.id] = e
 for (const e of DETAIL_VACATION_POOL) BY_ID[e.id] = e
 for (const e of DETAIL_LICENSE_EVENTS) BY_ID[e.id] = e
 BY_ID[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
+BY_ID[PARTNER_EVENT.id] = PARTNER_EVENT
 
 export function eventById(id) {
   return BY_ID[id] || null
@@ -144,6 +150,16 @@ export function eventEligible(e, state) {
     const cy = calendarYearOf(state)
     const allowed = Array.isArray(req.calendarYear) ? req.calendarYear : [req.calendarYear]
     if (!allowed.includes(cy)) return false
+  }
+  if (req.notCalendarYear != null) {
+    const cy = calendarYearOf(state)
+    const blocked = Array.isArray(req.notCalendarYear) ? req.notCalendarYear : [req.notCalendarYear]
+    if (blocked.includes(cy)) return false
+  }
+  if (req.campus != null) {
+    const campus = campusOf(state)
+    const allowed = Array.isArray(req.campus) ? req.campus : [req.campus]
+    if (!allowed.includes(campus)) return false
   }
   if (req.flag && !flags.includes(req.flag)) return false
   if (req.notFlag && flags.includes(req.notFlag)) return false
@@ -242,6 +258,7 @@ function fallbackRandom(state, fixed, excludeIds, count) {
     eventEligible(e, state) &&
     e.random !== false &&
     !(e.tags || []).includes('legend') &&
+    !(e.tags || []).includes('flavor') &&
     !(e.tags || []).includes('vacation') &&
     !(e.tags || []).includes('license') &&
     !fixed.includes(e.id) &&
@@ -334,6 +351,13 @@ function fixedForMonth(state) {
     if (!eventEligible(e, state)) continue
     if (!out.some((x) => x.id === e.id)) out.push(e)
   }
+  // 快讯池里的时代事件（五一、海军节、618、校园跑恢复等）同样按公历挂载；
+  // 纯快讯（flavor: true）留给每月固定的一条快讯位。
+  for (const e of DETAIL_FLAVOR_EVENTS) {
+    if (!e.month || e.flavor) continue
+    if (!eventEligible(e, state)) continue
+    if (!out.some((x) => x.id === e.id)) out.push(e)
+  }
   return out
 }
 
@@ -342,12 +366,20 @@ export function drawVacationEvents(state) {
   const ids = []
   const stage = Number(state.stage) || 1
   const seen = new Set(state.seen || [])
+  if (shouldInjectPartner(state)) ids.push(PARTNER_EVENT.id)
   // 假期也有固定事件：2022 级补军训钉在 2023 年 7 月（stage 2 · 暑假）。
   const special = MONTH_SPECIAL_FIXED[stage + '-5'] || []
   for (const id of special) {
     const e = BY_ID[id]
     if (!e || (!e.repeatable && seen.has(e.id))) continue
     if (!eventEligible(e, state)) continue
+    if (!ids.includes(e.id)) ids.push(e.id)
+  }
+  // 假期档期里的时代事件：黑神话发售等。
+  for (const e of DETAIL_FLAVOR_EVENTS) {
+    if (e.flavor || !e.month || !monthMatches(e, 5)) continue
+    if (!eventEligible(e, state)) continue
+    if (!e.repeatable && seen.has(e.id)) continue
     if (!ids.includes(e.id)) ids.push(e.id)
   }
   const licId = licenseEventIdFor(state)
@@ -365,20 +397,51 @@ export function drawVacationEvents(state) {
     if (all.length) picked = pickRandomEvents(all, state, 1)
   }
   if (!ids.length && !picked.length) ids.push('vac_reading')
-  return ids.concat(picked.map((e) => e.id))
+  const flavor = drawFlavorEvent(state, ids.concat(picked.map((e) => e.id)))
+  return ids.concat(picked.map((e) => e.id), flavor ? [flavor.id] : [])
 }
 
-/** 生成本月事件 id 队列：固定主线 1–3 条 + 随机补足到 3 条。 */
+/** 每月一条校园快讯：独立于主线与普通随机，保证每个年级的密度一致。 */
+function drawFlavorEvent(state, excludeIds) {
+  const seen = new Set(state.seen || [])
+  const exclude = new Set(excludeIds || [])
+  const pool = DETAIL_FLAVOR_EVENTS.filter((e) =>
+    e.flavor === true &&
+    eventEligible(e, state) &&
+    e.random !== false &&
+    !(e.tags || []).includes('partner') &&
+    !exclude.has(e.id) &&
+    (e.repeatable || !seen.has(e.id))
+  )
+  if (!pool.length) return null
+  return pickWeighted(pool)
+}
+
+function shouldInjectPartner(state) {
+  const flags = state.flags || []
+  if (flags.includes('partner_missed') || flags.includes('partner_chase') || flags.includes('partner_diary')) return false
+  const seen = new Set(state.seen || [])
+  if (seen.has(PARTNER_EVENT.id)) return false
+  const at = Number(state.partnerAt) || 0
+  return at > 0 && Number(state.absMonth || 0) >= at
+}
+
+/** 生成本月事件 id 队列：固定主线 + 一条校园快讯 + 随机补足到 4 条左右。 */
 export function drawMonthEvents(state) {
   if ((Number(state.month) || 1) >= 5) return drawVacationEvents(state)
   const fixed = fixedForMonth(state)
   const fixedIds = fixed.map((e) => e.id)
+  if (shouldInjectPartner(state) && !fixedIds.includes(PARTNER_EVENT.id)) {
+    fixedIds.unshift(PARTNER_EVENT.id)
+  }
   const seen = new Set(state.seen || [])
   const pool = DETAIL_RANDOM_POOL.filter((e) =>
     eventEligible(e, state) &&
     e.random !== false &&
+    !(e.tags || []).includes('flavor') &&
     !(e.tags || []).includes('vacation') &&
     !(e.tags || []).includes('license') &&
+    !(e.tags || []).includes('partner') &&
     !seen.has(e.id) &&
     !fixedIds.includes(e.id)
   )
@@ -387,7 +450,8 @@ export function drawMonthEvents(state) {
   if (picked.length < need) {
     picked.push(...fallbackRandom(state, fixedIds, picked.map((e) => e.id), need - picked.length))
   }
-  return fixedIds.concat(picked.map((e) => e.id))
+  const flavor = drawFlavorEvent(state, fixedIds.concat(picked.map((e) => e.id)))
+  return fixedIds.concat(picked.map((e) => e.id), flavor ? [flavor.id] : [])
 }
 
 /** 修改器「重抽」：按当前月份重抽，不改变固定主线。 */
