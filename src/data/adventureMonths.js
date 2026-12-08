@@ -363,7 +363,7 @@ export function budgetPlansFor(state) {
    固定月份事件：把校园大事件钉在具体月份
    ============================================================ */
 export const MONTH_SPECIAL_FIXED = {
-  '1-1': ['cal_military', 'dorm_plan', 'now_ac'],
+  '1-1': ['cal_military', 'dorm_plan', 'now_ac', 'cal_midautumn'],
   '1-2': ['cal_national_day', 'r_tieba_smallbar'],
   '1-3': ['cal_welcome_gala', 'cal_double11', 'cal_sports_meet', 'legend_bxs_2021', 'lottery_scratch'],
   '1-4': ['cal_new_year', 'nostalgia_early_holiday'],
@@ -372,7 +372,7 @@ export const MONTH_SPECIAL_FIXED = {
   '2-3': ['cal_sports_meet', 'now_scooter_launch'],
   '2-4': ['cal_zongzi'],
   '2-5': ['cal_military_2022'],
-  '3-1': ['cal_freshman_help', 'dorm_plan', 'cet_signup', 'cal_sell_card'],
+  '3-1': ['cal_freshman_help', 'dorm_plan', 'cet_signup', 'cal_sell_card', 'cal_midautumn'],
   '3-2': ['r_tieba_smallbar', 'cal_national_day'],
   '3-3': ['cal_sports_meet', 'lottery_scratch', 'cal_double11'],
   '3-4': ['nostalgia_early_holiday'],
@@ -380,14 +380,14 @@ export const MONTH_SPECIAL_FIXED = {
   '4-2': ['cal_spring_outing', 'cal_holiday_trip'],
   '4-3': ['cal_sports_meet', 'now_scooter_launch'],
   '4-4': ['cal_zongzi'],
-  '5-1': ['dorm_plan', 'cet_signup', 'cal_sell_quilt'],
+  '5-1': ['dorm_plan', 'cet_signup', 'cal_sell_quilt', 'cal_midautumn'],
   '5-2': ['r_tieba_barowner', 'cal_national_day'],
   '5-3': ['r_tieba_scandal', 'cal_winter_exam', 'cal_double11'],
   '5-4': ['r_tieba_meetup', 'nostalgia_early_holiday'],
   '6-1': ['nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
   '6-2': ['cal_holiday_trip'],
   '6-4': ['cal_zongzi'],
-  '7-1': ['now_ac', 'nostalgia_ac', 'dorm_plan', 'cet_signup', 'cal_sell_card'],
+  '7-1': ['now_ac', 'nostalgia_ac', 'dorm_plan', 'cet_signup', 'cal_sell_card', 'cal_midautumn'],
   '7-2': ['cal_national_day'],
   '7-3': ['cal_license_credit', 'cal_license_miss', 'cal_winter_exam', 'cal_double11'],
   '7-4': ['nostalgia_ac_wait', 'nostalgia_early_holiday'],
@@ -395,8 +395,9 @@ export const MONTH_SPECIAL_FIXED = {
   '8-2': ['cal_holiday_trip'],
   '8-3': ['cal_graduation_photo'],
   '8-4': ['cal_graduation_gala', 'cal_zongzi', 'nostalgia_ac_grad'],
-  '9-1': ['dorm_plan', 'cal_sell_quilt'],
-  '9-4': ['cal_zongzi'],
+  '9-1': ['dorm_plan', 'cal_sell_quilt', 'cal_midautumn'],
+  '9-2': ['cal_national_day'],
+  '9-3': ['cal_double11'],
   '10-1': ['dorm_plan'],
   '10-3': ['cal_graduation_photo'],
   '10-4': ['cal_graduation_gala', 'cal_zongzi']
@@ -417,7 +418,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_midautumn', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], weight: 20, tags: ['monthly', 'life', 'food', 'calendar'],
+    id: 'cal_midautumn', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], weight: 20, repeatable: true, req: { term: 'fall' }, tags: ['monthly', 'life', 'food', 'calendar'],
     title: '中秋怎么过',
     text: '中秋和国庆挨得很近，宿舍群里讨论要不要回家。有人抢到了票，有人嫌路远。楼下超市的月饼买一送一，阿姨说：「不回家就给自己买块好的。」',
     choices: [
@@ -428,7 +429,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_national_day', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [2], weight: 16, req: { term: 'fall' }, tags: ['monthly', 'life', 'money', 'calendar'],
+    id: 'cal_national_day', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9], month: [2], weight: 16, repeatable: true, req: { term: 'fall' }, tags: ['monthly', 'life', 'money', 'calendar'],
     title: '国庆七天',
     text: '国庆七天假，宿舍里分成三派：回家、留青、出去旅游。车票已经涨了一轮，台东的民宿也贵得离谱。你打开记账软件，看了看这个月剩下的钱。',
     choices: [
@@ -438,7 +439,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_double11', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [3], weight: 18, req: { term: 'fall' }, tags: ['monthly', 'money', 'life'],
+    id: 'cal_double11', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9], month: [3], weight: 18, repeatable: true, req: { term: 'fall' }, tags: ['monthly', 'money', 'life'],
     title: '双十一',
     text: '零点还没到，宿舍里已经有人把购物车截图发到群里：「帮我看看还差多少满减。」你的购物车里躺着球鞋、外套、纸巾和一本一直没舍得买的专业书。',
     choices: [
@@ -905,7 +906,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_mooncake', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], random: true, repeatable: true, weight: 8, tags: ['monthly', 'calendar', 'food', 'social'],
+    id: 'cal_mooncake', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], random: true, repeatable: true, weight: 8, req: { term: 'fall' }, tags: ['monthly', 'calendar', 'food', 'social'],
     title: '中秋月饼',
     text: '学院发中秋月饼，班委在群里喊人去宿舍楼下领。两盒月饼堆在推车上，还要按宿舍分发。有人问能不能代领，有人说自己减肥不吃了。',
     choices: [
@@ -916,7 +917,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_zongzi', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [4], random: false, repeatable: true, weight: 8, tags: ['monthly', 'calendar', 'food', 'social'],
+    id: 'cal_zongzi', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [4], random: false, repeatable: true, weight: 8, req: { term: 'spring' }, tags: ['monthly', 'calendar', 'food', 'social'],
     title: '端午怎么过',
     text: '端午三天假，学校发粽子券，班委统计人数、去后勤领券再分发。宿舍群里有人抢回家的票，有人计划去老城区转转。食堂窗口前排起了队，有人说甜粽才是正统，有人说肉粽才配叫粽子。',
     choices: [
