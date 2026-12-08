@@ -58,7 +58,7 @@ img.shot{max-width:100%;max-height:260px;border-radius:9px;margin-top:8px;displa
 
 <div id="loginView" class="login">
   <h2>🛡️ 青大内容审核台</h2>
-  <p>校园墙、讨论、评论、投稿在公开展示前都必须经过这里。<br>未审核内容仅作者自己可见。</p>
+  <p>百科讨论、评论、投稿在公开展示前都必须经过这里。<br>小应用建议反馈只读展示，不会公开。</p>
   <input id="token" type="password" placeholder="管理员口令" autocomplete="off" onkeydown="if(event.key==='Enter')login()">
   <button class="btn primary" onclick="login()">进入审核台</button>
   <div class="err" id="err"></div>
@@ -79,10 +79,12 @@ img.shot{max-width:100%;max-height:260px;border-radius:9px;margin-top:8px;displa
       <button class="tab on" data-tab="pending" onclick="switchTab('pending')">⏳ 待审核 <span id="nPending"></span></button>
       <button class="tab" data-tab="approved" onclick="switchTab('approved')">✓ 已通过</button>
       <button class="tab" data-tab="rejected" onclick="switchTab('rejected')">✕ 已拒绝</button>
+      <button class="tab" data-tab="feedback" onclick="switchTab('feedback')">💡 建议反馈</button>
     </div>
     <div class="panel" id="list"><div class="empty">加载中…</div></div>
     <div class="hint" style="margin-top:14px">
-      审核范围：校园墙帖子、百科讨论、评论、投稿。通过后立即在小应用公开；拒绝后仅作者自己可见。<br>
+      审核范围：百科讨论、评论、投稿。通过后立即在小应用公开；拒绝后仅作者自己可见。<br>
+      「建议反馈」为只读列表，来自青大导航小应用，不在应用内公开展示。<br>
       本页仅管理员使用，请勿外传链接。
     </div>
   </div>
@@ -97,7 +99,7 @@ const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJ
 const PASS_HASH = 'cd43cfeb74a5d67f2943b51f2b98063eedf4efbf028be6c094fa7524b0f8db72';
 const LOCK_KEY = 'qdu_mod_lock';
 let TAB = 'pending';
-let DATA = { posts: [], replies: [] };
+let DATA = { posts: [], replies: [], feedback: [] };
 
 function toast(msg, err) {
   const t = document.getElementById('toast');
@@ -170,6 +172,14 @@ async function loadAll() {
   const list = document.getElementById('list');
   list.innerHTML = '<div class="empty">加载中…</div>';
   try {
+    if (TAB === 'feedback') {
+      const fb = await sb('wall_posts?tag=eq.nav-feedback' +
+        '&select=id,title,content,author,anonymous,resource,created_at&order=created_at.desc&limit=100');
+      DATA = { posts: [], replies: [], feedback: Array.isArray(fb) ? fb : [] };
+      renderStats();
+      renderList();
+      return;
+    }
     const audit = TAB === 'pending' ? 'pending' : TAB;
     const [posts, replies] = await Promise.all([
       sb('wall_posts?resource->>audit=eq.' + audit +
@@ -188,6 +198,13 @@ async function loadAll() {
 }
 
 function renderStats() {
+  if (TAB === 'feedback') {
+    document.getElementById('stats').innerHTML =
+      '<div class="stat"><b>' + DATA.feedback.length + '</b><span>建议反馈</span></div>' +
+      '<div class="stat"><b>只读</b><span>不在应用内展示</span></div>';
+    document.getElementById('nPending').textContent = '';
+    return;
+  }
   document.getElementById('stats').innerHTML =
     '<div class="stat"><b>' + DATA.posts.length + '</b><span>帖子 / 投稿</span></div>' +
     '<div class="stat"><b>' + DATA.replies.length + '</b><span>待审评论</span></div>' +
@@ -205,7 +222,7 @@ function switchTab(t) {
 function postType(p) {
   if (p.tag === 'wiki-submission') return '百科投稿';
   if (p.tag === 'wiki-thread') return '百科讨论';
-  return '校园墙 · ' + (p.tag || '帖子');
+  return p.tag || '帖子';
 }
 
 function postHtml(p) {
@@ -239,8 +256,22 @@ function replyHtml(r) {
   '</div>';
 }
 
+function fbHtml(p) {
+  const r = p.resource || {};
+  return '<div class="item">' +
+    '<div class="meta"><b>#' + p.id + '</b><span class="badge p">' + esc(r.type || '建议') + '</span>' +
+      '<span>' + esc(p.anonymous ? '匿名同学' : (p.author || '同学')) + '</span>' +
+      '<span>' + fmt(p.created_at) + '</span></div>' +
+    '<div class="text">' + esc(p.content || '') + '</div>' +
+  '</div>';
+}
+
 function renderList() {
   const el = document.getElementById('list');
+  if (TAB === 'feedback') {
+    el.innerHTML = DATA.feedback.map(fbHtml).join('') || '<div class="empty">还没有收到建议反馈</div>';
+    return;
+  }
   const html = DATA.posts.map(postHtml).join('') + DATA.replies.map(replyHtml).join('');
   el.innerHTML = html || '<div class="empty">🎉 当前没有需要审核的内容</div>';
 }
