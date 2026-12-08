@@ -182,7 +182,7 @@ async function loadAll() {
     }
     const audit = TAB === 'pending' ? 'pending' : TAB;
     const [posts, replies] = await Promise.all([
-      sb('wall_posts?resource->>audit=eq.' + audit +
+      sb('wall_posts?tag=not.eq.wiki-thread&resource->>audit=eq.' + audit +
         '&select=id,title,content,tag,author,anonymous,resource,created_at&order=created_at.desc&limit=100'),
       TAB === 'pending'
         ? sb('wall_replies?reply_to=eq.pending&select=id,post_id,author,content,created_at&order=created_at.desc&limit=100')
