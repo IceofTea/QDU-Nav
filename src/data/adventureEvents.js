@@ -11,6 +11,7 @@ import { DETAIL_CALENDAR_EVENTS } from './adventureEventsCalendar.js'
 import { DETAIL_STUDENT_LIFE_EVENTS } from './adventureEventsStudentLife.js'
 import { DETAIL_TOURISM_EVENTS } from './adventureEventsTourism.js'
 import { DETAIL_PROFESSIONAL_EVENTS } from './adventureEventsProfessional.js'
+import { DETAIL_CAMPUS_EVENTS, MILITARY_2022_EVENT } from './adventureEventsCampus.js'
 import {
   DETAIL_MONTHLY_EVENTS,
   DETAIL_VACATION_EVENTS,
@@ -29,6 +30,8 @@ for (const e of DETAIL_CALENDAR_EVENTS) FIXED_EVENTS[e.id] = e
 for (const e of DETAIL_PROFESSIONAL_EVENTS) FIXED_EVENTS[e.id] = e
 // 学期主线：每个学期 4 个学术月各一个固定事件
 for (const e of DETAIL_TERM_STORY_EVENTS) FIXED_EVENTS[e.id] = e
+// 校园生活扩展：延期军训等条件事件
+FIXED_EVENTS[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
 
 export { FIXED_EVENTS as DETAIL_FIXED_EVENTS }
 
@@ -41,6 +44,7 @@ export const DETAIL_RANDOM_POOL = [
   ...DETAIL_STUDENT_LIFE_EVENTS,
   ...DETAIL_TOURISM_EVENTS,
   ...DETAIL_PROFESSIONAL_EVENTS,
+  ...DETAIL_CAMPUS_EVENTS,
   ...DETAIL_MONTHLY_EVENTS,
   ...DETAIL_TERM_STORY_EVENTS
 ]
@@ -53,6 +57,7 @@ for (const e of Object.values(FIXED_EVENTS)) BY_ID[e.id] = e
 for (const e of DETAIL_RANDOM_POOL) BY_ID[e.id] = e
 for (const e of DETAIL_VACATION_POOL) BY_ID[e.id] = e
 for (const e of DETAIL_LICENSE_EVENTS) BY_ID[e.id] = e
+BY_ID[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
 
 export function eventById(id) {
   return BY_ID[id] || null
@@ -91,6 +96,11 @@ export function eventEligible(e, state) {
   if (!e || !state) return false
   if (Array.isArray(e.stage) && !e.stage.includes(state.stage)) return false
   if (!monthMatches(e, state.month || 1)) return false
+  // 2019 级大一下（2020 春）全程在家：寝室、运动会、旅游类事件不触发。
+  if (Number(state.year) === 2019 && Number(state.stage) === 2) {
+    const homeTags = e.tags || []
+    if (homeTags.includes('dorm') || homeTags.includes('sports') || homeTags.includes('tourism')) return false
+  }
   if (e.season === 'winter' || e.season === 'summer') {
     const month = Number(state.month) || 1
     const stage = Number(state.stage) || 1
@@ -109,6 +119,21 @@ export function eventEligible(e, state) {
   if (req.intake != null) {
     const allowed = Array.isArray(req.intake) ? req.intake : [req.intake]
     if (!allowed.includes(Number(state.year))) return false
+  }
+  if (req.notIntake != null) {
+    const blocked = Array.isArray(req.notIntake) ? req.notIntake : [req.notIntake]
+    if (blocked.includes(Number(state.year))) return false
+  }
+  if (req.dormPlan != null) {
+    const allowed = Array.isArray(req.dormPlan) ? req.dormPlan : [req.dormPlan]
+    if (!allowed.includes(state.dormPlan)) return false
+  }
+  // 指定「入学年级 + 学期」排除：用于 2019 级大一下（2020 春）全程在家，
+  // 不让需要到校的事件（寝室、运动会、春游、四六级）误触发。
+  if (Array.isArray(req.notSemester)) {
+    const y = Number(state.year)
+    const s = Number(state.stage)
+    if (req.notSemester.some((x) => Array.isArray(x) && Number(x[0]) === y && Number(x[1]) === s)) return false
   }
   if (req.sinceDate || req.beforeDate) {
     const date = calendarDateOf(state)
@@ -312,13 +337,22 @@ function fixedForMonth(state) {
   return out
 }
 
-/** 假期事件：驾照链 + 1 个假期生活事件。 */
+/** 假期事件：驾照链 + 假期固定事件 + 1 个假期生活事件。 */
 export function drawVacationEvents(state) {
   const ids = []
+  const stage = Number(state.stage) || 1
+  const seen = new Set(state.seen || [])
+  // 假期也有固定事件：2022 级补军训钉在 2023 年 7 月（stage 2 · 暑假）。
+  const special = MONTH_SPECIAL_FIXED[stage + '-5'] || []
+  for (const id of special) {
+    const e = BY_ID[id]
+    if (!e || (!e.repeatable && seen.has(e.id))) continue
+    if (!eventEligible(e, state)) continue
+    if (!ids.includes(e.id)) ids.push(e.id)
+  }
   const licId = licenseEventIdFor(state)
   const lic = licId ? BY_ID[licId] : null
   if (lic && eventEligible(lic, state)) ids.push(lic.id)
-  const seen = new Set(state.seen || [])
   const pool = DETAIL_VACATION_POOL.filter((e) =>
     eventEligible(e, state) &&
     e.random !== false &&

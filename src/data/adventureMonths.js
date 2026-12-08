@@ -283,37 +283,40 @@ export function budgetPlansFor(state) {
    固定月份事件：把校园大事件钉在具体月份
    ============================================================ */
 export const MONTH_SPECIAL_FIXED = {
-  '1-1': ['cal_military', 'now_ac', 'cal_mooncake', 'cal_textbook'],
+  '1-1': ['cal_military', 'dorm_plan', 'now_ac'],
   '1-2': ['cal_national_day', 'r_tieba_smallbar'],
-  '1-3': ['cal_welcome_gala', 'cal_double11', 'cal_sports_meet', 'legend_bxs_2021'],
+  '1-3': ['cal_welcome_gala', 'cal_double11', 'cal_sports_meet', 'legend_bxs_2021', 'lottery_scratch'],
   '1-4': ['cal_new_year', 'nostalgia_early_holiday'],
-  '2-1': ['nostalgia_makeup_exam', 'cal_textbook'],
-  '2-2': ['r_tieba_smallbar'],
+  '2-1': ['nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
+  '2-2': ['r_tieba_smallbar', 'cal_holiday_trip'],
   '2-3': ['cal_sports_meet', 'now_scooter_launch'],
   '2-4': ['cal_zongzi'],
-  '3-1': ['cal_mooncake', 'cal_textbook', 'cal_freshman_help'],
-  '3-2': ['r_tieba_smallbar'],
-  '3-3': ['cal_sports_meet'],
+  '2-5': ['cal_military_2022'],
+  '3-1': ['cal_freshman_help', 'dorm_plan', 'cet_signup', 'cal_sell_card'],
+  '3-2': ['r_tieba_smallbar', 'cal_holiday_trip'],
+  '3-3': ['cal_sports_meet', 'lottery_scratch'],
   '3-4': ['nostalgia_early_holiday'],
-  '4-1': ['r_tieba_smallbar', 'nostalgia_makeup_exam', 'cal_textbook'],
-  '4-2': ['cal_spring_outing'],
+  '4-1': ['r_tieba_smallbar', 'nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
+  '4-2': ['cal_spring_outing', 'cal_holiday_trip'],
   '4-3': ['cal_sports_meet', 'now_scooter_launch'],
   '4-4': ['cal_zongzi'],
-  '5-1': ['cal_mooncake', 'cal_textbook'],
-  '5-2': ['r_tieba_barowner'],
+  '5-1': ['dorm_plan', 'cet_signup', 'cal_sell_quilt'],
+  '5-2': ['r_tieba_barowner', 'cal_holiday_trip'],
   '5-3': ['r_tieba_scandal', 'cal_winter_exam'],
   '5-4': ['r_tieba_meetup', 'nostalgia_early_holiday'],
-  '6-1': ['nostalgia_makeup_exam', 'cal_textbook'],
+  '6-1': ['nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
+  '6-2': ['cal_holiday_trip'],
   '6-4': ['cal_zongzi'],
-  '7-1': ['cal_mooncake', 'now_ac', 'nostalgia_ac', 'cal_textbook'],
+  '7-1': ['now_ac', 'nostalgia_ac', 'dorm_plan', 'cet_signup', 'cal_sell_card'],
   '7-3': ['cal_license_credit', 'cal_license_miss', 'cal_winter_exam'],
   '7-4': ['nostalgia_ac_wait', 'nostalgia_early_holiday'],
-  '8-1': ['nostalgia_makeup_exam', 'cal_textbook'],
+  '8-1': ['nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
+  '8-2': ['cal_holiday_trip'],
   '8-3': ['cal_graduation_photo'],
   '8-4': ['cal_graduation_gala', 'cal_zongzi', 'nostalgia_ac_grad'],
-  '9-1': ['cal_mooncake', 'cal_textbook'],
+  '9-1': ['dorm_plan', 'cal_sell_quilt'],
   '9-4': ['cal_zongzi'],
-  '10-1': ['cal_mooncake', 'cal_textbook'],
+  '10-1': ['dorm_plan'],
   '10-3': ['cal_graduation_photo'],
   '10-4': ['cal_graduation_gala', 'cal_zongzi']
 }
@@ -347,8 +350,8 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '国庆七天',
     text: '国庆七天假，宿舍里分成三派：回家、留青、出去旅游。车票已经涨了一轮，台东的民宿也贵得离谱。你打开记账软件，看了看这个月剩下的钱。',
     choices: [
-      { t: '回家，吃几天家里的饭', e: { mind: 5, body: 3, social: 2 }, money: -180, f: 'national_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
-      { t: '留在青岛，把没去过的地方走一遍', e: { experience: 6, mind: 4, body: -2 }, money: -260, f: 'national_qingdao', note: '你去了栈桥、八大关和台东，第一次觉得青岛不只是学校。' },
+      { t: '回家，吃几天家里的饭', e: { mind: 5, body: 3, social: 2 }, homeTrip: true, f: 'national_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
+      { t: '留在青岛，把没去过的地方走一遍', e: { experience: 6, mind: 4, body: -2 }, travelPicker: true, f: 'national_qingdao', note: '你没有回宿舍，而是跳上了一班开往海边的公交。' },
       { t: '找兼职，七天挣点生活费', e: { experience: 4, body: -4 }, money: 700, f: 'national_work', note: '你在商场做了七天促销，回宿舍倒头就睡。' }
     ]
   },
@@ -373,7 +376,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_sports_meet', stage: [1, 2, 3, 4], month: [3], weight: 14, tags: ['monthly', 'body', 'social'],
+    id: 'cal_sports_meet', stage: [1, 2, 3, 4], month: [3], weight: 14, tags: ['monthly', 'body', 'social', 'sports'],
     title: '运动会',
     text: '校运会报名表传到班里，男子 1000 米和 4×100 接力还空着。体委在群里连发三个「救救孩子」。看台上已经开始统计谁负责买水、谁负责拍照。',
     choices: [
@@ -393,7 +396,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_roommate_birthday', stage: [1, 2, 3, 4, 5, 6, 7, 8], weight: 12, tags: ['monthly', 'social', 'money'],
+    id: 'cal_roommate_birthday', stage: [1, 2, 3, 4, 5, 6, 7, 8], weight: 12, req: { notSemester: [[2019, 2]] }, tags: ['monthly', 'social', 'money'],
     title: '室友生日',
     text: '室友生日快到了，宿舍群里偷偷拉了个没有他的小群。有人提议去大坑烧烤，有人说买个蛋糕在宿舍过就行。你看了看这个月的余额，开始算人均。',
     choices: [
@@ -616,6 +619,7 @@ export const DETAIL_MONTHLY_EVENTS = [
   },
   {
     id: 'cal_military', stage: [1], month: [1, 2], random: false, weight: 40, tags: ['monthly', 'body', 'calendar'],
+    req: { notIntake: [2022] },
     title: '军训',
     text: '九月的操场被晒得发白，军训要持续三周。教官的口令一遍遍砸下来：「抬头，收腹，脚跟并拢。」站军姿二十分钟，汗顺着帽檐往下滴。晚上拉歌，隔壁连唱《强军战歌》，你们连不服气地吼回去。',
     choices: [
@@ -818,7 +822,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_mooncake', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], random: false, repeatable: true, weight: 8, tags: ['monthly', 'calendar', 'food', 'social'],
+    id: 'cal_mooncake', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], random: true, repeatable: true, weight: 8, tags: ['monthly', 'calendar', 'food', 'social'],
     title: '中秋月饼',
     text: '学院发中秋月饼，班委在群里喊人去宿舍楼下领。两盒月饼堆在推车上，还要按宿舍分发。有人问能不能代领，有人说自己减肥不吃了。',
     choices: [
@@ -870,7 +874,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_textbook', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], random: false, repeatable: true, weight: 30, tags: ['monthly', 'study', 'life', 'calendar'],
+    id: 'cal_textbook', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1], random: true, repeatable: true, weight: 30, tags: ['monthly', 'study', 'life', 'calendar'],
     title: '开学第一周：买教材',
     text: '课程表刚定下来，班群就开始统计教材。新书一套 130 元，二手群里学长半价出，电子版在网盘里传得飞快，图书馆也能借到几本。室友翻着购物车说：「高数那种书，买新的也用不了几次。」',
     choices: [
@@ -892,7 +896,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'cal_exam_cheat', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [4], weight: 28, repeatable: true, tags: ['monthly', 'exam', 'risk', 'study'],
+    id: 'cal_exam_cheat', stage: [1, 2, 3, 4, 5, 6, 7, 8], month: [4], weight: 28, repeatable: true, req: { notSemester: [[2019, 2]] }, tags: ['monthly', 'exam', 'risk', 'study'],
     title: '考场上递来的小抄',
     text: '期末周最后一科，隔壁宿舍的同学在进考场前塞给你一张缩印小抄：「一起？监考老师在前面看手机。」你摸了摸口袋，又看了看监考老师。',
     choices: [
@@ -956,8 +960,8 @@ export const DETAIL_VACATION_EVENTS = [
     title: '春运回家',
     text: '抢票软件刷了三天，终于候补到一张回家的票。高铁五个小时，硬座十二个小时。妈妈在电话里说：「别买太贵的，能回来就行。」',
     choices: [
-      { t: '买高铁，早点到家', e: { mind: 4, body: 1 }, money: -320, f: 'vac_highspeed', note: '你到家时天还没黑，妈妈在小区门口等你。' },
-      { t: '坐硬座，省下的钱给家里买点东西', e: { body: -4, mind: 5, social: 2 }, money: -120, f: 'vac_hardseat', note: '你在车上睡睡醒醒，到家时腿麻了，但手里的礼物很沉。' },
+      { t: '买高铁，早点到家', e: { mind: 4, body: 1 }, homeTrip: true, homeFareScale: 1, f: 'vac_highspeed', note: '你到家时天还没黑，妈妈在小区门口等你。' },
+      { t: '坐硬座，省下的钱给家里买点东西', e: { body: -4, mind: 5, social: 2 }, homeTrip: true, homeFareScale: 0.55, f: 'vac_hardseat', note: '你在车上睡睡醒醒，到家时腿麻了，但手里的礼物很沉。' },
       { t: '留青过年，找兼职', e: { experience: 3, body: -2 }, money: 600, f: 'vac_stay_qingdao', note: '除夕夜你在出租屋里煮了速冻饺子，窗外有人放烟花。' }
     ]
   },
@@ -988,6 +992,7 @@ export const DETAIL_VACATION_EVENTS = [
     choices: [
       { t: '和同学去成都，穷游一周', e: { experience: 8, social: 5, mind: 5, body: -3 }, needMoney: 1200, money: -1200, f: 'vac_chengdu', note: '你们住青旅、吃苍蝇馆子，回来时晒黑了一圈。' },
       { t: '环胶东半岛，去威海和烟台', e: { experience: 5, mind: 4, body: -1 }, money: -600, f: 'vac_jiaodong', note: '海风一路吹过去，你在轮渡上看了日出。' },
+      { t: '留在青岛，把没去过的角落走一遍', e: { mind: 3, experience: 3, body: -1 }, travelPicker: true, f: 'vac_qingdao', note: '你留在青岛，把地图上那些一直没去的地方一个个划掉。' },
       { t: '留校，准备考研 / 实习', e: { study: 6, skill: 3, anxiety: 2 }, f: 'vac_summer_study', note: '校园空了一半，你每天在自习室坐到闭馆。' }
     ]
   },
@@ -1143,6 +1148,7 @@ export const DETAIL_LICENSE_EVENTS = [
 export const DETAIL_TERM_STORY_EVENTS = [
   {
     id: 's1b_return', stage: [2], month: [1], random: false, weight: 30, tags: ['story', 'study', 'life'],
+    req: { notSemester: [[2019, 2]] },
     title: '大一下返校',
     text: '寒假结束，你拖着箱子回到金家岭。宿舍里一股潮味，阳台上的绿萝居然还活着。班群在统计补考名单，教务处通知转专业申请下周截止，社团群也在喊换届。新的学期还没正式开始，事情已经排到了月底。',
     choices: [
@@ -1153,6 +1159,7 @@ export const DETAIL_TERM_STORY_EVENTS = [
   },
   {
     id: 's1b_spring', stage: [2], month: [2], random: false, weight: 28, tags: ['story', 'study', 'choice'],
+    req: { notSemester: [[2019, 2]] },
     title: '转专业申请',
     text: '转专业申请截止前的最后一周，教务系统里那几个热门专业的名额少得可怜。室友在准备辅修，学长说「转专业要趁早，大二就来不及了」。你看着自己的绩点，又看了看本专业的课表，第一次认真想「我到底想学什么」。',
     choices: [
@@ -1163,6 +1170,7 @@ export const DETAIL_TERM_STORY_EVENTS = [
   },
   {
     id: 's1b_club', stage: [2], month: [3], random: false, weight: 26, tags: ['story', 'social', 'skill'],
+    req: { notSemester: [[2019, 2]] },
     title: '社团换届',
     text: '社团换届大会上，老社长把厚厚的活动记录推到你面前：「要不要接？今年招新还不错。」另一边，学生会也在补招干事。你想起自己这半年在社团里搬过的桌子、写过的推文，还有那些一起熬夜的人。',
     choices: [
@@ -1173,6 +1181,7 @@ export const DETAIL_TERM_STORY_EVENTS = [
   },
   {
     id: 's1b_final', stage: [2], month: [4], random: false, weight: 30, tags: ['story', 'study', 'exam'],
+    req: { notSemester: [[2019, 2]] },
     title: '大一最后一次期末',
     text: '高数、大物、程序设计堆在同一个考试周。图书馆早上六点半就排起队，剑湖边的长椅上全是背书的人。考完最后一科，宿舍群开始讨论暑假：回家、留青、还是提前准备转专业考试。',
     choices: [

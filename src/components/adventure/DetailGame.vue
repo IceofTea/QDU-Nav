@@ -1,7 +1,7 @@
 <!-- @模块：src/components/adventure/DetailGame.vue —— 青大模拟器 -->
 <script setup>
 /**
- * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 261 事件 / 57 个完整版结局 + 12 个经典版结局。
+ * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 272 事件 / 58 个完整版结局 + 12 个经典版结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
  * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
@@ -41,6 +41,15 @@ import { getJson, setJson } from '../../utils/safeStorage.js'
 import { ADV_ENDINGS } from '../../data/adventure.js'
 import { drawTutorQuiz } from '../../data/adventureTutorQuiz.js'
 import { drawInterviewQuiz } from '../../data/adventureInterviewQuiz.js'
+import {
+  TRAVEL_SPOTS, TRAVEL_GROUPS, travelSpotById, travelGroupById, drawTravelSpots, travelCompletion
+} from '../../data/adventureTravelSpots.js'
+import {
+  HOMETOWNS, hometownById, hometownFare, campusOf,
+  CET_FEE, CET_TRANSPORT, CET_SEAT_RATE,
+  cetLevelLabel, rollCetScore, cetPassed, cet6Locked, cetSummary,
+  resolveCareerOutcome, routeLabel, inferRoute
+} from '../../data/adventureCareer.js'
 
 const props = defineProps({
   backLabel: { type: String, default: '回简单版' },
@@ -157,6 +166,17 @@ function defaultState() {
     resultNote: '',
     pending: null,
     quiz: null,
+    hometown: 'default',
+    route: '',
+    dormPlan: 'normal',
+    dormMood: 70,
+    cet: { cet4: 0, cet6: 0, cet4PassStage: 0, cet6PassStage: 0, attempts: 0 },
+    cetPicker: null,
+    travelSpots: [],
+    travelPick: null,
+    lotteryBuys: 0,
+    lotteryWins: 0,
+    lotteryBest: 0,
     endingId: '',
     graduation: defaultGraduation(),
     extendedRoute: '',
@@ -220,6 +240,17 @@ function loadState() {
     extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : [],
     scholarships: Array.isArray(saved.scholarships) ? saved.scholarships : [],
     quiz: saved.quiz && Array.isArray(saved.quiz.questions) && saved.quiz.questions.length ? saved.quiz : null,
+    hometown: typeof saved.hometown === 'string' ? saved.hometown : 'default',
+    route: typeof saved.route === 'string' ? saved.route : '',
+    dormPlan: saved.dormPlan || 'normal',
+    dormMood: saved.dormMood == null ? 70 : Math.max(0, Math.min(100, Number(saved.dormMood) || 0)),
+    cet: { ...base.cet, ...(saved.cet && typeof saved.cet === 'object' ? saved.cet : {}) },
+    cetPicker: saved.cetPicker && typeof saved.cetPicker === 'object' ? saved.cetPicker : null,
+    travelSpots: Array.isArray(saved.travelSpots) ? saved.travelSpots.filter((x) => travelSpotById(x)) : [],
+    travelPick: saved.travelPick && typeof saved.travelPick === 'object' ? saved.travelPick : null,
+    lotteryBuys: Math.max(0, Number(saved.lotteryBuys) || 0),
+    lotteryWins: Math.max(0, Number(saved.lotteryWins) || 0),
+    lotteryBest: Math.max(0, Number(saved.lotteryBest) || 0),
     loan: !!saved.loan,
     loanDebt: Number(saved.loanDebt) || 0,
     comprehensive: Number(saved.comprehensive) || 40,
@@ -235,6 +266,9 @@ const selectedMajor = ref(state.value.majorId || 'cs')
 const selectedYear = ref(state.value.year == null ? 0 : state.value.year)
 const selectedGender = ref(state.value.gender || 'male')
 const selectedLoan = ref(!!state.value.loan)
+const selectedHometown = ref(state.value.hometown || 'default')
+const showLaiwu = ref(false)
+const showTravel = ref(false)
 const showGenderTip = ref(false)
 const showExtendConfirm = ref(false)
 const bookGroup = ref('graduate')
@@ -442,6 +476,56 @@ const licenseLabel = computed(() => {
 })
 const selectedMajorData = computed(() => majorById(selectedMajor.value))
 const selectedYearData = computed(() => yearById(selectedYear.value))
+const hometownData = computed(() => hometownById(selectedHometown.value))
+const currentCampus = computed(() => campusOf(state.value))
+const routeText = computed(() => {
+  const r = state.value.route || inferRoute(state.value.flags)
+  return routeLabel(r)
+})
+const routeTip = computed(() => {
+  const r = state.value.route || inferRoute(state.value.flags)
+  if (r === 'baoyan') return '保研线：学业 / 科研 / 综测三手抓，但心态低于 40 时先睡一觉，别硬撑。'
+  if (r === 'kaoyan_self' || r === 'kaoyan_out') return '考研线：学业是硬指标，焦虑 80+ 会反噬。每周留半天给操场或海边。'
+  if (r === 'job') return '就业线：技能、实习、面试和四六级是硬通货；普通实习也能换来一份真实的工作。'
+  if (r === 'chill') return '摆烂但快乐：守住及格线，把时间还给自己。普通工作也可以过得很好。'
+  if (r === 'give_up') return '随波逐流：学业和心态都在掉。先找回一个最小目标，哪怕只是明天去上课。'
+  return '路线还没定。大三上会有人让你填去向意向表，到时候再选。'
+})
+const careerOutcome = computed(() => resolveCareerOutcome(state.value))
+const travelDoneCount = computed(() => new Set(state.value.travelSpots || []).size)
+const travelPercent = computed(() => travelCompletion(state.value.travelSpots))
+const cetText = computed(() => cetSummary(state.value.cet) || '还没考')
+const cetLockText = computed(() => cet6Locked(state.value) ? '六级刚过，这学期不能刷分' : '')
+const travelPickSpots = computed(() => {
+  const p = state.value.travelPick
+  if (!p || !Array.isArray(p.spots)) return []
+  return p.spots.map((id) => travelSpotById(id)).filter(Boolean)
+})
+const travelGroupsView = computed(() => {
+  const owned = new Set(state.value.travelSpots || [])
+  return TRAVEL_GROUPS.map((g) => {
+    const spots = TRAVEL_SPOTS.filter((s) => s.group === g.id)
+    return {
+      ...g,
+      total: spots.length,
+      done: spots.filter((s) => owned.has(s.id)).length,
+      spots: spots.map((s) => ({ ...s, owned: owned.has(s.id) }))
+    }
+  })
+})
+const cetCampusOptions = computed(() => {
+  const level = state.value.cetPicker?.level || 'cet4'
+  const rates = CET_SEAT_RATE[level] || {}
+  return ['浮山', '金家岭'].map((campus) => {
+    const here = currentCampus.value === campus
+    return {
+      campus,
+      here,
+      rate: rates[campus] ?? 0.5,
+      transport: here ? 0 : CET_TRANSPORT
+    }
+  })
+})
 const hasProgress = computed(() => state.value.started && state.value.queue.length > 0)
 const endingData = computed(() => detailEndingById(state.value.endingId) || detailEndingById('end_ordinary'))
 const eggTitles = computed(() => DETAIL_EGG_TITLES.filter((x) => state.value.flags.includes(x.flag)))
@@ -515,10 +599,14 @@ const statusBadges = computed(() => {
   const has = (x) => f.includes(x)
   const out = []
   if (Number(state.value.attrs.anxiety) >= 80) out.push({ label: '😰 高压状态', tone: 'danger' })
+  if (state.value.route === 'chill') out.push({ label: '🌿 摆烂但快乐', tone: 'good' })
+  if (state.value.route === 'give_up') out.push({ label: '🌫️ 随波逐流', tone: 'danger' })
+  if (Number(state.value.dormMood) <= 35) out.push({ label: '🏠 宿舍低气压', tone: 'danger' })
   if (has('failed_course')) out.push({ label: '📉 挂科待补考', tone: 'danger' })
   if (Number(state.value.money) < 500) out.push({ label: '💸 生活费紧张', tone: 'danger' })
   if (has('route_baoyan')) out.push({ label: '🏅 保研路线', tone: 'gold' })
   else if (has('route_kaoyan_self') || has('route_kaoyan_out')) out.push({ label: '📖 考研路线', tone: 'gold' })
+  else if (state.value.route === 'job' || has('route_job')) out.push({ label: '💼 就业 / 考公', tone: 'good' })
   if (has('intern_bigco') || has('bigco_offer')) out.push({ label: '💼 大厂实习', tone: 'good' })
   if (has('student_union')) out.push({ label: '🏛️ 学生会', tone: 'good' })
   if (has('tieba_barowner')) out.push({ label: '📣 青大吧吧主', tone: 'gold' })
@@ -527,6 +615,8 @@ const statusBadges = computed(() => {
   if (has('clinical_rotation')) out.push({ label: '🩺 大五轮转', tone: 'gold' })
   if (has('tutor')) out.push({ label: '🧑‍🏫 家教中', tone: 'good' })
   if (Number(state.value.attrs.experience) >= 60) out.push({ label: '🧭 青岛通', tone: 'gold' })
+  if (travelDoneCount.value > 0) out.push({ label: '🗺️ 图鉴 ' + travelDoneCount.value + '/' + TRAVEL_SPOTS.length, tone: 'good' })
+  if (cetText.value) out.push({ label: '📝 ' + cetText.value, tone: 'good' })
   if (has('teacher_cert')) out.push({ label: '📚 教资在手', tone: 'good' })
   if (has('love')) out.push({ label: '💞 恋爱中', tone: 'good' })
   if (has('army')) out.push({ label: '🪖 已报名参军', tone: 'good' })
@@ -944,6 +1034,12 @@ function notifyAdventure(type) {
       money: Number(state.value.money) || 0,
       research: Number(state.value.research) || 0,
       flags: (state.value.flags || []).slice(),
+      hometown: state.value.hometown || 'default',
+      route: state.value.route || inferRoute(state.value.flags),
+      cet: { ...(state.value.cet || {}) },
+      travelPercent: travelPercent.value,
+      travelCount: travelDoneCount.value,
+      career: careerOutcome.value,
       modUsed: !!state.value.modUsed || (state.value.flags || []).includes('mod_used'),
       endings: (meta.value.endings || []).slice(),
       legends: (meta.value.legends || []).slice(),
@@ -981,6 +1077,7 @@ function recordEnding(id) {
   if (!list.includes(id)) meta.value.endings = list.concat([id])
   meta.value.runs = (meta.value.runs || 0) + 1
   setJson(META_KEY, meta.value)
+  if (id === 'end_atlas') addFlagSilent('travel_atlas')
   notifyAdventure('ending')
 }
 
@@ -992,6 +1089,10 @@ function markMod() {
 function pickGender(g) {
   selectedGender.value = g
   if (g === 'female') showGenderTip.value = true
+}
+
+function pickHometown() {
+  if (selectedHometown.value === 'laiwu') showLaiwu.value = true
 }
 
 function applyEffects(effects, scale = 1) {
@@ -1049,6 +1150,7 @@ function startNew() {
     year: Number(selectedYear.value),
     gender: selectedGender.value,
     loan: !!selectedLoan.value,
+    hometown: selectedHometown.value,
     attrs: newAttrs(m),
     started: true,
     month: 1,
@@ -1128,11 +1230,66 @@ function chooseBudget(i) {
   setPhase('play')
 }
 
-function choose(i) {
+function choose(i, opts = {}) {
   const e = currentEvent.value
   if (!e || state.value.resultNote) return
-  const c = e.choices[i]
+  let c = e.choices[i]
   if (!c) return
+  // 旅游图鉴：选完地点后，用景点数据替换原选项再结算。
+  if (opts.spot) {
+    const spot = opts.spot
+    c = {
+      ...c,
+      travelPicker: false,
+      money: -Math.abs(Number(spot.cost) || 0),
+      e: { ...(spot.e || {}) },
+      note: spot.note,
+      f: 'travel_' + spot.id,
+      travelSpot: spot.id
+    }
+  }
+  // 四六级：抢到考位后，用成绩单替换原选项再结算。
+  if (opts.cetResult) {
+    c = { ...c, cet: false, money: -(CET_FEE + (opts.cetResult.transport || 0)), note: opts.cetResult.note, f: 'cet_' + opts.cetResult.level }
+  }
+  // 法定假日回家：车费按家乡动态计算（来回）。
+  if (c.homeTrip) {
+    const fare = hometownFare(state.value.hometown) * 2
+    const scale = c.homeFareScale == null ? 1 : Number(c.homeFareScale)
+    const paid = Math.round(fare * scale)
+    c = { ...c, money: -paid, note: c.note + ' 来回车费 ¥' + paid + '（' + hometownById(state.value.hometown).label + '）。' }
+  }
+  // 夜跑：金家岭去浮山西院要花 20 元交通费。
+  if (c.nightRun === 'join' && currentCampus.value === '金家岭') {
+    c = { ...c, money: -20, note: c.note + ' 你从金家岭打车过去，花了 20 元。' }
+  }
+  // 旅游选择弹窗
+  if (c.travelPicker && !state.value.travelPick) {
+    state.value.travelPick = {
+      eventId: e.id,
+      choiceIndex: i,
+      spots: drawTravelSpots(state.value.travelSpots, 4).map((s) => s.id)
+    }
+    save()
+    return
+  }
+  // 四六级抢考位弹窗
+  if (c.cet && !state.value.cetPicker) {
+    const cet = state.value.cet || {}
+    if (c.cet === 'cet6') {
+      if (!cetPassed(cet.cet4)) {
+        setTip('六级需要先通过四级（425 分）。先把四级拿下。')
+        return
+      }
+      if (cet6Locked(state.value)) {
+        setTip('六级刚过，这学期不能报名；隔一个学期再回来刷分。')
+        return
+      }
+    }
+    state.value.cetPicker = { level: c.cet, eventId: e.id, choiceIndex: i }
+    save()
+    return
+  }
   // 家教试讲 / 专业面试：先进入 4 道选择题的小游戏，答完再结算。
   if ((c.quiz || c.interview) && !state.value.quiz) {
     const isInterview = Boolean(c.interview)
@@ -1161,6 +1318,54 @@ function choose(i) {
     return
   }
   const { delta, research } = applyEffects(c.e, 0.8)
+  const adjustAttr = (k, v) => {
+    const before = Number(state.value.attrs[k]) || 0
+    const after = clamp(before + v, 0, 100)
+    state.value.attrs[k] = after
+    delta[k] = (delta[k] || 0) + (after - before)
+  }
+  let eventMoney = Number(c.money) || 0
+  let extraNote = ''
+  // 彩票：奖金、心态与「买多了就不那么在意」的钝感。
+  if (c.lottery) {
+    const cost = Number(c.lottery) || 0
+    const table = cost >= 50
+      ? [{ p: 0.0005, prize: 50000 }, { p: 0.004, prize: 5000 }, { p: 0.35, prize: 50 }]
+      : cost >= 20
+        ? [{ p: 0.0003, prize: 50000 }, { p: 0.012, prize: 500 }, { p: 0.30, prize: 20 }]
+        : [{ p: 0.0002, prize: 50000 }, { p: 0.02, prize: 100 }, { p: 0.28, prize: 10 }]
+    let prize = 0
+    let roll = Math.random()
+    for (const row of table) {
+      if (roll < row.p) { prize = row.prize; break }
+      roll -= row.p
+    }
+    const firstTimes = (Number(state.value.lotteryBuys) || 0) < 5
+    state.value.lotteryBuys = (Number(state.value.lotteryBuys) || 0) + 1
+    if (prize > 0) {
+      state.value.lotteryWins = (Number(state.value.lotteryWins) || 0) + 1
+      state.value.lotteryBest = Math.max(Number(state.value.lotteryBest) || 0, prize)
+      adjustAttr('mind', prize >= 50000 ? 20 : prize >= 500 ? 8 : 3)
+      adjustAttr('anxiety', prize >= 50000 ? -10 : -1)
+      extraNote = prize >= 50000
+        ? '你刮到最后一个数字，手停住了——五万元。老板凑过来看了三遍，说「你这运气，四年不用打工了」。'
+        : '中了 ¥' + prize + '。你把奖金截图发到宿舍群，室友说「见者有份」。'
+      if (prize >= 50000) state.value.flags = (state.value.flags || []).concat(['lottery_jackpot'])
+    } else {
+      if (firstTimes) adjustAttr('mind', -2)
+      extraNote = firstTimes
+        ? '没中。你把刮开的纸片丢进垃圾桶，心里有点堵，但很快就算了。'
+        : '又没中。你已经没什么感觉了，老板说「下次好运」。'
+    }
+    eventMoney = -cost + prize
+  }
+  // 宿舍作息与冲突：记录本学期作息，氛围值随冲突升降。
+  if (c.dormPlan) state.value.dormPlan = c.dormPlan
+  if (c.dormMood) state.value.dormMood = clamp((Number(state.value.dormMood) || 70) + Number(c.dormMood), 0, 100)
+  // 路线选择：写入 state.route，结局与薪资都读它。
+  if (c.route) state.value.route = c.route
+  // 夜跑参与者：记一点综测，算是对「站出来」的微小认可。
+  if (c.nightRun === 'join') state.value.comprehensive = clamp((Number(state.value.comprehensive) || 30) + 1, 0, 100)
   // 小游戏结算：家教看正确率发工资，专业面看正确率定签约金与面试评价。
   const quiz = state.value.quiz
   let quizMoney = 0
@@ -1173,12 +1378,7 @@ function choose(i) {
     const rateFactor = isInterview ? 0.3 + 0.7 * rate : 0.4 + 0.6 * rate
     const finalMoney = Math.round((baseMoney * rateFactor) / 10) * 10
     quizMoney = finalMoney - baseMoney
-    const adjust = (k, v) => {
-      const before = Number(state.value.attrs[k]) || 0
-      const after = clamp(before + v, 0, 100)
-      state.value.attrs[k] = after
-      delta[k] = (delta[k] || 0) + (after - before)
-    }
+    const adjust = adjustAttr
     if (isInterview) {
       const allRight = correct === total
       const good = correct >= 3
@@ -1220,7 +1420,7 @@ function choose(i) {
   if (compGain) state.value.comprehensive = clamp(Number(state.value.comprehensive || 30) + compGain, 0, 100)
   const volGain = Number(c.vol) || 0
   if (volGain) state.value.volunteerHours = (Number(state.value.volunteerHours) || 0) + volGain
-  const money = Number(c.money) || 0
+  const money = eventMoney
   const totalMoney = money + quizMoney
   if (totalMoney) state.value.money = Math.max(0, Number(state.value.money) + totalMoney)
   if (c.f) addChoiceFlag(c.f)
@@ -1266,7 +1466,7 @@ function choose(i) {
   if (!e.repeatable && !state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
   const note = licenseFail
     ? (c.failNote || '考试没通过。你在考场外站了一会儿，教练说下次再约。')
-    : (c.note + (quizNote ? ' ' + quizNote : ''))
+    : ((c.note || '') + (extraNote ? ' ' + extraNote : '') + (quizNote ? ' ' + quizNote : ''))
   state.value.log = state.value.log.concat([{
     stage: state.value.stage,
     month: state.value.month,
@@ -1283,6 +1483,8 @@ function choose(i) {
   state.value.pending = { delta, money: moneyDelta, research: totalResearch, comp: compGain, vol: volGain, licensePass, licenseFail }
   if (c.badEnd) state.value.pending.badEnd = c.badEnd
   state.value.quiz = null
+  state.value.cetPicker = null
+  state.value.travelPick = null
   save()
 }
 
@@ -1314,6 +1516,71 @@ function quizNext() {
     return
   }
   choose(choiceIndex)
+}
+
+/* ---------------- 旅游图鉴 / 四六级选校区 ---------------- */
+function chooseTravelSpot(spotId) {
+  const p = state.value.travelPick
+  if (!p) return
+  const spot = travelSpotById(spotId)
+  if (!spot) return
+  const owned = Array.isArray(state.value.travelSpots) ? state.value.travelSpots : []
+  const first = !owned.includes(spot.id)
+  if (first) state.value.travelSpots = owned.concat([spot.id])
+  const pick = { ...p }
+  state.value.travelPick = null
+  choose(pick.choiceIndex, { spot })
+  if (first) {
+    state.value.resultNote = (state.value.resultNote || '') + ' 图鉴收录：' + spot.name + '（' + (new Set(state.value.travelSpots).size) + '/' + TRAVEL_SPOTS.length + '）'
+    save()
+  }
+}
+function cancelTravelPick() {
+  state.value.travelPick = null
+  save()
+}
+function pickCetCampus(campus) {
+  const p = state.value.cetPicker
+  if (!p) return
+  const level = p.level
+  const rate = CET_SEAT_RATE[level]?.[campus] ?? 0.5
+  const got = Math.random() < rate
+  if (!got) {
+    state.value.cetPicker = null
+    const who = level === 'cet6' ? '六级' : '四级'
+    setTip(campus + '的' + who + '名额没抢到。换一个校区，或者下次再试。')
+    save()
+    return
+  }
+  const transport = campus === currentCampus.value ? 0 : CET_TRANSPORT
+  const fee = CET_FEE + transport
+  if ((Number(state.value.money) || 0) < fee) {
+    setTip('报名费 ' + CET_FEE + ' 元' + (transport ? ' + 跨校区交通 ' + transport + ' 元' : '') + '，你的存款不够。')
+    return
+  }
+  const score = rollCetScore(state.value, level)
+  const passed = cetPassed(score)
+  const cet = { ...(state.value.cet || {}) }
+  cet.attempts = (Number(cet.attempts) || 0) + 1
+  if (level === 'cet4') {
+    cet.cet4 = Math.max(Number(cet.cet4) || 0, score)
+    if (passed) cet.cet4PassStage = state.value.stage
+  } else {
+    cet.cet6 = Math.max(Number(cet.cet6) || 0, score)
+    if (passed) cet.cet6PassStage = state.value.stage
+  }
+  state.value.cet = cet
+  const label = cetLevelLabel(level)
+  const note = label + '成绩 ' + score + ' / 710，' + (passed ? '通过。' : '未过 425。')
+    + (level === 'cet6' && passed ? '按规定，下学期不能再报名，隔一个学期才能回来刷分。' : '')
+    + (transport ? ' 考点在' + campus + '，你从' + currentCampus.value + '过去，多花了 ' + transport + ' 元交通费。' : '')
+  const pick = { ...p }
+  state.value.cetPicker = null
+  choose(pick.choiceIndex, { cetResult: { level, score, passed, transport, note } })
+}
+function cancelCetPicker() {
+  state.value.cetPicker = null
+  save()
 }
 
 function nextEvent() {
@@ -1537,6 +1804,9 @@ function loadSlot() {
     queue: Array.isArray(saved.queue) ? saved.queue : [],
     graduation: { ...defaultGraduation(), ...(saved.graduation || {}) },
     license: { step: 0, passed: false, fails: 0, ...(saved.license || {}) },
+    cet: { ...defaultState().cet, ...(saved.cet || {}) },
+    travelSpots: Array.isArray(saved.travelSpots) ? saved.travelSpots.filter((x) => travelSpotById(x)) : [],
+    dormMood: saved.dormMood == null ? 70 : Math.max(0, Math.min(100, Number(saved.dormMood) || 0)),
     ledger: Array.isArray(saved.ledger) ? saved.ledger : [],
     month: Math.min(MONTHS_PER_TERM, Math.max(1, Number(saved.month) || 1)),
     absMonth: Number(saved.absMonth) || ((Number(saved.stage) || 1) - 1) * MONTHS_PER_TERM + (Number(saved.month) || 1),
@@ -1545,6 +1815,8 @@ function loadSlot() {
   selectedMajor.value = state.value.majorId || 'cs'
   selectedYear.value = state.value.year == null ? 0 : state.value.year
   selectedGender.value = state.value.gender || 'male'
+  selectedHometown.value = state.value.hometown || 'default'
+  selectedLoan.value = !!state.value.loan
   phase.value = state.value.phase || 'play'
   if (phase.value === 'play' && !state.value.queue.length) beginMonth()
   else save()
@@ -1559,6 +1831,15 @@ function modAttr(k, d) {
 function modMoney(d) {
   markMod()
   state.value.money = Math.max(0, state.value.money + d)
+  save()
+}
+function modLottery() {
+  markMod()
+  state.value.money = Math.max(0, Number(state.value.money) + 50000)
+  state.value.lotteryWins = (Number(state.value.lotteryWins) || 0) + 1
+  state.value.lotteryBest = 50000
+  addFlagSilent('lottery_jackpot')
+  setTip('修改器：刮刮乐中 5 万，生活费 +50000')
   save()
 }
 function modResearch(d) {
@@ -1679,7 +1960,24 @@ function choiceHint(c) {
     if (!n) continue
     parts.push((labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
   }
-  if (c.money) {
+  if (c.homeTrip) {
+    const fare = hometownFare(state.value.hometown) * 2
+    const scale = c.homeFareScale == null ? 1 : Number(c.homeFareScale)
+    const paid = Math.round(fare * scale)
+    parts.push('回家 · 来回 ¥' + paid + (paid === 0 ? '（本地）' : ''))
+  }
+  if (c.travelPicker) parts.push('旅行图鉴 · 选一个地方')
+  if (c.cet) parts.push('报名 ' + CET_FEE + ' 元 · 抢考位')
+  if (c.lottery) parts.push('刮刮乐 ' + c.lottery + ' 元 · 小概率中奖')
+  if (c.nightRun === 'join') {
+    parts.push(currentCampus.value === '金家岭' ? '金家岭 → 浮山 · 交通 20 元' : '就在浮山 · 步行可达')
+  }
+  if (c.dormPlan) {
+    parts.push('本学期作息：' + (c.dormPlan === 'early' ? '早睡' : c.dormPlan === 'late' ? '晚睡' : '正常'))
+  }
+  if (c.dormMood) parts.push('宿舍氛围 ' + (c.dormMood > 0 ? '+' : '') + c.dormMood)
+  if (c.route) parts.push('锁定路线：' + routeLabel(c.route))
+  if (c.money && !c.lottery) {
     const rateNote = c.quiz ? '按正确率，最高 ' : c.interview ? '面试定档，最高 ' : ''
     parts.push(rateNote + (c.money > 0 ? '+' : '') + c.money + ' 元')
   }
@@ -1858,7 +2156,7 @@ onBeforeUnmount(() => {
           <span>💬 贴吧线</span>
           <span>🎟️ 毕业典礼</span>
         </div>
-        <div class="dh-note">比普通文字冒险更庞大：14 个专业各有专属事件（临床五年制、计算机 AI 时间线、纺织升学考公），开局可选玩不玩贴吧、申不申请助学贷款；每月管生活费、吃饭、兼职和综测，学期末评奖学金；结局页有七轴雷达图、称号与四年侧写，保研 / 考研本校 / 直博还能继续走研一至研三、博一至博三，每阶段都可以选择继续或就此结局。</div>
+        <div class="dh-note">比普通文字冒险更庞大：14 个专业各有专属事件（临床五年制、计算机 AI 时间线、纺织升学考公），开局可选玩不玩贴吧、申不申请助学贷款、从哪个家乡来；每月管生活费、吃饭、兼职和综测，学期末评奖学金；四六级抢考位、宿舍作息冲突、刮刮乐、法定假日回家或留青旅行都会影响数值；结局页有七轴雷达图、称号、毕业去向与起薪，保研 / 考研本校 / 直博还能继续走研一至研三、博一至博三，每阶段都可以选择继续或就此结局。</div>
       </div>
 
       <button class="guide-cta" @click="openGuide('intro')">
@@ -1929,6 +2227,20 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div class="gender-note">性别只记录在存档里，不触发专属支线，也不影响专业、事件、属性与结局。</div>
+
+      <div class="detail-sec">
+        选择家乡
+        <span class="tag">影响法定假日回家的车费</span>
+      </div>
+      <div class="hometown-box">
+        <select class="hometown-select" v-model="selectedHometown" @change="pickHometown">
+          <option v-for="h in HOMETOWNS" :key="h.id" :value="h.id">{{ h.label }} · 单程约 ¥{{ h.fare }}</option>
+        </select>
+        <div class="hometown-note">
+          {{ hometownData.note || ('从' + hometownData.label + '回青岛，单程约 ¥' + hometownData.fare + '，游戏里按往返两倍计。') }}
+          <b v-if="hometownData.fare === 0">本地生，周末可以回家吃饭。</b>
+        </div>
+      </div>
 
       <div class="detail-sec">
         助学贷款
@@ -2029,6 +2341,7 @@ onBeforeUnmount(() => {
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
         <button class="btn ghost" @click="openBook('play')">结局册</button>
+        <button class="btn ghost" @click="showTravel = true">旅行图鉴</button>
         <button class="btn ghost" @click="openGuide('attrs')">导览</button>
         <button class="btn ghost" @click="showModifier = true">修改器</button>
         <button class="btn ghost" @click="showRestart = true">重开</button>
@@ -2197,10 +2510,12 @@ onBeforeUnmount(() => {
       <div v-if="statusBadges.length" class="status-row">
         <span v-for="s in statusBadges" :key="s.label" class="status-badge" :class="s.tone">{{ s.label }}</span>
       </div>
+      <div class="route-tip">{{ routeTip }}</div>
 
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
         <button class="btn ghost" @click="openBook('play')">结局册</button>
+        <button class="btn ghost" @click="showTravel = true">旅行图鉴</button>
         <button class="btn ghost" @click="openGuide('attrs')">导览</button>
         <button class="btn ghost" @click="showModifier = true">修改器</button>
         <button class="btn ghost" @click="showRestart = true">重开</button>
@@ -2394,6 +2709,31 @@ onBeforeUnmount(() => {
         <div class="ai-summary-foot">不是评分，是一段只属于你的复盘。</div>
       </div>
       <div v-if="endingData.group === 'bad'" class="detail-foot">故事停在了{{ stageCfg.label }}。这不是毕业，是你在大学里踩的一个坑，结局册已经记下了。</div>
+
+      <div v-if="phase === 'ending' && endingData.group !== 'bad'" class="ending-panel career-panel">
+        <div class="ep-head">
+          <div><b>💼 毕业去向</b><span>按路线、专业、学业、技能、实习与四六级综合估算</span></div>
+          <span class="ep-tag" :style="{ color: careerOutcome.tier.color }">{{ careerOutcome.tier.label }}</span>
+        </div>
+        <div class="career-grid">
+          <div><span>路线</span><b>{{ routeText }}</b><small>{{ state.route ? '分流时选定的方向' : '按四年选择推断' }}</small></div>
+          <div><span>去向</span><b>{{ careerOutcome.path }}</b><small>{{ careerOutcome.city }}</small></div>
+          <div><span>起薪</span><b>¥{{ careerOutcome.salary }}</b><small>税前月薪 · {{ careerOutcome.company }}</small></div>
+          <div><span>四六级</span><b>{{ cetText }}</b><small>{{ cetLockText || '425 分通过' }}</small></div>
+        </div>
+        <p class="career-desc">{{ careerOutcome.desc }}</p>
+        <div class="career-note">{{ careerOutcome.tier.note }} 参考：青岛大学本科毕业生平均起薪约 6007 元/月，榜单只看你这一局。</div>
+      </div>
+
+      <div v-if="travelDoneCount" class="ending-panel travel-collect-panel">
+        <div class="ep-head">
+          <div><b>🗺️ 青岛旅行图鉴</b><span>去了 {{ travelDoneCount }} / {{ TRAVEL_SPOTS.length }} 个地方</span></div>
+          <span class="ep-tag">{{ travelPercent }}%</span>
+        </div>
+        <div class="travel-bar"><i :style="{ width: travelPercent + '%' }"></i></div>
+        <p class="travel-collect-note">同一地点可以反复去，但图鉴只收录第一次。集齐 {{ TRAVEL_SPOTS.length }} 个地点，会触发一张只属于这一局的青岛地图结局。</p>
+        <button class="btn ghost" style="width:100%;" @click="showTravel = true">翻开旅行图鉴</button>
+      </div>
 
       <div class="ending-panel">
         <div class="ep-head">
@@ -2770,6 +3110,7 @@ onBeforeUnmount(() => {
           <div class="mod-row">
             <button @click="modMoney(500)">💰 生活费 +500</button>
             <button @click="modResearch(5)">🔬 科研 +5</button>
+            <button @click="modLottery">🎰 刮中 5 万</button>
           </div>
           <div class="mod-flags">
             <button v-for="f in MOD_FLAGS" :key="f.flag" @click="addFlag(f.flag)">{{ f.label }}</button>
@@ -2800,6 +3141,75 @@ onBeforeUnmount(() => {
           <button class="btn ghost" @click="pickGender('male'); showGenderTip = false">还是选男生</button>
           <button class="btn accent" @click="showGenderTip = false">知道了，凑合玩</button>
         </div>
+      </div>
+    </div>
+
+    <!-- 莱芜彩蛋 -->
+    <div v-if="showLaiwu" class="overlay" @click.self="showLaiwu = false">
+      <div class="mod-card laiwu-modal">
+        <div class="gm-emoji">🗺️</div>
+        <div class="mod-head"><b>莱芜</b></div>
+        <p class="gm-text">其实，你早就是一个济南人了。</p>
+        <p class="gm-note">2019 年莱芜并入济南。你填表时还是会先写“莱芜”，买高铁票时却习惯先买到济南。回家单程约 100 元，游戏里按莱芜算。</p>
+        <div class="mod-row"><button class="btn accent" @click="showLaiwu = false">知道了</button></div>
+      </div>
+    </div>
+
+    <!-- 旅行图鉴 -->
+    <div v-if="showTravel" class="overlay" @click.self="showTravel = false">
+      <div class="mod-card travel-modal">
+        <div class="mod-head"><b>🗺️ 青岛旅行图鉴</b><span>{{ travelDoneCount }} / {{ TRAVEL_SPOTS.length }} · {{ travelPercent }}%</span></div>
+        <p class="mod-note">每个存档独立收录。法定假日、暑假选择“留在青岛走走”，会从没去过的地方里抽 4 个；同一地点可以反复去，只收录第一次。</p>
+        <div class="travel-bar"><i :style="{ width: travelPercent + '%' }"></i></div>
+        <div class="travel-groups">
+          <div v-for="g in travelGroupsView" :key="g.id" class="travel-group">
+            <div class="tg-title"><b>{{ g.emoji }} {{ g.label }}</b><span>{{ g.done }} / {{ g.total }}</span></div>
+            <div class="tg-grid">
+              <div v-for="s in g.spots" :key="s.id" class="tg-card" :class="{ locked: !s.owned }">
+                <b>{{ s.owned ? s.name : '？？？' }}</b>
+                <span>{{ s.owned ? s.desc : '还没去过。去海边、老城、山里或夜市转转，也许下一个抽到的就是它。' }}</span>
+                <em v-if="s.owned && s.cost">门票 / 车费 ¥{{ s.cost }}</em>
+                <em v-else-if="!s.owned">未收录</em>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="btn ghost" style="width:100%;margin-top:10px;" @click="showTravel = false">合上图鉴</button>
+      </div>
+    </div>
+
+    <!-- 旅行地点四选一 -->
+    <div v-if="state.travelPick" class="overlay">
+      <div class="mod-card travel-pick-modal">
+        <div class="mod-head"><b>今天去哪儿？</b><span>四选一 · 去了就收录</span></div>
+        <p class="mod-note">同一地点可以重复去，但图鉴只记录第一次。没去过的地方会优先出现。</p>
+        <div class="tp-grid">
+          <button
+            v-for="s in travelPickSpots"
+            :key="s.id"
+            class="tp-card"
+            :disabled="(Number(state.money) || 0) < (Number(s.cost) || 0)"
+            @click="chooseTravelSpot(s.id)"
+          >
+            <b>{{ s.name }}</b>
+            <span>{{ s.desc }}</span>
+            <em>{{ s.cost ? '¥' + s.cost : '免费' }} · {{ travelGroupById(s.group)?.label || '青岛' }}</em>
+          </button>
+        </div>
+        <button class="btn ghost" style="width:100%;margin-top:10px;" @click="cancelTravelPick">这次不去了</button>
+      </div>
+    </div>
+
+    <!-- 四六级抢考位 -->
+    <div v-if="state.cetPicker" class="overlay">
+      <div class="mod-card cet-modal">
+        <div class="mod-head"><b>{{ state.cetPicker.level === 'cet6' ? '六级' : '四级' }}抢考位</b><span>报名费 ¥{{ CET_FEE }}</span></div>
+        <p class="mod-note">四级浮山好抢、金家岭难抢；六级反过来。你目前在 <b>{{ currentCampus }}</b>，跨校区要另付交通费。</p>
+        <button v-for="o in cetCampusOptions" :key="o.campus" class="cet-campus" @click="pickCetCampus(o.campus)">
+          <b>{{ o.campus }}</b>
+          <span>预计成功率 {{ Math.round(o.rate * 100) }}% · {{ o.transport ? '跨校区交通 ¥' + o.transport : '就在本校区，无交通费' }}</span>
+        </button>
+        <button class="btn ghost" style="width:100%;margin-top:8px;" @click="cancelCetPicker">不报了，下次再说</button>
       </div>
     </div>
 
@@ -2985,6 +3395,7 @@ onBeforeUnmount(() => {
 .status-badge.danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
 .status-badge.gold { background: #fffbeb; border-color: #fde68a; color: #92400e; }
 .status-badge.good { background: #ecfdf5; border-color: #a7f3d0; color: #047857; }
+.route-tip { margin-top: 8px; padding: 7px 10px; border-radius: 10px; background: var(--primary-soft); border: 1px solid var(--border); font-size: 10px; line-height: 1.65; color: var(--text-sub); }
 .event-card { margin-top: 11px; padding: 17px; border-radius: 15px; background: var(--card); border: 1px solid var(--border); }
 .ec-tag { font-size: 10px; color: var(--primary); font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; gap: 6px; }
 .ec-title { margin-top: 5px; font-size: 19px; font-weight: 900; }
@@ -3100,6 +3511,47 @@ onBeforeUnmount(() => {
 .mod-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .mod-row button, .mod-flags button { padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--soft-fg); color: var(--text); font-family: inherit; font-size: 10px; cursor: pointer; }
 .mod-row button.danger { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+
+/* ---------- 毕业去向 / 旅行图鉴 / 四六级 ---------- */
+.career-panel { overflow: hidden; }
+.career-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.career-grid > div { padding: 11px 12px; border-radius: 12px; background: var(--soft-fg); border: 1px solid var(--border); min-width: 0; }
+.career-grid span { display: block; font-size: 10px; color: var(--text-light); margin-bottom: 4px; }
+.career-grid b { display: block; font-size: 13px; line-height: 1.45; color: var(--text); word-break: break-word; }
+.career-grid small { display: block; margin-top: 4px; font-size: 10px; line-height: 1.55; color: var(--text-sub); }
+.career-desc { margin: 12px 0 0; font-size: 11px; line-height: 1.85; color: var(--text-sub); }
+.career-note { margin-top: 9px; padding: 9px 11px; border-radius: 10px; background: var(--primary-soft); font-size: 10px; line-height: 1.7; color: var(--text-sub); }
+.travel-bar { height: 7px; margin: 11px 0 4px; border-radius: 999px; background: var(--soft-fg); overflow: hidden; border: 1px solid var(--border); }
+.travel-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #38bdf8, #2563eb); transition: width .3s; }
+.travel-collect-note { margin: 8px 0 11px; font-size: 10px; line-height: 1.75; color: var(--text-sub); }
+.travel-modal { max-width: 560px; }
+.travel-groups { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+.tg-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 7px; }
+.tg-title b { font-size: 12px; }
+.tg-title span { font-size: 10px; color: var(--text-light); }
+.tg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.tg-card { padding: 9px 10px; border-radius: 11px; background: var(--soft-fg); border: 1px solid var(--border); min-width: 0; }
+.tg-card b { display: block; font-size: 12px; margin-bottom: 4px; }
+.tg-card span { display: block; font-size: 10px; line-height: 1.65; color: var(--text-sub); }
+.tg-card em { display: block; margin-top: 5px; font-size: 9px; font-style: normal; color: var(--text-light); }
+.tg-card.locked { opacity: .62; }
+.tg-card.locked b { letter-spacing: 1px; }
+.travel-pick-modal { max-width: 520px; }
+.tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
+.tp-card { text-align: left; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--soft-fg); color: var(--text); font-family: inherit; cursor: pointer; min-width: 0; }
+.tp-card:active { transform: scale(.985); }
+.tp-card:disabled { opacity: .45; cursor: not-allowed; }
+.tp-card b { display: block; font-size: 12px; margin-bottom: 4px; }
+.tp-card span { display: block; font-size: 10px; line-height: 1.6; color: var(--text-sub); }
+.tp-card em { display: block; margin-top: 6px; font-size: 9px; font-style: normal; color: var(--text-light); }
+.cet-modal { max-width: 380px; }
+.cet-campus { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--soft-fg); color: var(--text); font-family: inherit; cursor: pointer; }
+.cet-campus b { display: block; font-size: 13px; }
+.cet-campus span { display: block; margin-top: 3px; font-size: 10px; line-height: 1.6; color: var(--text-sub); }
+.laiwu-modal { max-width: 340px; text-align: center; }
+@media (max-width: 520px) {
+  .tg-grid, .tp-grid, .career-grid { grid-template-columns: 1fr; }
+}
 .mod-flags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 9px; }
 .mod-note { margin-top: 10px; font-size: 10px; line-height: 1.7; color: var(--text-light); }
 .grad-summary { margin-top: 12px; padding: 13px; border-radius: 12px; background: var(--soft-fg); border: 1px solid var(--border); }

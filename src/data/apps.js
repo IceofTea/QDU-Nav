@@ -32,7 +32,7 @@ export const apps = [
   { id: 'quiz', title: '青大知多少', titleEn: 'QDU Quiz', desc: '青大知识问答小游戏，测测你的校史功底', descEn: 'Test your knowledge of QDU', icon: '🎯', color: '#8b5cf6', group: '游戏', groupEn: 'Games' },
   { id: 'buildingMatch', title: '教学楼速配', titleEn: 'Building Match', desc: '翻牌配对教学楼新旧名称，测测你的记忆', descEn: 'Match old & new building names', icon: '🧩', color: '#0f766e', group: '游戏', groupEn: 'Games' },
   { id: 'leaderTest', title: '校领导测试', titleEn: 'Leader Personality Test', desc: '测出你像哪位青岛大学校领导', descEn: 'Which QDU leader are you most like?', icon: '🎓', color: '#7c3aed', group: '游戏', groupEn: 'Games' },
-  { id: 'adventure', title: '青大模拟器', titleEn: 'QDU Simulator', desc: '按月推进 40–50 个月 / 真实生活费与奖学金 / 14 专业 / 69 结局 / 贴吧线', descEn: 'A 40-50 month campus life sim with real budgets, scholarships, 14 majors and 69 endings', icon: '🧭', color: '#1b66c9', group: '游戏', groupEn: 'Games' },
+  { id: 'adventure', title: '青大模拟器', titleEn: 'QDU Simulator', desc: '按月推进 40–50 个月 / 真实生活费与奖学金 / 14 专业 / 70 结局 / 贴吧线', descEn: 'A 40-50 month campus life sim with real budgets, scholarships, 14 majors and 70 endings', icon: '🧭', color: '#1b66c9', group: '游戏', groupEn: 'Games' },
   { id: 'guessBuilding', title: '猜楼挑战', titleEn: 'Building Guess', desc: '每日一个青大地标，6 次机会猜出它', descEn: 'Daily QDU landmark guessing game', icon: '🏛️', color: '#0f766e', group: '游戏', groupEn: 'Games' },
   { id: 'campus2048', title: '青大 2048', titleEn: 'QDU 2048', desc: '合成剑湖、慧湖、水上餐厅，直到校徽', descEn: 'Merge QDU landmarks all the way to the emblem', icon: '🔢', color: '#b63a46', group: '游戏', groupEn: 'Games' },
   /* —— 「关于」组：评委向/元信息页面。不进首页网格，只在分类面板最底分组展示 —— */

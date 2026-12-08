@@ -108,12 +108,12 @@ export const DETAIL_CALENDAR_EVENTS = [
     id: 'covid_2020_return', stage: [2], month: [3], weight: 30,
     tags: ['nostalgia', 'covid', 'calendar', 'choice'], egg: true,
     req: { yearMin: 2019, yearMax: 2019, calendarYear: 2020 },
-    title: '分批返校',
-    text: '5 月中下旬，学校通知分批错峰返校。自愿返校，回校后封闭管理；不返校的继续线上。你看着购票页面，又看了看家里刚收拾好的书桌。',
+    title: '不返校的春季学期',
+    text: '5 月，学校通知：非毕业年级本学期不返校，继续线上教学；只有毕业年级和必须做实验的研究生分批返校。宿舍群安静了一会儿，有人发了一句：「那我们这学期就在家过完了？」你看着窗外，第一次觉得「大一下」这三个字有点不真实。',
     choices: [
-      { t: '申请返校，想见同学了', e: { experience: 3, mind: 3, anxiety: 2 }, money: -200, f: 'covid_return_yes', note: '你拖着箱子回到宿舍，发现半年没住的床铺落了一层灰。' },
-      { t: '留在家里，继续上网课', e: { study: 2, mind: 2, social: -2 }, f: 'covid_return_no', note: '你留在家里，错过了宿舍的第一次聚餐。' },
-      { t: '和同学约好一起回', e: { social: 4, body: -2, mind: 2 }, money: -200, f: 'covid_return_group', note: '你们约在同一趟高铁，出站时像一支小队伍。' }
+      { t: '按课表上网课，把学分稳住', e: { study: 4, mind: 2, anxiety: 1 }, f: 'covid_return_online', note: '你把电脑架高，每天按时进会议，笔记记得比在学校还全。' },
+      { t: '报名社区防疫志愿者', e: { social: 5, experience: 4, body: -2, anxiety: 2 }, f: 'covid_return_volunteer', note: '你在小区门口测体温、登记，认识了几个以前从没说过话的邻居。' },
+      { t: '提前复习，准备开学考试', e: { study: 5, anxiety: 2, mind: 1 }, f: 'covid_return_review', note: '你把下学期的教材翻了一遍，虽然不知道什么时候能回学校。' }
     ]
   },
   {
@@ -246,6 +246,18 @@ export const DETAIL_CALENDAR_EVENTS = [
       { t: '自己把行李搬上六楼', e: { body: -3, mind: 3, experience: 2 }, f: 'covid_2022_move', note: '你歇了三次才搬完，胳膊第二天抬不起来。' },
       { t: '找学长帮忙', e: { social: 3, mind: 2 }, f: 'covid_2022_help', note: '学长一口气帮你拎了两个箱子，你记住了他的宿舍号。' },
       { t: '在校门口和爸妈多站一会儿', e: { mind: 4, anxiety: -1 }, f: 'covid_2022_bye', note: '你看着他们的车走远，才转身走进校门。' }
+    ]
+  },
+  {
+    id: 'night_run_2022', stage: [1, 3, 5, 7], month: [4], weight: 60,
+    tags: ['nostalgia', 'calendar', 'social', 'mind'], egg: true,
+    req: { yearMin: 2019, yearMax: 2022, calendarYear: 2022 },
+    title: '12 月 4 日的操场',
+    text: '12 月 4 日，晚上九点多，宿舍群里忽然有人发了一句：「操场好多的人。」你拉开窗帘，操场方向亮着一片手机灯光，隐约能听见有人在喊，但隔着风，听不清喊什么。室友已经穿上外套，回头问你：「去不去？」',
+    choices: [
+      { t: '穿上外套，去操场看看', e: { mind: 7, social: 5, anxiety: -3, experience: 5 }, nightRun: 'join', f: 'night_run_join', note: '你站在人群外圈，听清了那几句诉求：提前放假，开学再考试。没有人组织，也没有人喊口号，大家只是绕着跑道走。后来老师出面，说学校会认真研究，让大家先回宿舍。第二天，提前放假的通知就下来了。' },
+      { t: '不去，在宿舍阳台上远远看着', e: { mind: 3, anxiety: 1, experience: 2 }, nightRun: 'watch', f: 'night_run_watch', note: '你站在阳台上，看见操场的人越来越多，又慢慢散开。你不知道那晚具体发生了什么，只记得宿舍楼里很多人凌晨才睡。' },
+      { t: '不去，早点洗漱睡觉', e: { mind: 1, body: 1, anxiety: -1 }, nightRun: 'skip', f: 'night_run_skip', note: '你不知道那晚发生了什么，只记得辅导员连夜开腾讯会议找班委们开会，第二天通知放假了。' }
     ]
   }
 ]

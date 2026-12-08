@@ -122,11 +122,12 @@ export const DETAIL_FIXED_EVENTS = {
     title: '把路定下来',
     text: '辅导员在班会上让大家填去向意向表。保研、考研、考公、就业、创业，每一条都有人走。你握着笔，忽然意识到：这一次的选择，可能会决定未来几年在哪个城市、和谁一起、过什么样的生活。',
     choices: [
-      { t: '保研：留在本校或冲外校', e: { study: 4, research: 4 }, f: 'route_baoyan', note: '你把目标写在便签上，贴在了书桌前。' },
-      { t: '考研本校：继续留在青岛', e: { study: 6, mind: 2, anxiety: -1 }, f: 'route_kaoyan_self', note: '你熟悉这里的老师、食堂和海风，想再留几年。' },
-      { t: '考研外校：去更大的城市', e: { study: 6, mind: 3 }, f: 'route_kaoyan_out', note: '你收藏了几个外校的招生简章，心里既紧张又期待。' },
-      { t: '考公 / 教师编 / 直接工作', e: { social: 5, skill: 4 }, f: 'route_job', note: '你开始整理简历，也把考公资料加进了收藏夹。' },
-      { t: '放弃选择，随波逐流', e: { study: -12, mind: -8, social: -5, anxiety: -5 }, f: 'give_up', note: '你把意向表揉成一团。别人都在往前跑，你只想先停下来。那一刻确实轻松，但轻松没有持续太久。' }
+      { t: '保研：留在本校或冲外校', e: { study: 4, research: 4 }, route: 'baoyan', f: 'route_baoyan', note: '你把目标写在便签上，贴在了书桌前。' },
+      { t: '考研本校：继续留在青岛', e: { study: 6, mind: 2, anxiety: -1 }, route: 'kaoyan_self', f: 'route_kaoyan_self', note: '你熟悉这里的老师、食堂和海风，想再留几年。' },
+      { t: '考研外校：去更大的城市', e: { study: 6, mind: 3 }, route: 'kaoyan_out', f: 'route_kaoyan_out', note: '你收藏了几个外校的招生简章，心里既紧张又期待。' },
+      { t: '考公 / 教师编 / 直接工作', e: { social: 5, skill: 4 }, route: 'job', f: 'route_job', note: '你开始整理简历，也把考公资料加进了收藏夹。' },
+      { t: '摆烂但快乐：不卷了，找份普通工作', e: { mind: 6, anxiety: -6, social: 3, study: -4, skill: -2 }, route: 'chill', f: 'route_chill', note: '你把“必须优秀”四个字从日程本上划掉，第一次觉得呼吸是顺的。' },
+      { t: '放弃选择，随波逐流', e: { study: -12, mind: -8, social: -5, anxiety: -5 }, route: 'give_up', f: 'give_up', note: '你把意向表揉成一团。别人都在往前跑，你只想先停下来。那一刻确实轻松，但轻松没有持续太久。' }
     ]
   },
   s4_thesis: {
