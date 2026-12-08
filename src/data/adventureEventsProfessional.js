@@ -314,6 +314,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "body": -2
         },
         "money": 300,
+        "interview": true,
         "f": "clinical_resident",
         "note": "你签了医院，开始规培。白大褂口袋里的笔，永远不够用。"
       },
@@ -560,6 +561,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "skill": 3,
           "anxiety": 3
         },
+        "interview": true,
         "f": "clinical_big_hospital",
         "note": "你把简历递过去，对方说「先规培，再看表现」。"
       },
@@ -571,6 +573,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "anxiety": -2
         },
         "money": 300,
+        "interview": true,
         "f": "clinical_home_hospital",
         "note": "你给家里打了电话，你妈在那头说：「回来挺好。」"
       },
@@ -684,6 +687,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "body": -2
         },
         "money": 300,
+        "interview": true,
         "f": "textile_work",
         "note": "你在车间站了一天，知道了书本上的工艺到了机器上是什么样。"
       },
@@ -781,6 +785,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "anxiety": 4
         },
         "money": 800,
+        "interview": true,
         "f": "econ_finance",
         "note": "你拿到了实习，也第一次知道凌晨的陆家嘴是什么样。"
       },
@@ -791,6 +796,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "study": 2
         },
         "money": 500,
+        "interview": true,
         "f": "econ_bank",
         "note": "你开始准备银行笔试，觉得日子有了着落。"
       },
@@ -843,6 +849,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "experience": 3
         },
         "money": 400,
+        "interview": true,
         "f": "chinese_media",
         "note": "你写的稿子第一次被十万加转载，署名在最后一行。"
       },
@@ -887,6 +894,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "experience": 3
         },
         "money": 500,
+        "interview": true,
         "f": "english_trade",
         "note": "你第一次独立跟完一单，知道了报关单和信用证长什么样。"
       },
@@ -948,6 +956,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "study": 3,
           "anxiety": 3
         },
+        "interview": true,
         "f": "math_code",
         "note": "你开始补编程，发现数学底子确实帮了大忙。"
       },
@@ -990,6 +999,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "body": -2
         },
         "money": 500,
+        "interview": true,
         "f": "material_battery",
         "note": "你进了电池厂，知道了实验室和产线之间还有多长的路。"
       },
@@ -1041,6 +1051,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "study": 3
         },
         "money": 500,
+        "interview": true,
         "f": "pharm_rd",
         "note": "你开始整理申报资料，知道了一个新药要过多少道关。"
       },
@@ -1050,6 +1061,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "social": 3,
           "study": 3
         },
+        "interview": true,
         "f": "pharm_hospital",
         "note": "你跟着药师查房，发现发药只是工作的一小部分。"
       },
@@ -1101,6 +1113,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "social": 2
         },
         "money": 600,
+        "interview": true,
         "f": "electrical_energy",
         "note": "你进了一家储能公司，发现现场比实验室危险，也比实验室真实。"
       },
@@ -1154,6 +1167,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "skill": 3
         },
         "money": 600,
+        "interview": true,
         "f": "edu_private",
         "note": "你拿到了一份私立学校的 offer，工资高一点，也更累。"
       },
@@ -1249,6 +1263,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "body": -2
         },
         "money": 600,
+        "interview": true,
         "f": "auto_robot",
         "note": "你进了产线，知道了实验室 demo 和量产之间隔着多少坑。"
       },

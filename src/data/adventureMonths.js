@@ -547,8 +547,8 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '秋招 / 春招',
     text: '招聘会挤满了穿正装的人，手里都拿着打印好的简历。你投了三家：一家大厂、一家青岛本地企业、一家准备考公的岗位。HR 说：「回去等通知。」',
     choices: [
-      { t: '海投大厂，先把选择权拿到手', e: { skill: 5, anxiety: 4, social: 2 }, money: 0, f: 'job_bigco', note: '你面了五轮，最后拿到一个还不错的 offer。' },
-      { t: '签青岛本地企业，离家近一点', e: { mind: 4, social: 2 }, money: 1200, f: 'job_local', note: '公司离学校不远，你签完三方，给家里打了电话。' },
+      { t: '海投大厂，先把选择权拿到手', e: { skill: 5, anxiety: 4, social: 2 }, money: 0, f: 'job_bigco', interview: true, note: '你面了五轮，最后拿到一个还不错的 offer。' },
+      { t: '签青岛本地企业，离家近一点', e: { mind: 4, social: 2 }, money: 1200, f: 'job_local', interview: true, note: '公司离学校不远，你签完三方，给家里打了电话。' },
       { t: '放弃秋招，专心考公 / 考研', e: { study: 6, anxiety: 3 }, f: 'job_giveup', note: '你把西装收回衣柜，重新坐回了自习室。' }
     ]
   },

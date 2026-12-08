@@ -144,7 +144,7 @@ export const DETAIL_FIXED_EVENTS = {
     title: '秋招与冲刺',
     text: '大四上的校园像一个大集市：秋招宣讲、考研冲刺、考公报名、留学申请同时进行。宿舍里有人签了三方，有人每天六点去自习室，也有人还在观望。',
     choices: [
-      { t: '猛投名企，先拿 offer', e: { skill: 5, social: 3 }, money: 2000, f: 'job_hunt', note: '你面了十几家，终于拿到一个还算满意的 offer。' },
+      { t: '猛投名企，先拿 offer', e: { skill: 5, social: 3 }, money: 2000, f: 'job_hunt', interview: true, note: '你面了十几家，终于拿到一个还算满意的 offer。' },
       { t: '全力考研 / 考公', e: { study: 7, mind: -3 }, research: 4, f: 'exam_sprint', note: '你把手机锁进抽屉，每天在自习室坐到闭馆。' },
       { t: '两手准备，留条后路', e: { study: 4, skill: 4, mind: -2 }, f: 'two_way', note: '你白天投简历，晚上刷题，累但踏实。' }
     ]

@@ -11,6 +11,7 @@
  * - 结局页七轴雷达图 + 称号 + 四年侧写；延长路线每阶段可继续或就此结局
  * - 修改器阈值：累计 6 个结局解锁，12 个显示提示，20 个解锁普通结局，30 个全解锁
  * - 家教试讲：4 道高中数学选择题，正确率决定工资与心态 / 体力
+ * - 秋招 / 春招专业面：按专业抽 4 道基础题，正确率决定签约金与面试评价
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import {
@@ -39,6 +40,7 @@ import {
 import { getJson, setJson } from '../../utils/safeStorage.js'
 import { ADV_ENDINGS } from '../../data/adventure.js'
 import { drawTutorQuiz } from '../../data/adventureTutorQuiz.js'
+import { drawInterviewQuiz } from '../../data/adventureInterviewQuiz.js'
 
 const props = defineProps({
   backLabel: { type: String, default: '回简单版' },
@@ -288,6 +290,8 @@ const quizQuestion = computed(() => {
   if (!q || !Array.isArray(q.questions)) return null
   return q.questions[q.index] || null
 })
+const quizIsInterview = computed(() => state.value.quiz?.kind === 'interview')
+const majorName = computed(() => majorById(state.value.majorId)?.name || '本专业')
 const eventToneClass = computed(() => {
   const tags = currentEvent.value?.tags || []
   if (tags.includes('legend')) return 'tone-legend'
@@ -1129,12 +1133,14 @@ function choose(i) {
   if (!e || state.value.resultNote) return
   const c = e.choices[i]
   if (!c) return
-  // 家教试讲：先进入 4 道选择题的小游戏，答完再结算工资。
-  if (c.quiz && !state.value.quiz) {
+  // 家教试讲 / 专业面试：先进入 4 道选择题的小游戏，答完再结算。
+  if ((c.quiz || c.interview) && !state.value.quiz) {
+    const isInterview = Boolean(c.interview)
     state.value.quiz = {
+      kind: isInterview ? 'interview' : 'tutor',
       eventId: e.id,
       choiceIndex: i,
-      questions: drawTutorQuiz(4),
+      questions: isInterview ? drawInterviewQuiz(state.value.majorId, 4) : drawTutorQuiz(4),
       index: 0,
       correct: 0,
       picked: null,
@@ -1155,7 +1161,7 @@ function choose(i) {
     return
   }
   const { delta, research } = applyEffects(c.e, 0.8)
-  // 家教小游戏结算：正确率决定工资，也影响心态 / 体力 / 焦虑。
+  // 小游戏结算：家教看正确率发工资，专业面看正确率定签约金与面试评价。
   const quiz = state.value.quiz
   let quizMoney = 0
   let quizNote = ''
@@ -1163,7 +1169,9 @@ function choose(i) {
     const { correct, total } = quiz.bonus
     const rate = total ? correct / total : 0
     const baseMoney = Number(c.money) || 0
-    const finalMoney = Math.round((baseMoney * (0.4 + 0.6 * rate)) / 10) * 10
+    const isInterview = quiz.kind === 'interview'
+    const rateFactor = isInterview ? 0.3 + 0.7 * rate : 0.4 + 0.6 * rate
+    const finalMoney = Math.round((baseMoney * rateFactor) / 10) * 10
     quizMoney = finalMoney - baseMoney
     const adjust = (k, v) => {
       const before = Number(state.value.attrs[k]) || 0
@@ -1171,7 +1179,26 @@ function choose(i) {
       state.value.attrs[k] = after
       delta[k] = (delta[k] || 0) + (after - before)
     }
-    if (correct === total) {
+    if (isInterview) {
+      const allRight = correct === total
+      const good = correct >= 3
+      const bad = correct <= 1
+      adjust('mind', allRight ? 4 : good ? 2 : bad ? -3 : 0)
+      adjust('anxiety', allRight ? -3 : good ? -1 : bad ? 5 : 0)
+      adjust('skill', allRight ? 2 : good ? 1 : 0)
+      adjust('experience', allRight ? 4 : good ? 2 : 1)
+      if (allRight) {
+        quizNote = baseMoney > 0
+          ? '四道专业题全部答对，面试官当场聊到了入职时间，签约金按最高档给：¥' + finalMoney + '。'
+          : '四道专业题全部答对，面试官当场说会优先推进流程。你把这家记在了名单第一行。'
+      } else if (good) {
+        quizNote = '四道专业题答对 ' + correct + ' 道，面试整体顺利' + (baseMoney > 0 ? '，签约金 ¥' + finalMoney : '，HR 说这两天给消息') + '。'
+      } else if (correct >= 2) {
+        quizNote = '答对 ' + correct + ' 道，面试官追问了几个基础概念' + (baseMoney > 0 ? '，最后按中档给了 ¥' + finalMoney : '，最后给了口头意向，让你等正式流程') + '。'
+      } else {
+        quizNote = '只答对 ' + correct + ' 道，几个基础问题卡了壳' + (baseMoney > 0 ? '，offer 降了一档，签约金只剩 ¥' + finalMoney : '，offer 虽然保住了，但被放进了备选池') + '。回去路上你把简历又改了一遍。'
+      }
+    } else if (correct === total) {
       adjust('mind', 3)
       adjust('anxiety', -1)
       quizNote = '四道题全讲对了，家长很满意，按效果结了 ¥' + finalMoney + '。'
@@ -1652,7 +1679,10 @@ function choiceHint(c) {
     if (!n) continue
     parts.push((labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
   }
-  if (c.money) parts.push((c.money > 0 ? '+' : '') + c.money + ' 元')
+  if (c.money) {
+    const rateNote = c.quiz ? '按正确率，最高 ' : c.interview ? '面试定档，最高 ' : ''
+    parts.push(rateNote + (c.money > 0 ? '+' : '') + c.money + ' 元')
+  }
   if (c.research) {
     const n = Math.round((Number(c.research) || 0) * 0.5)
     if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
@@ -2051,8 +2081,8 @@ onBeforeUnmount(() => {
 
       <div v-if="state.quiz && quizQuestion" class="tutor-quiz">
         <div class="tq-head">
-          <span>👩‍🏫 家教试讲 · 第 {{ state.quiz.index + 1 }} / {{ state.quiz.questions.length }} 题</span>
-          <em>已答对 {{ state.quiz.correct }} 题</em>
+          <span>{{ quizIsInterview ? '💼 秋招 / 春招专业面' : '👩‍🏫 家教试讲' }} · 第 {{ state.quiz.index + 1 }} / {{ state.quiz.questions.length }} 题</span>
+          <em>{{ quizIsInterview ? majorName + ' · 答对 ' + state.quiz.correct : '已答对 ' + state.quiz.correct + ' 题' }}</em>
         </div>
         <div class="tq-track">
           <i :style="{ width: ((state.quiz.index + (state.quiz.answered ? 1 : 0)) / state.quiz.questions.length * 100) + '%' }"></i>
@@ -2079,7 +2109,7 @@ onBeforeUnmount(() => {
           <b>{{ state.quiz.picked === quizQuestion.answer ? '✓ 答对了' : '✗ 答错了' }}</b>
           <p>{{ quizQuestion.tip }}</p>
           <button class="btn accent" style="width:100%;" @click="quizNext">
-            {{ state.quiz.index + 1 < state.quiz.questions.length ? '下一题 →' : '结算这次家教工资 →' }}
+            {{ state.quiz.index + 1 < state.quiz.questions.length ? '下一题 →' : (quizIsInterview ? '结算这次面试 →' : '结算这次家教工资 →') }}
           </button>
         </div>
       </div>
@@ -2118,6 +2148,7 @@ onBeforeUnmount(() => {
             <span class="ec-no">{{ ['A', 'B', 'C', 'D', 'E'][i] || (i + 1) }}</span>
             <span class="ec-body">
               <span class="ec-t">{{ c.t }}</span>
+              <span v-if="c.interview" class="ec-interview-tag">💼 专业面 · {{ majorName }}</span>
               <span v-if="choiceHint(c)" class="ec-hint">{{ choiceHint(c) }}</span>
             </span>
             <span class="ec-go">›</span>
@@ -3502,7 +3533,7 @@ onBeforeUnmount(() => {
   height: 3px;
   background: linear-gradient(90deg, #1b66c9, #38bdf8, #f59e0b);
 }
-.tq-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; font-weight: 800; color: var(--text-light); }
+.tq-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; font-weight: 800; color: var(--text-light); flex-wrap: wrap; }
 .tq-head em { font-style: normal; color: var(--primary); }
 .tq-track { height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; margin: 10px 0 16px; }
 .tq-track i { display: block; height: 100%; background: linear-gradient(90deg, #1b66c9, #38bdf8); transition: width 0.25s ease; }
@@ -3596,6 +3627,7 @@ onBeforeUnmount(() => {
   line-height: 1;
 }
 .ec-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ec-interview-tag { align-self: flex-start; padding: 2px 7px; border-radius: 999px; background: rgba(27, 102, 201, 0.1); border: 1px solid rgba(27, 102, 201, 0.22); color: var(--primary); font-size: 9px; font-weight: 800; letter-spacing: 0.2px; }
 .ec-hint { font-size: 10px; line-height: 1.55; color: var(--text-light); font-variant-numeric: tabular-nums; }
 .ec-choice { align-items: center; }
 .ec-choice .ec-t { font-size: 14px; line-height: 1.55; }
