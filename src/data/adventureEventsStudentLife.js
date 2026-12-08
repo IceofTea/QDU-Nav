@@ -61,8 +61,8 @@ export const DETAIL_STUDENT_LIFE_EVENTS = [
     title: '家教兼职',
     text: '学长介绍了一份家教：给一个初二学生补数学，一次两小时，150 元，地点在李村。你算了一下，一周两次，一个月能挣一千多，但来回地铁要一个半小时。',
     choices: [
-      { t: '接下这份家教', e: { study: 3, experience: 3, body: -3, anxiety: 2 }, money: 600, f: 'tutor', note: '你第一次靠自己的知识挣钱。学生妈妈还给你装了一袋水果。' },
-      { t: '先试课一次，再决定', e: { social: 3, experience: 2 }, money: 150, f: 'tutor_try', note: '试课很顺利，但你发现路上太远，决定只接周末。' },
+      { t: '接下这份家教', e: { study: 3, experience: 3, body: -3, anxiety: 2 }, money: 600, quiz: 'tutor', f: 'tutor', note: '你第一次靠自己的知识挣钱。学生妈妈还给你装了一袋水果。' },
+      { t: '先试课一次，再决定', e: { social: 3, experience: 2 }, money: 150, quiz: 'tutor', f: 'tutor_try', note: '试课很顺利，但你发现路上太远，决定只接周末。' },
       { t: '不接，先把学习顾好', e: { study: 4, mind: 2 }, f: 'tutor_decline', note: '你把时间留给了图书馆，心里有点可惜，但也不后悔。' }
     ]
   },

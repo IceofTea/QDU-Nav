@@ -55,7 +55,7 @@ export const DETAIL_TOURISM_EVENTS = [
     choices: [
       { t: '继续喂，拍到满意为止', e: { mind: 5, experience: 4, body: 2 }, money: -20, f: 'zhanqiao', note: '你拍到了海鸥停在栏杆上的照片，发朋友圈收获了很多赞。' },
       { t: '沿着海岸走到八大关', e: { mind: 6, social: 3, experience: 4 }, money: -30, f: 'badaguan_walk', note: '你们从栈桥走到八大关，路过很多拍婚纱照的人。' },
-      { t: '在附近吃碗馄饨就回', e: { mind: 3, body: 3, experience: 1 }, money: -25, f: 'zhanqiao_food', note: '热馄饨下肚，海风也没那么冷了。' }
+      { t: '在栈桥坐到日落就回', e: { mind: 3, body: 3, experience: 1 }, f: 'zhanqiao_food', note: '你没再买东西，就坐在栏杆边看海鸥起落，海风把脑子吹得很空。' }
     ]
   },
   {
@@ -75,7 +75,7 @@ export const DETAIL_TOURISM_EVENTS = [
     choices: [
       { t: '从头吃到尾', e: { mind: 6, social: 4, body: 1 }, money: -80, f: 'taidong_food', note: '你们吃到走不动，最后打车回学校，路上还在讨论哪家最好吃。' },
       { t: '只逛不买，感受烟火气', e: { mind: 4, experience: 3 }, money: -10, f: 'taidong_walk', note: '你举着手机拍了很多照片，觉得这座城市终于有了生活气。' },
-      { t: '太远了，点个外卖', e: { mind: 2, body: 2 }, money: -30, f: 'taidong_delivery', note: '外卖到了，味道还不错，但总觉得少了点什么。' }
+      { t: '太远了，下次再去', e: { mind: 2, body: 2 }, f: 'taidong_delivery', note: '你把台东存进收藏夹，想着总会有机会的。' }
     ]
   }
 ]

@@ -145,6 +145,61 @@ export const DETAIL_MAJOR_EVENTS = [
       { t: '上台独奏', e: { social: 6, skill: 7, mind: 4 }, f: 'concert', note: '你弹完最后一个音，台下安静了一秒，然后掌声响起。' },
       { t: '做幕后统筹', e: { social: 4, skill: 3, experience: 3 }, f: 'stage_manager', note: '你协调了二十多个节目，演出很顺利。' }
     ]
+  },
+  {
+    id: 'm_law_aid', stage: [3, 4, 5, 6], weight: 3, tags: ['major', 'social', 'experience'],
+    req: { major: ['law'] },
+    title: '社区法律援助',
+    text: '学院和街道办合作法律援助，每周半天，帮居民解答劳动纠纷、婚姻家事。带教老师只说一句：「先听，别急着下结论。」',
+    choices: [
+      { t: '认真接待，把案子跟完', e: { social: 5, skill: 4, experience: 4, body: -2 }, comp: 1, f: 'legal_aid', note: '一位阿姨拉着你的手说谢谢，你第一次觉得法条是有温度的。' },
+      { t: '只做文书整理，按时下班', e: { study: 3, skill: 2 }, f: 'legal_aid_doc', note: '你把卷宗归档得整整齐齐，老师说你适合做非诉。' },
+      { t: '准备法考，不去援助', e: { study: 5, anxiety: 2 }, f: 'bar_exam_prep', note: '你刷完了一整本真题，心里还是没底。' }
+    ]
+  },
+  {
+    id: 'm_econ_research', stage: [3, 4, 5, 6], weight: 3, tags: ['major', 'work', 'money'],
+    req: { major: ['econ'] },
+    title: '券商行研实习',
+    text: '学长内推了一个券商行研实习：整理数据、写日报、跟盘，一天 80 元，但能接触到真正的行业研究。另一边是学院的商业案例比赛，奖金 2000。',
+    choices: [
+      { t: '去券商，从打杂做起', e: { skill: 5, experience: 5, body: -3 }, money: 800, f: 'econ_research', note: '你写了三十篇日报，终于独立完成了一页深度报告。' },
+      { t: '组队打商业案例比赛', e: { social: 4, skill: 4, study: 3 }, money: 500, f: 'econ_case', note: '你们拿了二等奖，奖金平分后请全宿舍吃了顿烧烤。' },
+      { t: '专心考证，先把 CPA 过两门', e: { study: 6, anxiety: 2 }, money: -300, f: 'cpa_prep', note: '你报了网课，把周末都排满了。' }
+    ]
+  },
+  {
+    id: 'm_material_paper', stage: [5, 6, 7], weight: 3, tags: ['major', 'research'],
+    req: { major: ['material', 'pharm'] },
+    title: '论文投稿',
+    text: '导师把你的实验数据改成了论文初稿，投出去两个月，审稿意见回来了：大修。三个审稿人提了二十多条意见，有一条直指你实验设计的漏洞。',
+    choices: [
+      { t: '逐条回复，补实验', e: { research: 8, study: 4, body: -3, anxiety: 2 }, f: 'paper_revision', note: '你补了两个月实验，回复写了十几页，终于中了。' },
+      { t: '先投一个低一点的期刊', e: { research: 4, study: 2 }, f: 'paper_lower', note: '文章发了，虽然分区不高，但毕业够了。' },
+      { t: '放一放，先准备考研', e: { study: 4, mind: 1 }, f: 'paper_pause', note: '你把审稿意见存进文件夹，决定先顾眼前。' }
+    ]
+  },
+  {
+    id: 'm_pharm_gmp', stage: [4, 5, 6], weight: 3, tags: ['major', 'work', 'money'],
+    req: { major: ['pharm'] },
+    title: '药厂 GMP 实习',
+    text: '药厂来学院招 GMP 实习，穿无菌服、记录批号、盯生产线。一天 100 元，包午饭。室友说车间像监狱，老师说这是最真实的制药。',
+    choices: [
+      { t: '去药厂，把流程走一遍', e: { skill: 5, experience: 4, body: -3 }, money: 600, f: 'gmp_intern', note: '你第一次知道一粒药要经过多少道记录。' },
+      { t: '留在实验室跟导师做课题', e: { research: 8, skill: 3 }, f: 'pharm_research', note: '你的课题有了新数据，导师说可以冲一篇好文章。' },
+      { t: '去医院药房，准备药师考试', e: { study: 5, social: 2 }, f: 'pharm_exam', note: '你背了一整本药理，觉得脑子要炸了。' }
+    ]
+  },
+  {
+    id: 'm_textile_expo', stage: [4, 5, 6], weight: 3, tags: ['major', 'work', 'experience'],
+    req: { major: ['textile'] },
+    title: '面料展会',
+    text: '青岛办国际面料展，学院组织学生去参观。展馆里全是纤维、纱线、功能性面料，有企业现场招实习生，也有设计师在找灵感。',
+    choices: [
+      { t: '一家家问，找实习机会', e: { social: 4, experience: 5, skill: 3 }, money: 300, f: 'textile_expo', note: '你加了三个企业 HR 的微信，其中一个约你下周面试。' },
+      { t: '认真看展，记下面料趋势', e: { study: 4, skill: 4, experience: 2 }, f: 'textile_trend', note: '你拍了两百张照片，回学校做了一份趋势报告。' },
+      { t: '去听行业论坛，混个脸熟', e: { social: 3, experience: 3, mind: 2 }, f: 'textile_forum', note: '你坐在最后一排，听完了整场论坛。' }
+    ]
   }
 ]
 

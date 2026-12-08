@@ -1,7 +1,7 @@
 <!-- @模块：src/components/adventure/DetailGame.vue —— 青大模拟器 -->
 <script setup>
 /**
- * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 240 事件 / 57 个完整版结局 + 12 个经典版结局。
+ * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 261 事件 / 57 个完整版结局 + 12 个经典版结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
  * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
@@ -10,6 +10,7 @@
  * - 玩法导览 + 毕业典礼 1/3 抽票 / 买票 / 卖票（不触发错误结局）
  * - 结局页七轴雷达图 + 称号 + 四年侧写；延长路线每阶段可继续或就此结局
  * - 修改器阈值：累计 6 个结局解锁，12 个显示提示，20 个解锁普通结局，30 个全解锁
+ * - 家教试讲：4 道高中数学选择题，正确率决定工资与心态 / 体力
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import {
@@ -37,6 +38,7 @@ import {
 } from '../../data/adventureGuide.js'
 import { getJson, setJson } from '../../utils/safeStorage.js'
 import { ADV_ENDINGS } from '../../data/adventure.js'
+import { drawTutorQuiz } from '../../data/adventureTutorQuiz.js'
 
 const props = defineProps({
   backLabel: { type: String, default: '回简单版' },
@@ -58,9 +60,7 @@ const STATE_KEY = 'qdu_adv_detail_v1'
 const SLOT_KEY = 'qdu_adv_detail_slot_v1'
 const META_KEY = 'qdu_adv_detail_meta_v1'
 const CLASSIC_KEY = 'qdu_adv_endings_v1'
-const TOTAL_ENDINGS = computed(() => props.standalone
-  ? DETAIL_ENDINGS.length
-  : ADV_ENDINGS.length + DETAIL_ENDINGS.length)
+const TOTAL_ENDINGS = computed(() => ADV_ENDINGS.length + DETAIL_ENDINGS.length)
 
 const MOD_FLAGS = [
   { flag: 'research', label: '科研经历' },
@@ -154,6 +154,7 @@ function defaultState() {
     currentIndex: 0,
     resultNote: '',
     pending: null,
+    quiz: null,
     endingId: '',
     graduation: defaultGraduation(),
     extendedRoute: '',
@@ -216,6 +217,7 @@ function loadState() {
     monthStartMoney: saved.monthStartMoney == null ? Number(saved.money) || 0 : Number(saved.monthStartMoney),
     extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : [],
     scholarships: Array.isArray(saved.scholarships) ? saved.scholarships : [],
+    quiz: saved.quiz && Array.isArray(saved.quiz.questions) && saved.quiz.questions.length ? saved.quiz : null,
     loan: !!saved.loan,
     loanDebt: Number(saved.loanDebt) || 0,
     comprehensive: Number(saved.comprehensive) || 40,
@@ -281,6 +283,11 @@ const termLabel = computed(() => {
   return (y + Math.floor(state.value.stage / 2)) + ' 年 ' + (state.value.stage % 2 === 1 ? '秋' : '春') + ' · ' + monthInfo.value.label
 })
 const currentEvent = computed(() => eventById(state.value.queue[state.value.currentIndex]))
+const quizQuestion = computed(() => {
+  const q = state.value.quiz
+  if (!q || !Array.isArray(q.questions)) return null
+  return q.questions[q.index] || null
+})
 const eventToneClass = computed(() => {
   const tags = currentEvent.value?.tags || []
   if (tags.includes('legend')) return 'tone-legend'
@@ -358,7 +365,6 @@ const eventResultTone = computed(() => {
 })
 const monthPlan = computed(() => budgetPlansFor(state.value))
 const budgetNow = computed(() => DETAIL_ATTRS
-  .filter((a) => ['study', 'body', 'mind', 'anxiety'].includes(a.k))
   .map((a) => ({ ...a, value: Number(state.value.attrs?.[a.k]) || 0 })))
 const monthAllowance = computed(() => allowanceFor(state.value))
 const monthFixed = computed(() => fixedCostFor(state.value))
@@ -658,7 +664,7 @@ const bookTabs = computed(() => [
 ])
 const totalUnlocked = computed(() => {
   const set = new Set([
-    ...(props.standalone ? [] : (classicEndings.value || [])),
+    ...(classicEndings.value || []).map((id) => 'classic:' + id),
     ...(meta.value.endings || [])
   ])
   return set.size
@@ -1123,6 +1129,21 @@ function choose(i) {
   if (!e || state.value.resultNote) return
   const c = e.choices[i]
   if (!c) return
+  // 家教试讲：先进入 4 道选择题的小游戏，答完再结算工资。
+  if (c.quiz && !state.value.quiz) {
+    state.value.quiz = {
+      eventId: e.id,
+      choiceIndex: i,
+      questions: drawTutorQuiz(4),
+      index: 0,
+      correct: 0,
+      picked: null,
+      answered: false,
+      bonus: null
+    }
+    save()
+    return
+  }
   const need = Number(c.needMoney || 0)
   if (need > 0 && (Number(state.value.money) || 0) < need) {
     setTip('这项选择需要 ' + need + ' 元，你现在的存款不够。先攒钱，或选一个更稳妥的办法。')
@@ -1134,6 +1155,38 @@ function choose(i) {
     return
   }
   const { delta, research } = applyEffects(c.e, 0.8)
+  // 家教小游戏结算：正确率决定工资，也影响心态 / 体力 / 焦虑。
+  const quiz = state.value.quiz
+  let quizMoney = 0
+  let quizNote = ''
+  if (quiz?.bonus) {
+    const { correct, total } = quiz.bonus
+    const rate = total ? correct / total : 0
+    const baseMoney = Number(c.money) || 0
+    const finalMoney = Math.round((baseMoney * (0.4 + 0.6 * rate)) / 10) * 10
+    quizMoney = finalMoney - baseMoney
+    const adjust = (k, v) => {
+      const before = Number(state.value.attrs[k]) || 0
+      const after = clamp(before + v, 0, 100)
+      state.value.attrs[k] = after
+      delta[k] = (delta[k] || 0) + (after - before)
+    }
+    if (correct === total) {
+      adjust('mind', 3)
+      adjust('anxiety', -1)
+      quizNote = '四道题全讲对了，家长很满意，按效果结了 ¥' + finalMoney + '。'
+    } else if (correct >= 3) {
+      adjust('mind', 1)
+      quizNote = '答对 ' + correct + '/' + total + ' 题，家长按效果结了 ¥' + finalMoney + '。'
+    } else if (correct >= 2) {
+      quizNote = '答对 ' + correct + '/' + total + ' 题，家长按效果结了 ¥' + finalMoney + '。'
+    } else {
+      adjust('mind', -2)
+      adjust('anxiety', 3)
+      adjust('body', -2)
+      quizNote = '只答对 ' + correct + '/' + total + ' 题，家长脸色不太好，最后只结了 ¥' + finalMoney + '。'
+    }
+  }
   let totalResearch = research + Math.round((Number(c.research) || 0) * 0.5)
   if (totalResearch) state.value.research = clamp(Number(state.value.research || 0) + totalResearch, 0, 100)
   const compGain = Number(c.comp) || 0
@@ -1141,7 +1194,8 @@ function choose(i) {
   const volGain = Number(c.vol) || 0
   if (volGain) state.value.volunteerHours = (Number(state.value.volunteerHours) || 0) + volGain
   const money = Number(c.money) || 0
-  if (money) state.value.money = Math.max(0, Number(state.value.money) + money)
+  const totalMoney = money + quizMoney
+  if (totalMoney) state.value.money = Math.max(0, Number(state.value.money) + totalMoney)
   if (c.f) addChoiceFlag(c.f)
   if (String(c.f || '').startsWith('dorm_raid')) state.value.dormRaids = (Number(state.value.dormRaids) || 0) + 1
   if (c.removeFlag) {
@@ -1150,7 +1204,7 @@ function choose(i) {
   }
   let licensePass = false
   let licenseFail = false
-  let moneyDelta = money
+  let moneyDelta = totalMoney
   if (c.licenseStep) {
     const lic = { step: 0, passed: false, fails: 0, ...(state.value.license || {}) }
     const need = c.licenseNeed || {}
@@ -1185,7 +1239,7 @@ function choose(i) {
   if (!e.repeatable && !state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
   const note = licenseFail
     ? (c.failNote || '考试没通过。你在考场外站了一会儿，教练说下次再约。')
-    : c.note
+    : (c.note + (quizNote ? ' ' + quizNote : ''))
   state.value.log = state.value.log.concat([{
     stage: state.value.stage,
     month: state.value.month,
@@ -1201,7 +1255,38 @@ function choose(i) {
   state.value.resultNote = note
   state.value.pending = { delta, money: moneyDelta, research: totalResearch, comp: compGain, vol: volGain, licensePass, licenseFail }
   if (c.badEnd) state.value.pending.badEnd = c.badEnd
+  state.value.quiz = null
   save()
+}
+
+function answerQuiz(optIndex) {
+  const q = state.value.quiz
+  if (!q || q.answered) return
+  q.picked = optIndex
+  q.answered = true
+  if (optIndex === q.questions[q.index].answer) q.correct = (Number(q.correct) || 0) + 1
+  save()
+}
+
+function quizNext() {
+  const q = state.value.quiz
+  if (!q) return
+  if (q.index + 1 < q.questions.length) {
+    q.index += 1
+    q.picked = null
+    q.answered = false
+    save()
+    return
+  }
+  q.bonus = { correct: Number(q.correct) || 0, total: q.questions.length }
+  const eventId = q.eventId
+  const choiceIndex = q.choiceIndex
+  if (currentEvent.value?.id !== eventId) {
+    state.value.quiz = null
+    save()
+    return
+  }
+  choose(choiceIndex)
 }
 
 function nextEvent() {
@@ -1734,7 +1819,7 @@ onBeforeUnmount(() => {
       <div class="detail-hero">
         <div class="dh-badge">青大模拟器 · 2022 / 2025 双时间线</div>
         <div class="dh-title">把四年读得更细一点</div>
-        <div class="dh-sub">8 学期（临床医学 10 学期） · 14 专业 · {{ DETAIL_ENDINGS.length }} 个结局 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每月 3 个左右事件</div>
+        <div class="dh-sub">8 学期（临床医学 10 学期） · 14 专业 · {{ DETAIL_ENDINGS.length }} 个完整版结局 + 12 个经典版 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 每月 3–5 个事件</div>
         <div class="dh-chips">
           <span>🌊 海风</span>
           <span>🦆 剑湖</span>
@@ -1822,7 +1907,7 @@ onBeforeUnmount(() => {
       <div class="loan-row">
         <button class="loan-card" :class="{ active: !selectedLoan }" @click="selectedLoan = false">
           <b>🏠 不申请</b>
-          <span>家里承担学费 5500/年与住宿费，每月生活费 1700 起；毕业无负债。</span>
+          <span>家里承担学费 5500/年与住宿费，每月生活费 1550 起；毕业无负债。</span>
           <em>手头紧一点，但一身轻</em>
         </button>
         <button class="loan-card" :class="{ active: selectedLoan }" @click="selectedLoan = true">
@@ -1869,7 +1954,6 @@ onBeforeUnmount(() => {
           <span v-for="a in budgetNow" :key="a.k" class="bn-item">
             <i>{{ a.e }}</i>{{ a.n }} <b>{{ a.value }}</b>
           </span>
-          <span class="bn-item money"><i>💰</i>存款 <b>{{ state.money }}</b></span>
         </div>
         <div v-if="budgetExtra.startup || budgetExtra.loanIn" class="bh-extras">
           <span v-if="budgetExtra.startup">🎒 开学启动金 <em class="up">+{{ budgetExtra.startup }}</em></span>
@@ -1904,8 +1988,8 @@ onBeforeUnmount(() => {
             <small>{{ p.note }}</small>
           </span>
           <span class="bc-net" :class="planNet(p) >= 0 ? 'up' : 'down'">
-            <b>本月 {{ planNet(p) >= 0 ? '+' : '' }}{{ planNet(p) }} 元</b>
-            <em>选后存款 {{ planAfter(p) }} 元</em>
+            <b>月底结余 {{ planNet(p) >= 0 ? '+' : '' }}{{ planNet(p) }} 元</b>
+            <em>月底存款 {{ planAfter(p) }} 元</em>
           </span>
         </button>
       </div>
@@ -1965,11 +2049,46 @@ onBeforeUnmount(() => {
       <div v-if="state.budgetNote" class="month-plan-note">{{ state.budgetNote }}</div>
       <div class="semester-tip"><span>🗺️ {{ semesterAdvice }} · 属性 0–100</span><button class="link-btn" @click="openGuide('attrs')">数值说明</button></div>
 
-      <div class="event-head">
+      <div v-if="state.quiz && quizQuestion" class="tutor-quiz">
+        <div class="tq-head">
+          <span>👩‍🏫 家教试讲 · 第 {{ state.quiz.index + 1 }} / {{ state.quiz.questions.length }} 题</span>
+          <em>已答对 {{ state.quiz.correct }} 题</em>
+        </div>
+        <div class="tq-track">
+          <i :style="{ width: ((state.quiz.index + (state.quiz.answered ? 1 : 0)) / state.quiz.questions.length * 100) + '%' }"></i>
+        </div>
+        <div class="tq-question">{{ quizQuestion.q }}</div>
+        <div class="tq-options">
+          <button
+            v-for="(opt, oi) in quizQuestion.options"
+            :key="oi"
+            class="tq-option"
+            :class="{
+              picked: state.quiz.picked === oi,
+              right: state.quiz.answered && oi === quizQuestion.answer,
+              wrong: state.quiz.answered && state.quiz.picked === oi && oi !== quizQuestion.answer
+            }"
+            :disabled="state.quiz.answered"
+            @click="answerQuiz(oi)"
+          >
+            <i>{{ ['A', 'B', 'C', 'D'][oi] }}</i>
+            <span>{{ opt }}</span>
+          </button>
+        </div>
+        <div v-if="state.quiz.answered" class="tq-feedback" :class="state.quiz.picked === quizQuestion.answer ? 'good' : 'bad'">
+          <b>{{ state.quiz.picked === quizQuestion.answer ? '✓ 答对了' : '✗ 答错了' }}</b>
+          <p>{{ quizQuestion.tip }}</p>
+          <button class="btn accent" style="width:100%;" @click="quizNext">
+            {{ state.quiz.index + 1 < state.quiz.questions.length ? '下一题 →' : '结算这次家教工资 →' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="!state.quiz" class="event-head">
         <span>{{ currentEvent ? eventCategory(currentEvent) : '校园事件' }}</span>
         <em>本月事件 {{ Math.min(state.queue.length, state.currentIndex + 1) }} / {{ state.queue.length }} · 剩余 {{ Math.max(0, state.queue.length - state.currentIndex - 1) }} 个</em>
       </div>
-      <div v-if="currentEvent" :key="currentEvent.id + '-' + state.currentIndex" class="event-card hoi" :class="eventToneClass">
+      <div v-if="!state.quiz && currentEvent" :key="currentEvent.id + '-' + state.currentIndex" class="event-card hoi" :class="eventToneClass">
         <div class="ec-ribbon">
           <span>{{ eventCategory(currentEvent) }} · {{ monthInfo.label }}<b v-if="eventMark(currentEvent)" class="ec-mark">{{ eventMark(currentEvent) }}</b></span>
           <em>事件 {{ state.currentIndex + 1 }} / {{ state.queue.length }}</em>
@@ -2005,7 +2124,7 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </div>
-      <div v-else class="event-card">
+      <div v-else-if="!state.quiz" class="event-card">
         <div class="ec-title">事件加载失败</div>
         <div class="ec-text">这一页好像被海风吹走了。</div>
         <button class="btn accent" style="width:100%;margin-top:12px;" @click="nextEvent">跳过</button>
@@ -2231,7 +2350,7 @@ onBeforeUnmount(() => {
           <span>{{ year.label }}</span>
           <span>💰 {{ state.money }} 元结余</span>
           <span>🔬 {{ state.research }} 科研</span>
-          <span>🏆 {{ (meta.endings || []).length }} / {{ DETAIL_ENDINGS.length }} 结局</span>
+          <span>🏆 {{ totalUnlocked }} / {{ TOTAL_ENDINGS }} 结局</span>
         </div>
       </div>
       <div class="ai-summary">
@@ -3364,6 +3483,73 @@ onBeforeUnmount(() => {
 .event-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 13px 2px 0; }
 .event-head span { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--primary); }
 .event-head em { font-style: normal; font-size: 9px; color: var(--text-light); font-variant-numeric: tabular-nums; }
+.tutor-quiz {
+  position: relative;
+  margin-top: 11px;
+  padding: 20px 18px 16px;
+  border-radius: 18px;
+  background: linear-gradient(160deg, rgba(27, 102, 201, 0.08), transparent 45%), var(--card);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(16, 42, 80, 0.06);
+  overflow: hidden;
+}
+.tutor-quiz::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #1b66c9, #38bdf8, #f59e0b);
+}
+.tq-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; font-weight: 800; color: var(--text-light); }
+.tq-head em { font-style: normal; color: var(--primary); }
+.tq-track { height: 5px; border-radius: 999px; background: var(--border); overflow: hidden; margin: 10px 0 16px; }
+.tq-track i { display: block; height: 100%; background: linear-gradient(90deg, #1b66c9, #38bdf8); transition: width 0.25s ease; }
+.tq-question { font-size: 18px; line-height: 1.6; font-weight: 900; margin-bottom: 14px; }
+.tq-options { display: flex; flex-direction: column; gap: 8px; }
+.tq-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 13px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.tq-option i {
+  flex: 0 0 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--text-light);
+}
+.tq-option:hover:not(:disabled) { border-color: var(--primary); transform: translateY(-1px); }
+.tq-option.right { border-color: #16a34a; background: rgba(22, 163, 74, 0.08); }
+.tq-option.right i { background: #16a34a; color: #fff; }
+.tq-option.wrong { border-color: #dc2626; background: rgba(220, 38, 38, 0.07); }
+.tq-option.wrong i { background: #dc2626; color: #fff; }
+.tq-option:disabled { cursor: default; opacity: 0.9; }
+.tq-feedback { margin-top: 14px; padding: 13px; border-radius: 13px; border: 1px solid var(--border); }
+.tq-feedback.good { background: rgba(22, 163, 74, 0.07); border-color: rgba(22, 163, 74, 0.28); }
+.tq-feedback.bad { background: rgba(220, 38, 38, 0.06); border-color: rgba(220, 38, 38, 0.24); }
+.tq-feedback b { font-size: 13px; color: #047857; }
+.tq-feedback.bad b { color: #b91c1c; }
+.tq-feedback p { margin: 6px 0 12px; font-size: 13px; line-height: 1.75; color: var(--text); }
+
 .event-card.hoi { padding: 20px 18px 16px; border-radius: 18px; box-shadow: 0 10px 30px rgba(16, 42, 80, 0.06); }
 .event-card.hoi .ec-title { font-size: 23px; line-height: 1.35; letter-spacing: 0.3px; padding-right: 48px; font-weight: 900; }
 .event-card.hoi .ec-text { margin-top: 12px; font-size: 15px; line-height: 1.95; color: var(--text); text-align: justify; text-indent: 2em; }

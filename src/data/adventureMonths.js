@@ -29,9 +29,9 @@ export const ECONOMY = {
   loanPerYear: 16000,
   startup: 2500,
   loanAllowanceCut: 300,
-  allowance: { 1: 1700, 2: 1800, 3: 1900, 4: 1900, 5: 1900 },
+  allowance: { 1: 1550, 2: 1650, 3: 1750, 4: 1750, 5: 1750 },
   vacationAllowance: { winter: 800, summer: 600 },
-  fixedMonthly: { 1: 280, 2: 300, 3: 320, 4: 340, 5: 340 },
+  fixedMonthly: { 1: 430, 2: 450, 3: 470, 4: 490, 5: 490 },
   vacationFixed: 80
 }
 
@@ -176,7 +176,7 @@ export const BUDGET_PLANS = [
     emoji: '🍚',
     title: '食堂基本盘',
     tag: '省着吃',
-    cost: 900,
+    cost: 1050,
     e: { body: 1, mind: 1, social: 1 },
     note: '早餐 4 元、午晚各 12 元，一天约 28 元。一荤两素，偶尔加个鸡腿，月底不至于见底。'
   },
@@ -185,7 +185,7 @@ export const BUDGET_PLANS = [
     emoji: '🍳',
     title: '宿舍自己做饭',
     tag: '省钱 · 违规风险',
-    cost: 820,
+    cost: 900,
     risk: 0.35,
     e: { body: 1, mind: 1, skill: 1, social: -1, anxiety: 1 },
     note: '买小锅和菜，番茄鸡蛋面、蒸红薯、煮玉米。比食堂省一点，也练出了手艺；但学校禁用大功率电器，这个月有概率查寝，被查到会没收、写检查、扣综测。'
@@ -195,7 +195,7 @@ export const BUDGET_PLANS = [
     emoji: '🥡',
     title: '外卖续命',
     tag: '省事 · 贵',
-    cost: 1350,
+    cost: 1450,
     e: { body: -1, mind: 2, anxiety: 2, study: 1 },
     note: '早八起不来、食堂排长队，一顿外卖 20–25 元。方便，但月底账单会提醒你。'
   },
@@ -204,7 +204,7 @@ export const BUDGET_PLANS = [
     emoji: '🥗',
     title: '均衡饮食',
     tag: '稳',
-    cost: 1150,
+    cost: 1250,
     e: { body: 3, mind: 2, social: 1 },
     note: '食堂为主，周末和室友吃顿好的；水果、牛奶、鸡蛋也安排上，一个月多花两三百。'
   },
@@ -213,7 +213,7 @@ export const BUDGET_PLANS = [
     emoji: '🏃',
     title: '吃好练好',
     tag: '健康',
-    cost: 1450,
+    cost: 1550,
     e: { body: 5, mind: 3, skill: 1 },
     note: '蛋白质和操场都安排上，健身房月卡也续了。身体是这四年最不容易补的数值。'
   },
@@ -222,7 +222,7 @@ export const BUDGET_PLANS = [
     emoji: '🍻',
     title: '社交月',
     tag: '社交 · 超支',
-    cost: 1750,
+    cost: 1850,
     e: { social: 6, mind: 3, anxiety: -2 },
     note: '聚餐 AA 一次 60–100，奶茶、看电影、给人过生日。关系是花时间，也是花钱。'
   },
@@ -231,7 +231,7 @@ export const BUDGET_PLANS = [
     emoji: '💼',
     title: '兼职补贴',
     tag: '赚钱 · 累',
-    cost: 1050,
+    cost: 1150,
     income: 700,
     e: { body: -2, skill: 2, experience: 2, anxiety: 1 },
     note: '家教一次 150、勤工助学 18 元/时、周末发传单。这个月少玩一点，把生活费挣回来。'
@@ -291,7 +291,7 @@ export const MONTH_SPECIAL_FIXED = {
   '2-2': ['r_tieba_smallbar'],
   '2-3': ['cal_sports_meet', 'now_scooter_launch'],
   '2-4': ['cal_zongzi'],
-  '3-1': ['cal_mooncake', 'cal_textbook'],
+  '3-1': ['cal_mooncake', 'cal_textbook', 'cal_freshman_help'],
   '3-2': ['r_tieba_smallbar'],
   '3-3': ['cal_sports_meet'],
   '3-4': ['nostalgia_early_holiday'],
@@ -399,7 +399,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '去大坑烧烤，热闹一场', e: { social: 6, mind: 4, body: -2 }, money: -120, f: 'birthday_bbq', note: '炭火把脸烤得发烫，你们举着汽水喊「生日快乐」。' },
       { t: '买蛋糕，在宿舍简单过', e: { social: 4, mind: 3 }, money: -45, f: 'birthday_cake', note: '蛋糕不大，但蜡烛点起来的时候，宿舍一下就暖了。' },
-      { t: '发个红包，让他自己买想要的', e: { social: 2, mind: 1, anxiety: -1 }, money: -66, f: 'birthday_redpacket', note: '他收了红包，回你一个「谢谢老板」的表情包。' }
+      { t: '手写一张贺卡，礼轻情意重', e: { social: 2, mind: 2, anxiety: -1 }, f: 'birthday_card', note: '你把想说的话写在卡片上，他看完沉默了一下，说这比红包强。' }
     ]
   },
   {
@@ -419,7 +419,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '换屏，继续用', e: { mind: 3 }, money: -480, f: 'phone_repair', note: '换完屏，手机像新了一半。你把碎屏照片留作纪念。' },
       { t: '咬牙换新机，分期', e: { skill: 3, mind: 4, anxiety: 4 }, needMoney: 2600, money: -2600, f: 'phone_new', note: '新手机很流畅，分期账单也很流畅地跟了你一年。' },
-      { t: '贴膜凑合，等毕业再换', e: { skill: 1, mind: -2, anxiety: 2 }, money: -30, f: 'phone_tape', note: '你自己买了膜贴上，裂纹还在，但省下的钱够吃好几顿食堂。' }
+      { t: '先不修，小心点用', e: { experience: 2, mind: -1, anxiety: 1 }, f: 'phone_tape', note: '你用胶带把碎屏边缘粘了一圈，每次解锁都像在拆盲盒。' }
     ]
   },
   {
@@ -437,7 +437,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '找点活干',
     text: '这个月开销有点大，你打开兼职群：家教、食堂小时工、快递分拣、展会充场。工资从 15 元一小时到 150 元一次不等。室友说：「别把课旷了就行。」',
     choices: [
-      { t: '接家教，周末两小时', e: { study: 3, experience: 3, body: -2 }, money: 450, f: 'month_tutor', note: '你第一次靠讲题挣钱，学生听懂了比你还开心。' },
+      { t: '接家教，周末两小时', e: { study: 3, experience: 3, body: -2 }, money: 450, quiz: 'tutor', f: 'month_tutor', note: '你第一次靠讲题挣钱，学生听懂了比你还开心。' },
       { t: '去食堂小时工，管饭', e: { body: -3, social: 2, experience: 2 }, money: 280, f: 'month_canteen', note: '收盘子收到手酸，但阿姨给你留的鸡腿很大。' },
       { t: '不接，先把课和状态顾好', e: { study: 4, mind: 2 }, f: 'month_nojob', note: '你把兼职群设成免打扰，先把这周的作业写完。' }
     ]
@@ -700,7 +700,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     text: '半夜被冻醒，量了体温 38.7。校医院夜里只有急诊，室友说明天再去也行。你躺在床上，觉得天花板在转。',
     choices: [
       { t: '去校医院挂急诊', e: { body: 3, mind: 2 }, money: -180, f: 'sick_hospital', note: '医生说是病毒性感冒，开了药，让你多喝水。' },
-      { t: '先吃药扛一晚，明天再说', e: { body: -4, anxiety: -1 }, money: -30, f: 'sick_endure', note: '你吃了药，裹紧被子，至少今晚不用折腾——但烧到了天亮。' },
+      { t: '喝热水硬扛一晚，明天再说', e: { body: -4, anxiety: -1 }, f: 'sick_endure', note: '你灌了两杯热水，裹紧被子，至少今晚不用折腾——但烧到了天亮。' },
       { t: '叫室友陪你去，顺便请他吃饭', e: { social: 4, body: 2, mind: 3 }, money: -120, f: 'sick_friend', note: '室友陪你排了两个小时队，回宿舍时天已经亮了。' }
     ]
   },
@@ -721,7 +721,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     text: '这个月外卖点得有点多。连续几天重油重辣之后，你半夜被胃疼醒，室友翻出抽屉里的胃药，说：「你最近是不是没怎么吃青菜？」',
     choices: [
       { t: '去校医院看看，顺便调整饮食', e: { body: 2, mind: 2, skill: 2 }, money: -120, f: 'food_doctor', note: '医生说没大问题，让你规律吃饭。你开始认真看食堂的素菜窗口。' },
-      { t: '吃点药扛过去，继续赶作业', e: { body: -4, anxiety: 3, study: 2 }, money: -40, f: 'food_endure', note: '胃疼断断续续了一周，你终于把外卖软件卸了又装。' },
+      { t: '吃室友的胃药扛过去，继续赶作业', e: { body: -4, anxiety: 3, study: 2 }, f: 'food_endure', note: '胃疼断断续续了一周，你终于把外卖软件卸了又装。' },
       { t: '拉着室友去食堂，点一桌青菜', e: { body: 3, social: 3, mind: 3 }, money: -60, f: 'food_green', note: '你们边吃边吐槽食堂，最后把一盘清炒时蔬吃得很干净。' }
     ]
   },
@@ -760,8 +760,8 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '家教的活',
     text: '学长介绍了一个家教：给初二学生补数学，一次两小时 150 元，地点在李村，来回地铁一个半小时。机构那边也缺人，80 元一小时，但要求固定排班。你算了算时间和路费。',
     choices: [
-      { t: '接私人家教，一周两次', e: { study: 2, experience: 3, body: -3, anxiety: 1 }, money: 600, f: 'tutor_private', note: '你第一次靠自己的知识挣钱，学生妈妈还给你装了一袋水果。' },
-      { t: '去机构，排班稳定', e: { skill: 3, experience: 2, body: -4 }, money: 700, f: 'tutor_agency', note: '机构帮你排满了周末，你连着讲了四节课，嗓子哑了。' },
+      { t: '接私人家教，一周两次', e: { study: 2, experience: 3, body: -3, anxiety: 1 }, money: 600, quiz: 'tutor', f: 'tutor_private', note: '你第一次靠自己的知识挣钱，学生妈妈还给你装了一袋水果。' },
+      { t: '去机构，排班稳定', e: { skill: 3, experience: 2, body: -4 }, money: 700, quiz: 'tutor', f: 'tutor_agency', note: '机构帮你排满了周末，你连着讲了四节课，嗓子哑了。' },
       { t: '这学期先顾成绩，不接了', e: { study: 4, mind: 2 }, f: 'tutor_decline', note: '你把学长的消息置顶了，决定等考完试再说。' }
     ]
   },
@@ -850,7 +850,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     ]
   },
   {
-    id: 'now_scooter', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1, 2], weight: 10, repeatable: true, req: { calendarYear: [2024, 2025, 2026], sinceDate: [2024, 9] }, tags: ['monthly', 'now', 'money', 'body'],
+    id: 'now_scooter', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], month: [1, 2], weight: 10, repeatable: true, req: { calendarYear: [2024, 2025, 2026], sinceDate: [2024, 9] }, tags: ['monthly', 'money', 'body'],
     title: '校易行月卡',
     text: '入秋后，校易行的绿色电动车已经铺满浮山校区。月卡 20 元，学期卡 60 元，单次 1.5 元。早上八点的坡上全是骑车的人，也有人抱怨乱停乱放被保卫处拖走。你算了算这个月的路费和体力。',
     choices: [
@@ -996,7 +996,7 @@ export const DETAIL_VACATION_EVENTS = [
     title: '暑假兼职',
     text: '招聘群里的暑假工五花八门：家教、奶茶店、电子厂、展会充场。工资从 3000 到 6000 不等，中介说「包吃包住」，学长提醒你「先看清楚合同」。',
     choices: [
-      { t: '去家教机构，教一个月课', e: { study: 4, experience: 4, body: -2 }, money: 3000, f: 'vac_tutor', note: '你带完一期班，孩子们在结课那天给你写了卡片。' },
+      { t: '去家教机构，教一个月课', e: { study: 4, experience: 4, body: -2 }, money: 3000, quiz: 'tutor', f: 'vac_tutor', note: '你带完一期班，孩子们在结课那天给你写了卡片。' },
       { t: '进厂打工，体验一下生产线', e: { experience: 5, body: -6, mind: -2 }, money: 4500, f: 'vac_factory', note: '流水线的声音在脑子里响了很久，你第一次知道钱有多重。' },
       { t: '不打工，在家陪家人', e: { mind: 5, body: 3, social: 2 }, f: 'vac_family_time', note: '你陪爸妈逛了菜市场，发现他们走路比以前慢了一点。' }
     ]
@@ -1038,7 +1038,7 @@ export const DETAIL_VACATION_EVENTS = [
     choices: [
       { t: '去近郊，轻松走两天', e: { mind: 6, social: 3, body: -1 }, money: -400, f: 'vac_family_near', note: '你们拍了很多合照，爸爸难得没有催你学习。' },
       { t: '去南方，圆妈妈一个心愿', e: { mind: 8, experience: 5, social: 3, body: -2 }, needMoney: 1800, money: -1800, f: 'vac_family_far', note: '妈妈在景区门口笑得很开心，你偷偷拍了下来。' },
-      { t: '不去了，在家做饭陪他们', e: { mind: 5, social: 2, skill: 2 }, money: -80, f: 'vac_family_home', note: '你陪他们逛菜市场、做饭、看电视，日子很慢。' }
+      { t: '不去了，在家做饭陪他们', e: { mind: 5, social: 2, skill: 2 }, f: 'vac_family_home', note: '你陪他们逛菜市场、做饭、看电视，日子很慢。' }
     ]
   },
   {
