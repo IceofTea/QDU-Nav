@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>青大内容审核台</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--muted:#8b949e;--blue:#2f81f7;--green:#3fb950;--red:#f85149;--gold:#d29922}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,"Segoe UI","Microsoft YaHei",sans-serif;font-size:14px;min-height:100vh}
+.header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--card);position:sticky;top:0;z-index:10;flex-wrap:wrap}
+.header h1{font-size:15px}
+.header .sub{font-size:11.5px;color:var(--muted)}
+.header .sp{flex:1}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--text);padding:7px 13px;border-radius:8px;cursor:pointer;font-size:13px;font-family:inherit}
+.btn:hover{border-color:var(--blue);color:var(--blue)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.ok{background:#1f6f3f;border-color:#2ea043;color:#fff}
+.btn.no{background:#5a1f22;border-color:#b62324;color:#fff}
+.btn.sm{padding:4px 9px;font-size:12px}
+.wrap{max-width:980px;margin:0 auto;padding:18px 16px 60px}
+.login{max-width:380px;margin:12vh auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px}
+.login h2{font-size:17px;margin-bottom:8px}
+.login p{color:var(--muted);font-size:12.5px;line-height:1.8;margin-bottom:16px}
+.login input{width:100%;padding:11px 13px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:14px;outline:none}
+.login input:focus{border-color:var(--blue)}
+.login .btn{width:100%;margin-top:12px;padding:11px}
+.err{color:var(--red);font-size:12.5px;margin-top:10px;display:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.stat b{display:block;font-size:24px;color:var(--blue)}
+.stat span{font-size:11.5px;color:var(--muted)}
+.tabs{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap}
+.tab{padding:7px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;font-size:12.5px}
+.tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.item{padding:13px 15px;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:none}
+.meta{font-size:11.5px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:5px}
+.meta b{color:var(--text);font-size:13px}
+.badge{font-size:10.5px;padding:1px 7px;border-radius:999px;font-weight:600}
+.badge.p{background:#d2992222;color:var(--gold)}
+.badge.w{background:#2f81f722;color:var(--blue)}
+.badge.r{background:#f8514922;color:var(--red)}
+.title{font-size:14px;font-weight:700;line-height:1.5;margin:2px 0 4px}
+.text{font-size:13px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.ops{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.empty{padding:34px;text-align:center;color:var(--muted)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f6feb;color:#fff;padding:10px 20px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .25s;z-index:99}
+.toast.show{opacity:1}
+.toast.err{background:var(--red)}
+.hint{font-size:11.5px;color:var(--muted);line-height:1.7}
+img.shot{max-width:100%;max-height:260px;border-radius:9px;margin-top:8px;display:block}
+</style>
+</head>
+<body>
+
+<div id="loginView" class="login">
+  <h2>🛡️ 青大内容审核台</h2>
+  <p>校园墙、讨论、评论、投稿在公开展示前都必须经过这里。<br>未审核内容仅作者自己可见。</p>
+  <input id="token" type="password" placeholder="管理员口令" autocomplete="off" onkeydown="if(event.key==='Enter')login()">
+  <button class="btn primary" onclick="login()">进入审核台</button>
+  <div class="err" id="err"></div>
+  <div class="hint" style="margin-top:14px">口令只在本机校验，不会上传。连续输错会锁定 1 分钟。</div>
+</div>
+
+<div id="mainView" style="display:none">
+  <div class="header">
+    <h1>🛡️ 青大内容审核台</h1>
+    <span class="sub">审核通过后才公开 · Supabase 直连</span>
+    <span class="sp"></span>
+    <button class="btn sm" onclick="loadAll()">⟳ 刷新</button>
+    <button class="btn sm" onclick="logout()">退出</button>
+  </div>
+  <div class="wrap">
+    <div class="stats" id="stats"></div>
+    <div class="tabs">
+      <button class="tab on" data-tab="pending" onclick="switchTab('pending')">⏳ 待审核 <span id="nPending"></span></button>
+      <button class="tab" data-tab="approved" onclick="switchTab('approved')">✓ 已通过</button>
+      <button class="tab" data-tab="rejected" onclick="switchTab('rejected')">✕ 已拒绝</button>
+    </div>
+    <div class="panel" id="list"><div class="empty">加载中…</div></div>
+    <div class="hint" style="margin-top:14px">
+      审核范围：校园墙帖子、百科讨论、评论、投稿。通过后立即在小应用公开；拒绝后仅作者自己可见。<br>
+      本页仅管理员使用，请勿外传链接。
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const SB_URL = 'https://ixbodzfubgluzjrqawuw.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml4Ym9kemZ1YmdsdXpqcnFhd3V3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE1MDI0NTAsImV4cCI6MjEwNzA3ODQ1MH0.tfHyDfXTTFVeP7F8U0MGgYVyVqGO-NRUu_sn5iGE7M4';
+const PASS_HASH = 'cd43cfeb74a5d67f2943b51f2b98063eedf4efbf028be6c094fa7524b0f8db72';
+const LOCK_KEY = 'qdu_mod_lock';
+let TAB = 'pending';
+let DATA = { posts: [], replies: [] };
+
+function toast(msg, err) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (err ? ' err' : '');
+  setTimeout(() => { t.className = 'toast'; }, 2600);
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function fmt(ts) {
+  const d = new Date(ts);
+  return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function login() {
+  const el = document.getElementById('err');
+  const lock = Number(localStorage.getItem(LOCK_KEY) || 0);
+  if (lock && Date.now() < lock) {
+    el.style.display = 'block';
+    el.textContent = '尝试过多，请稍后重试';
+    return;
+  }
+  const v = document.getElementById('token').value.trim();
+  if (!v) return;
+  try {
+    const h = await sha256(v);
+    if (h !== PASS_HASH) throw new Error('口令不正确');
+    sessionStorage.setItem('qdu_mod_ok', '1');
+    enter();
+  } catch (e) {
+    el.style.display = 'block';
+    el.textContent = e.message || '校验失败';
+    localStorage.setItem(LOCK_KEY, String(Date.now() + 60000));
+  }
+}
+function logout() {
+  sessionStorage.removeItem('qdu_mod_ok');
+  document.getElementById('mainView').style.display = 'none';
+  document.getElementById('loginView').style.display = 'block';
+}
+function enter() {
+  document.getElementById('loginView').style.display = 'none';
+  document.getElementById('mainView').style.display = 'block';
+  loadAll();
+}
+
+async function sb(path, opts) {
+  opts = opts || {};
+  const r = await fetch(SB_URL + '/rest/v1/' + path, {
+    method: opts.method || 'GET',
+    headers: {
+      apikey: SB_KEY,
+      Authorization: 'Bearer ' + SB_KEY,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    },
+    body: opts.body ? JSON.stringify(opts.body) : undefined
+  });
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text()).slice(0, 120));
+  if (r.status === 204) return null;
+  return r.json().catch(() => null);
+}
+
+async function loadAll() {
+  const list = document.getElementById('list');
+  list.innerHTML = '<div class="empty">加载中…</div>';
+  try {
+    const audit = TAB === 'pending' ? 'pending' : TAB;
+    const [posts, replies] = await Promise.all([
+      sb('wall_posts?resource->>audit=eq.' + audit +
+        '&select=id,title,content,tag,author,anonymous,resource,created_at&order=created_at.desc&limit=100'),
+      TAB === 'pending'
+        ? sb('wall_replies?reply_to=eq.pending&select=id,post_id,author,content,created_at&order=created_at.desc&limit=100')
+        : Promise.resolve([])
+    ]);
+    DATA.posts = Array.isArray(posts) ? posts : [];
+    DATA.replies = Array.isArray(replies) ? replies : [];
+    renderStats();
+    renderList();
+  } catch (e) {
+    list.innerHTML = '<div class="empty">加载失败：' + esc(e.message) + '</div>';
+  }
+}
+
+function renderStats() {
+  document.getElementById('stats').innerHTML =
+    '<div class="stat"><b>' + DATA.posts.length + '</b><span>帖子 / 投稿</span></div>' +
+    '<div class="stat"><b>' + DATA.replies.length + '</b><span>待审评论</span></div>' +
+    '<div class="stat"><b>' + (TAB === 'pending' ? '需处理' : '已归档') + '</b><span>当前视图</span></div>';
+  document.getElementById('nPending').textContent = TAB === 'pending'
+    ? String(DATA.posts.length + DATA.replies.length) : '';
+}
+
+function switchTab(t) {
+  TAB = t;
+  document.querySelectorAll('.tab').forEach((b) => b.classList.toggle('on', b.getAttribute('data-tab') === t));
+  loadAll();
+}
+
+function postType(p) {
+  if (p.tag === 'wiki-submission') return '百科投稿';
+  if (p.tag === 'wiki-thread') return '百科讨论';
+  return '校园墙 · ' + (p.tag || '帖子');
+}
+
+function postHtml(p) {
+  const r = p.resource || {};
+  const hasImg = r.hasImage || (typeof r.image === 'string' && r.image.length > 200);
+  return '<div class="item" data-post="' + p.id + '">' +
+    '<div class="meta"><b>#' + p.id + '</b><span class="badge w">' + esc(postType(p)) + '</span>' +
+      '<span>' + esc(p.anonymous ? '匿名同学' : (p.author || '同学')) + '</span>' +
+      '<span>' + fmt(p.created_at) + '</span>' +
+      (hasImg ? '<span class="badge p">含图片</span>' : '') +
+    '</div>' +
+    '<div class="title">' + esc(p.title || '(无标题)') + '</div>' +
+    '<div class="text">' + esc(String(p.content || '').slice(0, 800)) + '</div>' +
+    (hasImg ? '<button class="btn sm" style="margin-top:8px" onclick="loadImage(' + p.id + ')">查看图片</button><div id="img-' + p.id + '"></div>' : '') +
+    '<div class="ops">' +
+      '<button class="btn ok sm" onclick="reviewPost(' + p.id + ', \'approved\')">✓ 通过并公开</button>' +
+      '<button class="btn no sm" onclick="reviewPost(' + p.id + ', \'rejected\')">✕ 拒绝</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function replyHtml(r) {
+  return '<div class="item">' +
+    '<div class="meta"><b>评论 #' + r.id + '</b><span class="badge w">帖子 #' + r.post_id + '</span>' +
+      '<span>' + esc(r.author || '同学') + '</span><span>' + fmt(r.created_at) + '</span></div>' +
+    '<div class="text">' + esc(r.content || '') + '</div>' +
+    '<div class="ops">' +
+      '<button class="btn ok sm" onclick="reviewReply(' + r.id + ', \'approved\')">✓ 通过并公开</button>' +
+      '<button class="btn no sm" onclick="reviewReply(' + r.id + ', \'rejected\')">✕ 拒绝</button>' +
+    '</div>' +
+  '</div>';
+}
+
+function renderList() {
+  const el = document.getElementById('list');
+  const html = DATA.posts.map(postHtml).join('') + DATA.replies.map(replyHtml).join('');
+  el.innerHTML = html || '<div class="empty">🎉 当前没有需要审核的内容</div>';
+}
+
+async function loadImage(id) {
+  const box = document.getElementById('img-' + id);
+  if (!box) return;
+  box.textContent = '加载中…';
+  try {
+    const rows = await sb('wall_posts?id=eq.' + id + '&select=resource->>image');
+    const src = rows && rows[0] && rows[0].image;
+    box.innerHTML = src ? '<img class="shot" src="' + esc(src) + '" alt="审核图片">' : '没有图片';
+  } catch (e) { box.textContent = '图片加载失败'; }
+}
+
+async function reviewPost(id, audit) {
+  const p = DATA.posts.find((x) => x.id === id);
+  if (!p) return;
+  const resource = Object.assign({}, p.resource || {}, { audit });
+  try {
+    await sb('wall_posts?id=eq.' + id, { method: 'PATCH', body: { resource } });
+    toast(audit === 'approved' ? '已通过，内容已公开' : '已拒绝，仅作者可见');
+    loadAll();
+  } catch (e) { toast('操作失败：' + e.message, true); }
+}
+
+async function reviewReply(id, state) {
+  try {
+    await sb('wall_replies?id=eq.' + id, { method: 'PATCH', body: { reply_to: state } });
+    toast(state === 'approved' ? '评论已通过' : '评论已拒绝');
+    loadAll();
+  } catch (e) { toast('操作失败：' + e.message, true); }
+}
+
+if (sessionStorage.getItem('qdu_mod_ok') === '1') enter();
+</script>
+</body>
+</html>

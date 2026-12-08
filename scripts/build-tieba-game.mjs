@@ -2,7 +2,8 @@
  * 构建贴吧版青大奇遇记完整版
  * ---------------------------------------------------------------------------
  * 1. 用 vite.tieba.config.js 把 Vue 组件打成 IIFE（Vue 运行时内置）；
- * 2. 把 JS / CSS 复制到 QDU-Tieba-Miniapps/qdu-nav/src/ 与 qdu-adventure/src/；
+ * 2. 把 JS / CSS 复制到 QDU-Tieba-Miniapps/qdu-adventure/src/（独立游戏应用）；
+ *    青大导航不再内嵌完整冒险，qdu-nav 只保留轻量游戏角与「青大模拟器」推荐入口。
  * 3. 可选：继续执行贴吧仓库的 shared/build.mjs nav + adventure，产出两个单文件。
  *
  * 用法：
@@ -51,9 +52,6 @@ if (builtJs.includes('process.env')) {
 }
 const builtCss = fs.readFileSync(path.join(OUT, 'qdu-nav.css'), 'utf8')
 const shellCss = fs.readFileSync(path.join(ROOT, 'src/tieba/shell.css'), 'utf8')
-
-writeUtf8(path.join(tieba, 'qdu-nav/src/js/47-adventure.js'), builtJs)
-writeUtf8(path.join(tieba, 'qdu-nav/src/css/qdu-adventure.css'), shellCss + '\n\n' + builtCss)
 
 const adventureDir = path.join(tieba, 'qdu-adventure')
 if (fs.existsSync(path.join(adventureDir, 'src/js'))) {
