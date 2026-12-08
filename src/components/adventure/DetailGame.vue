@@ -1,7 +1,7 @@
 <!-- @模块：src/components/adventure/DetailGame.vue —— 青大模拟器 -->
 <script setup>
 /**
- * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 295 事件 / 58 个完整版结局 + 12 个经典版结局。
+ * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 295 事件 / 58 个完整版结局 + 12 个简单版结局。
  * - 与简单版存档完全独立，随时可切回简单版
  * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
  * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
@@ -2427,7 +2427,7 @@ onBeforeUnmount(() => {
       <div class="detail-hero">
         <div class="dh-badge">青岛大学 · 四年生活模拟</div>
         <div class="dh-title">四十个月，从金家岭到浮山</div>
-        <div class="dh-sub">{{ DETAIL_ENDINGS.length }} 个完整版结局 + 经典版 {{ ADV_ENDINGS.length }} 个 = 共 {{ TOTAL_ENDINGS }} 个 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 8 学期（临床 10 学期）</div>
+        <div class="dh-sub">{{ DETAIL_ENDINGS.length }} 个完整版结局 + 简单版 {{ ADV_ENDINGS.length }} 个 = 共 {{ TOTAL_ENDINGS }} 个 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 8 学期（临床 10 学期）</div>
         <div class="dh-chips">
           <span>早八</span>
           <span>封校</span>
