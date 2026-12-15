@@ -294,7 +294,7 @@ QDU-Nav/
 ## 智能体与社区（2026-10 升级摘要）
 
 > 完整文档：`src/agent/README.md`（上手地图）· `docs/ARCHITECTURE.md`（架构白皮书）·
-> `../QDU-Tieba-Miniapps/qdu-adventure/docs/adventure-requirements.md`（青大模拟器需求归档）· `../QDU-Tieba-Miniapps/qdu-adventure/docs/adventure-optimization.md`（优化思路与迭代路线）· `../QDU-Tieba-Miniapps/qdu-adventure/docs/adventure-design-principles.md`（设计理念与验收清单）· `../QDU-Tieba-Miniapps/qdu-adventure/docs/adventure-prompt-archive.md`（历次提示词原文归档；本仓库不再保存这些文档）·
+> 青大模拟器文档归档：`https://github.com/IceofTea/QDU-Tieba-Miniapps/tree/main/qdu-adventure/docs`（需求 / 优化思路 / 设计理念 / 历次提示词；本仓库不再保存这些文档）·
 > `docs/COMMUNITY-GOVERNANCE.md`（治理）· `docs/REBRAND-RUNBOOK.md`（换校）·
 > `docs/DEPLOY.md`（部署）· `CHANGELOG.md`（版本）· `CONTRIBUTING.md`（贡献）
 
