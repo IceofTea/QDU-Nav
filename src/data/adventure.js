@@ -108,19 +108,19 @@ export const ADV = {
     title: '竞赛与实验室',
     text: '专业课老师发来消息：挑战杯缺人，实验室在招本科生，AI 编程马拉松也开始报名。另一边，社团正在筹备校园活动。你算了算时间，发现哪条路都不轻松。',
     choices: [
-      { t: '组队参加挑战杯', e: { study: 7, body: -3, social: 3 }, f: 'contest', next: 'love', note: '你们队在实验室熬了三个通宵，最后拿了省奖。' },
-      { t: '进实验室跟老师做项目', e: { study: 8, social: -2, mind: 2 }, f: 'research', next: 'love', note: '你第一次读到真正的论文，也第一次知道自己有多菜。' },
-      { t: '和朋友把社团活动做成校园品牌', e: { social: 8, study: 2, mind: 3 }, f: 'startup', next: 'love', note: '活动办成了系列，你们开始认真讨论要不要注册个工作室。' }
+      { t: '组队参加挑战杯', e: { study: 7, body: -3, social: 3 }, f: 'contest', next: 'egg', note: '你们队在实验室熬了三个通宵，最后拿了省奖。' },
+      { t: '进实验室跟老师做项目', e: { study: 8, social: -2, mind: 2 }, f: 'research', next: 'egg', note: '你第一次读到真正的论文，也第一次知道自己有多菜。' },
+      { t: '和朋友把社团活动做成校园品牌', e: { social: 8, study: 2, mind: 3 }, f: 'startup', next: 'egg', note: '活动办成了系列，你们开始认真讨论要不要注册个工作室。' }
     ]
   },
-  love: {
+  egg: {
     ch: 2,
-    title: '心动与陪伴',
-    text: '这段时间，有个人总在图书馆同一张桌子出现。你们从借笔开始，聊到课程、电影和未来。周末你们会绕着慧湖走一圈，或者坐公交去台东吃夜宵。与此同时，室友最近情绪低落。',
+    title: '一面之缘（彩蛋）',
+    text: '食堂门口，你和一个人对上了视线。你下意识在菜单里找「搭讪」选项，才想起这是一款校园模拟器，不是恋爱养成游戏。对方已经走进人群，只剩你端着餐盘站在原地。',
     choices: [
-      { t: '勇敢表白', e: { social: 6, mind: 6, study: -2 }, f: 'love', next: 'junior', note: '对方笑着说：「我等你这句话很久了。」' },
-      { t: '先陪室友走出低谷', e: { social: 5, mind: 4 }, f: 'friend', next: 'junior', note: '你陪室友在操场走了很多圈，他终于笑了。' },
-      { t: '把心思放回自己身上', e: { study: 4, body: 6, mind: 3 }, next: 'junior', note: '你开始跑步、早睡，把生活过得更像自己。' }
+      { t: '算了，毕竟不认识，就一面之缘', e: { mind: 1, experience: 1, anxiety: -1 }, f: 'partner_egg', next: 'junior', note: '你走了两步，又回头看了一眼。人已经不在了。你想起网上那句话：「大学里最不缺的就是遗憾。」' },
+      { t: '追上去要微信？先问问这游戏有没有这个功能', e: { mind: 2, social: 1 }, f: 'partner_egg', next: 'junior', note: '你站在原地点开菜单，发现没有「恋爱系统」。你笑了一下，决定先去吃饭。' },
+      { t: '把这一幕写进备忘录', e: { mind: 2, experience: 2 }, f: 'partner_egg', next: 'junior', note: '你回到宿舍，打开备忘录，写了一句：「今天在食堂门口看见一个人，没敢要微信。」写完看了半天，又补了一句：「但今天天气不错。」' }
     ]
   },
   junior: {
@@ -244,11 +244,11 @@ export const ADV = {
     title: '食堂终身 VIP',
     text: '你吃遍了仁园、滢园、浩园、莘园和水上餐厅。仁园的烤鸭饭、浩园的掉渣饼、莘园大姨的馄饨，都被你写进了《青大食堂测评》。毕业时，学弟学妹把你的帖子奉为圣经，阿姨还多给你打了一勺。'
   },
-  end_love: {
+  end_self: {
     end: true,
-    emoji: '💞',
-    title: '校园爱情长跑',
-    text: '你和那个总在图书馆同一张桌子出现的人一起毕业了。你们去过台东、石老人、小麦岛，也一起在食堂吃过很多顿饭。未来还不确定，但你们决定一起去看看。'
+    emoji: '🌱',
+    title: '自己也很酷',
+    text: '四年里，你没有把青春交给任何一段系统安排的恋爱。你见过食堂门口的一面之缘，也把它写进了备忘录。毕业那天，你一个人拍完照，忽然发现：能和自己好好相处，本身就是一件很酷的事。'
   },
   end_sea: {
     end: true,
@@ -269,7 +269,7 @@ export const ADV_ENDINGS = [
   'end_normal',
   'end_duck',
   'end_food',
-  'end_love',
+  'end_self',
   'end_sea'
 ]
 
@@ -295,7 +295,7 @@ export function advEndingNode(attrs, flags) {
   if ((f.includes('comeback') && a.study < 60) || (a.study < 55 && a.mind >= 70)) return 'end_comeback'
   if (a.social >= 80) return 'end_leader'
   if (a.body >= 70) return 'end_sport'
-  if (f.includes('love') && a.mind >= 65) return 'end_love'
+  if (f.includes('partner_egg') && a.mind >= 65) return 'end_self'
   if (f.includes('duck_friend') && a.mind >= 60) return 'end_duck'
   if (f.includes('foodie') && a.body >= 55) return 'end_food'
   if (f.includes('trip_sea') && a.mind >= 70) return 'end_sea'

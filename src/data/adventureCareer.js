@@ -156,7 +156,7 @@ export function kaoyanPrepScore(state) {
   const body = Number(a.body) || 0
   const mind = Number(a.mind) || 0
   const anxiety = Number(a.anxiety) || 0
-  let prep = 12 + study * 0.42 + research * 0.12
+  let prep = 16 + study * 0.46 + research * 0.14
   if (has('prep_kaoyan')) prep += 6
   if (has('kaoyan_confirmed')) prep += 3
   if (has('kaoyan_class')) prep += 6
@@ -181,7 +181,7 @@ export function kaoyanPrepScore(state) {
 export function kaoyanLineFor(state) {
   const major = majorById(state?.majorId)
   const route = state?.route || 'kaoyan_self'
-  let line = route === 'kaoyan_self' ? 318 : 332
+  let line = route === 'kaoyan_self' ? 312 : 326
   if (major?.id === 'clinical') line += 12
   if (route === 'kaoyan_out' && ['cs', 'econ', 'law', 'english'].includes(major?.id)) line += 8
   if (route === 'kaoyan_self' && ['cs', 'clinical', 'econ', 'law'].includes(major?.id)) line += 6
@@ -225,10 +225,10 @@ export function rollKaoyanRetest(state, mode = 'drill') {
   const cet = state?.cet || {}
   const cetBonus = Number(cet.cet6) >= 500 ? 5 : Number(cet.cet6) >= 425 ? 3 : 0
   const modeBonus = mode === 'mentor' ? 5 : mode === 'drill' ? 5 : 4
-  const retest = Math.max(30, Math.min(96, Math.round(28 + study * 0.20 + research * 0.22 + social * 0.08 + cetBonus + modeBonus + randInt(-10, 10))))
+  const retest = Math.max(30, Math.min(96, Math.round(32 + study * 0.20 + research * 0.22 + social * 0.08 + cetBonus + modeBonus + randInt(-10, 10))))
   const initial = state?.kaoyan?.result || { total: 0, line: kaoyanLineFor(state) }
   const totalPct = Math.round(((Number(initial.total) || 0) / 5) * 0.6 + retest * 0.4)
-  const cutoff = state?.route === 'kaoyan_out' ? 74 : 70
+  const cutoff = state?.route === 'kaoyan_out' ? 73 : 70
   return { retest, totalPct, cutoff, admitted: totalPct >= cutoff }
 }
 
@@ -249,8 +249,8 @@ export function evaluateBaoyan(state) {
   const unresolved = pending.filter((x) => !x.passed).length || Number(state?.unresolvedFailed) || 0
   const reasons = []
   if (unresolved > 0) reasons.push('有未通过的挂科/补考')
-  if (study < 82) reasons.push('学业未到 82（当前 ' + Math.round(study) + '）')
-  if (comp < 72) reasons.push('综测均值未到 72（当前 ' + Math.round(comp) + '，取前几学期综测平均）')
+  if (study < 80) reasons.push('学业未到 80（当前 ' + Math.round(study) + '）')
+  if (comp < 71) reasons.push('综测均值未到 71（当前 ' + Math.round(comp) + '，取前几学期综测平均）')
   if (research < 30) reasons.push('科研未到 30（当前 ' + Math.round(research) + '）')
   if (!has('competition') && !has('comp_contest') && !has('contest_join') && research < 45) {
     reasons.push('缺少竞赛/科研亮点')

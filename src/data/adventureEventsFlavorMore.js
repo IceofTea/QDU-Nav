@@ -200,5 +200,113 @@ export const DETAIL_FLAVOR_MORE = [
     title: '操场看月亮',
     text: '晚上从图书馆出来，有人在操场上喊：「快看月亮！」你抬头，月亮又大又圆，旁边几片云的边缘被照得发亮，操场上的人慢了下来。',
     choices: [{ t: '在草坪上坐了一会儿', e: { mind: 3, body: 1 }, f: 'flm_moon', note: '你坐了一会儿，没看手机，只是看着月亮慢慢移动。' }]
+  },
+  {
+    id: 'flm_hotwater', stage: S, weight: 5, flavor: true, tags: ['flavor', 'dorm', 'life'],
+    title: '热水器罢工',
+    text: '晚上十点，宿舍群突然弹出一条消息：「今日热水检修，恢复时间待定。」你拎着盆站在浴室门口，和隔壁宿舍的同学面面相觑。',
+    choices: [{ t: '烧两壶水，简单擦一擦算了', e: { mind: 1, body: -1, experience: 1 }, money: -6, f: 'flm_hotwater', note: '你凑合着洗漱完，决定明天一定早点回来洗澡。' }]
+  },
+  {
+    id: 'flm_aunt_spoon', stage: S, weight: 5, flavor: true, tags: ['flavor', 'food', 'social'],
+    title: '阿姨多打的那一勺',
+    text: '你端着餐盘走到窗口，阿姨舀起一勺红烧肉，手一抖，又添了半块。「看你瘦的。」她小声说，像怕被旁边的人听见。',
+    choices: [{ t: '端着餐盘找了个靠窗的位置', e: { body: 2, mind: 2, social: 1 }, money: -15, f: 'flm_aunt_spoon', note: '你吃得很干净，结账时发现阿姨只刷了素菜的钱。' }]
+  },
+  {
+    id: 'flm_cherry', stage: [1, 2, 3, 4, 5, 6, 7, 8], weight: 5, flavor: true, tags: ['flavor', 'life', 'mind'],
+    title: '樱花开了',
+    text: '四月的风一暖，校园里的花树就开了。树下全是举着手机的人，有人举着自拍杆，有人抱着专业课的书在背书，像是两个季节出现在同一张照片里。',
+    choices: [{ t: '绕着花树慢慢走一圈', e: { mind: 2, experience: 2 }, money: -20, f: 'flm_cherry', note: '你在树下拍了一张照片，配文只写了两个字：「春天。」' }]
+  },
+  {
+    id: 'flm_pre_defense', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'study', 'life'],
+    title: '开题前一周',
+    text: '开题前一周，导师在群里发了一句「PPT 发我看看」。你盯着自己那份只有十二页的文档，第一次觉得鼠标滚轮这么沉。',
+    choices: [{ t: '熬到凌晨把 PPT 改完', e: { study: 3, anxiety: 2, mind: -1 }, f: 'flm_pre_defense', note: '你改到第三版，导师回复了两个字：「可以。」' }]
+  },
+  {
+    id: 'flm_group_buy', stage: S, weight: 5, flavor: true, tags: ['flavor', 'food', 'dorm'],
+    title: '还差十五块起送',
+    text: '宿舍群里有人甩了个拼单链接：「还差 15 块起送，谁来凑一单？」十分钟后，群里多出三杯奶茶和一份炸鸡。',
+    choices: [{ t: '跟着点了一杯，当今晚的快乐水', e: { mind: 2, body: 1, study: -1 }, money: -18, f: 'flm_group_buy', note: '外卖送到时你才发现，自己桌上还摆着没吃完的晚饭。' }]
+  },
+  {
+    id: 'flm_bus_321', stage: S, weight: 4, flavor: true, tags: ['flavor', 'life', 'tourism'],
+    title: '321 路',
+    text: '周末的公交挤得像沙丁鱼罐头。你抓着扶手站在过道，车一个急刹，整车厢的人同时朝同一个方向前倾，然后又若无其事地站直。',
+    choices: [{ t: '挤到台东，逛了一下午', e: { experience: 2, social: 1, body: -1 }, money: -40, f: 'flm_bus_321', note: '你在台东吃了烤冷面，回来时发誓下次一定错峰出门。' }]
+  },
+  {
+    id: 'flm_card_lost', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'money'],
+    title: '校园卡不见了',
+    text: '食堂结账时，你翻遍了口袋也没找到校园卡。后面排队的同学探过头来：「前面好了吗？」阿姨说：「先让后面结吧。」你退到一边，脸有点热。',
+    choices: [{ t: '去自助机挂失，再补办一张', e: { experience: 2, mind: 1 }, money: -20, f: 'flm_card_lost', note: '新卡到手那一刻，你在背面贴了张便签，提醒自己别再弄丢。' }]
+  },
+  {
+    id: 'flm_washing', stage: S, weight: 5, flavor: true, tags: ['flavor', 'dorm', 'life'],
+    title: '洗衣房排队',
+    text: '周末晚上，洗衣房四台机器转个不停，门口排着一排装着衣服的脸盆。有人在你前面小声嘀咕：「我这盆从七点放到九点了。」',
+    choices: [{ t: '回宿舍手洗，顺便活动一下', e: { body: 1, mind: 1, experience: 1 }, money: -8, f: 'flm_washing', note: '你把衣服搓完晾在阳台，看着一排湿漉漉的衣架，居然有点成就感。' }]
+  },
+  {
+    id: 'flm_pre_class', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'study', 'social'],
+    title: '课堂 pre',
+    text: '下周轮到你们组做课堂 pre。组群里四个人，只有你在改 PPT；另外三个人分别在「加油」「你辛苦了」「要不我来？」之后没了下文。',
+    choices: [{ t: '把演讲稿顺了三遍，硬着头皮上台', e: { study: 2, social: 2, anxiety: 1 }, f: 'flm_pre_class', note: '讲完之后老师点了点头：「你们组这位同学讲得挺清楚。」' }]
+  },
+  {
+    id: 'flm_lab_data', stage: S8, weight: 4, flavor: true, tags: ['flavor', 'study', 'life'],
+    title: '曲线又歪了',
+    text: '实验跑了三个小时，结果出来时曲线歪得像过山车。师兄看了两秒：「参数是不是又设反了？」你盯着屏幕，决定先深呼吸。',
+    choices: [{ t: '从头查参数，再来一遍', e: { study: 2, anxiety: 1, experience: 1 }, research: 2, f: 'flm_lab_data', note: '第三遍终于跑出了能看的线。你把它存了三份，命名交给了命运。' }]
+  },
+  {
+    id: 'flm_old_friend', stage: [2, 3, 4, 5, 6, 7, 8], weight: 4, flavor: true, tags: ['flavor', 'social', 'tourism'],
+    title: '高中同学来青岛',
+    text: '高中同学突然发消息：「这周末来青岛玩，有空带路吗？」你盯着消息框，脑子里飞速盘算：栈桥、台东、啤酒博物馆，还有自己的钱包。',
+    choices: [{ t: '当一天东道主，带他去看海', e: { social: 2, experience: 2, body: -1 }, money: -80, f: 'flm_old_friend', note: '你们在海边走了很久，聊起高中的事，好像中间那几年没发生过。' }]
+  },
+  {
+    id: 'flm_court', stage: S, weight: 5, flavor: true, tags: ['flavor', 'body', 'life'],
+    title: '球场又约满了',
+    text: '学校球场预约系统每天八点放号。你定好闹钟准时点进去，页面转了两秒，显示：「今日场地已约满。」室友在旁边说：「我就说吧，得提前蹲。」',
+    choices: [{ t: '改去操场跑两圈，别辜负晚风', e: { body: 2, mind: 2, study: -1 }, f: 'flm_court', note: '操场上人不少，你跑完两圈，觉得没抢到场地的坏运气也被风吹散了。' }]
+  },
+  {
+    id: 'flm_sunrise', stage: [2, 4, 6, 8], weight: 4, flavor: true, tags: ['flavor', 'tourism', 'mind'],
+    title: '凌晨四点的日出',
+    text: '凌晨四点，宿舍群里有人发了一句：「有人去看日出吗？」十分钟后，四个人裹着外套站在校门口，脸上都写着「我为什么要答应」。',
+    choices: [{ t: '看完日出，在路边摊吃碗热馄饨', e: { mind: 3, experience: 2, body: -1 }, money: -25, f: 'flm_sunrise', note: '太阳从海平面升起来的那一刻，谁都没说话。回去的车上，四个人睡得东倒西歪。' }]
+  },
+  {
+    id: 'flm_new_flag', stage: [1, 3, 5, 7], weight: 5, flavor: true, tags: ['flavor', 'life', 'study'],
+    title: '新学期的四个 flag',
+    text: '新学期第一周，你买了一个新本子，在第一页写下「早起、背单词、跑步、少熬夜」。写到第四条时，你看了看表，已经十一点半了。',
+    choices: [{ t: '合上本子，明天从第一条开始', e: { study: 2, mind: 2, experience: 1 }, money: -10, f: 'flm_new_flag', note: '本子很漂亮。至于能坚持几天，你决定先不想那么远。' }]
+  },
+  {
+    id: 'flm_secondhand', stage: [1, 3, 5, 7], weight: 5, flavor: true, tags: ['flavor', 'study', 'money'],
+    title: '跳蚤市场的旧教材',
+    text: '开学第一周，教材清单发到群里，十几本书加起来好几百。楼下跳蚤市场，学长摆了个摊：「正版旧书，笔记齐全，半价。」',
+    choices: [{ t: '挑了两本笔记最全的旧书', e: { study: 2, experience: 1, mind: 1 }, money: -45, f: 'flm_secondhand', note: '旧书的扉页写着上一个主人的名字，旁边还有一行小字：「加油，这科不难。」' }]
+  },
+  {
+    id: 'flm_vending', stage: S, weight: 4, flavor: true, tags: ['flavor', 'life', 'fun'],
+    title: '售货机吞币',
+    text: '教学楼下的自动售货机吞了你三块钱，饮料却卡在货道里没掉下来。你拍了拍机器，旁边路过的同学说：「拍左边，用力点，我们这栋楼的都这么干。」',
+    choices: [{ t: '照做，饮料真的掉了出来', e: { mind: 2, social: 1, experience: 1 }, money: -3, f: 'flm_vending', note: '你拿着饮料，朝那位陌生同学举了举，对方回了个大拇指。' }]
+  },
+  {
+    id: 'flm_grad_suit', stage: [7, 8, 9, 10], weight: 5, flavor: true, tags: ['flavor', 'social', 'life'],
+    title: '学士服租赁',
+    text: '毕业季，校门口照相馆挂出横幅：「学士服租赁，毕业照跟拍。」你站在门口看了半天，老板热情地招呼：「同学，提前预定有优惠，还能送一张冲洗。」',
+    choices: [{ t: '先租一套，和室友拍一张正经的', e: { social: 2, mind: 3, experience: 1 }, money: -60, f: 'flm_grad_suit', note: '照片洗出来，你们几个人站得笔直，笑得都有点傻。' }]
+  },
+  {
+    id: 'flm_club_fair', stage: [1, 3, 5, 7], weight: 5, flavor: true, tags: ['flavor', 'social', 'life'],
+    title: '百团大战',
+    text: '九月，大学生活动中心门口摆满了社团摊位：街舞、吉他、辩论、摄影、机器人……每个摊位前都有人在喊：「学弟学妹看看！加群送小礼品！」',
+    choices: [{ t: '扫了三个二维码，领了一把扇子', e: { social: 2, experience: 2, study: -1 }, f: 'flm_club_fair', note: '三个群你当晚都设了免打扰，但扇子一直用到了第二年夏天。' }]
   }
 ]

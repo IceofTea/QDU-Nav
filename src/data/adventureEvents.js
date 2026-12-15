@@ -2,8 +2,11 @@
  * 青大模拟器 · 完整版事件索引与抽取（v2 重构）
  * ---------------------------------------------------------------------------
  * 规则：
- * 1. 同一存档里，普通事件 / 校园快讯 / 假期事件 / 时代事件默认只触发一次；
+ * 1. 同一存档里，普通事件 / 校园快讯 / 假期事件 / 时代事件只触发一次（快讯永不重复）；
  *    已触发事件记录在 state.seen，eventEligible 统一拦截。
+ * 1.5 带 repeatable: true 的周期性校园生活 / 日历事件（双十一、开学教材、寒假回家、
+ *    志愿活动等，快讯除外）按学年去重：同一学年最多一次（seen 记作 id@yN），
+ *    跨学年可再遇，避免大二之后节日与生活事件全部消失。
  * 2. 机制事件（四六级、补考、驾照、聚餐/刮刮乐、毕业抽票、考研/推免/考公）
  *    由状态驱动注入，带 mechanic: true，不受 seen 拦截，但各自有状态字段防重复。
  * 3. 同月事件按 order 排序（如 5 月 1 日封校在前、5 月 17 日解封在后）。
@@ -36,8 +39,6 @@ import { campusOf, inferRoute, cetPassed, cet6Locked } from './adventureCareer.j
 
 /** 旧版本里已经被新机制取代 / 与设定冲突的事件：不再进入任何池子。 */
 const REMOVED_IDS = new Set([
-  's2_love',
-  'cal_love_anniversary',
   'r_exam',
   'r_makeup',
   'cal_cet4',
@@ -48,7 +49,16 @@ const REMOVED_IDS = new Set([
   'vac_license_2',
   'vac_license_3',
   'vac_license_4',
-  'vac_clinical_away'
+  'vac_clinical_away',
+  // 与固定 / 日历 / 快讯事件同名同题的重复随机事件：只保留更完整的那一条
+  'r_library',
+  'r_roommate',
+  'r_double11',
+  'r_volunteer',
+  'r_defense',
+  'r_grad_photo',
+  'fl_canteen_spoon',
+  'cal_graduation_trip'
 ])
 
 function keep(e) {
@@ -179,11 +189,25 @@ function dateBefore(date, target) {
 /* ============================================================
    事件资格判断
    ============================================================ */
+/** 事件去重键：普通事件 / 快讯全局一次；repeatable 周期生活事件按学年一次（id@yN）。 */
+export function eventSeenKey(e, state) {
+  if (!e) return ''
+  if (e.repeatable === true && e.flavor !== true && e.mechanic !== true) {
+    const yearIndex = Math.ceil((Number(state?.stage) || 1) / 2)
+    return e.id + '@y' + yearIndex
+  }
+  return e.id
+}
+
 export function eventEligible(e, state) {
   if (!e || !state) return false
   if (isHomeClassMonth(state) && !HOME_ALLOWED.has(e.id)) return false
-  // 一次性事件：触发过就不再出现（机制事件除外）
-  if (!e.mechanic && Array.isArray(state.seen) && state.seen.includes(e.id)) return false
+  // 去重：普通事件 / 快讯一旦触发过就不再出现；repeatable 的生活/日历事件同一学年只出现一次
+  if (!e.mechanic && Array.isArray(state.seen)) {
+    if (state.seen.includes(eventSeenKey(e, state))) return false
+    // 兼容旧存档：老版本把 repeatable 事件按裸 id 记入 seen 时，仍视为已触发
+    if (e.repeatable === true && e.flavor !== true && state.seen.includes(e.id)) return false
+  }
   if (Array.isArray(e.stage) && !e.stage.includes(Number(state.stage))) return false
   if (!monthMatches(e, state.month || 1)) return false
   if (e.season === 'winter' || e.season === 'summer') {

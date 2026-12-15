@@ -8,10 +8,10 @@
  */
 
 export const TRAVEL_TIERS = {
-  S: { label: 'S 级 · 必去', color: '#d97706', bg: 'rgba(245, 158, 11, 0.16)', desc: '体验与收获拉满，性价比高' },
-  A: { label: 'A 级 · 推荐', color: '#2563eb', bg: 'rgba(37, 99, 235, 0.13)', desc: '各有记忆点，值得专门跑一趟' },
-  B: { label: 'B 级 · 顺路', color: '#0f766e', bg: 'rgba(15, 118, 110, 0.13)', desc: '有特色，但惊艳程度一般' },
-  C: { label: 'C 级 · 避雷', color: '#6b7280', bg: 'rgba(107, 114, 128, 0.15)', desc: '门票不便宜，收获配不上价格' }
+  S: { label: 'S 级 · 必去', short: '必去', color: '#d97706', bg: 'rgba(245, 158, 11, 0.16)', desc: '体验与收获拉满，性价比高' },
+  A: { label: 'A 级 · 推荐', short: '推荐', color: '#2563eb', bg: 'rgba(37, 99, 235, 0.13)', desc: '各有记忆点，值得专门跑一趟' },
+  B: { label: 'B 级 · 顺路', short: '顺路', color: '#0f766e', bg: 'rgba(15, 118, 110, 0.13)', desc: '有特色，但惊艳程度一般' },
+  C: { label: 'C 级 · 避雷', short: '避雷', color: '#6b7280', bg: 'rgba(107, 114, 128, 0.15)', desc: '门票不便宜，收获配不上价格' }
 }
 
 export const TRAVEL_GROUPS = [

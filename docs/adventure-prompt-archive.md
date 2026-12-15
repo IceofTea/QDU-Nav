@@ -231,4 +231,29 @@ ses_db4cfbc9dffeC8HDVL1NK4d1MC继承这个session的记忆和上下文，确保�
 - 关键词检索：`模拟器|模拟游戏|青大冒险|奇遇|大学模拟|驾校|考驾照|生活费|助学贷款|综测|奖学金|四六级|彩票|刮刮乐|校园快讯|结局|大学四年|大学生活|毕业典礼|旅游图鉴|校园跑|开学|报名|补考|寒假|暑假|找对象|社团|宿舍`。
 - 涉及会话：上述 4 个会话，共提取 4 个会话、约 60 条消息；其余会话为导航、百科、PPT 等无关主题。
 - 本轮（2026-12-15）提示词在数据库中出现两次（seq 8479 / 8486，内容完全一致），只保留一份。
-- 落地对照：本轮提示词逐项对应的实现与验证见 `docs/adventure-design-principles.md`（第四节设计规则、第五节验收清单、第六节本轮验收记录）与 `docs/adventure-requirements.md`（第四节「2026-12-15 全面重制验收」）；最终数据为 346 事件 / 920 选项 / 57 完整版结局（+12 简单版 = 69）、贴吧单文件 908.5 KB。
+- 落地对照：本轮提示词逐项对应的实现与验证见 `docs/adventure-design-principles.md`（第四节设计规则、第五节验收清单、第六节本轮验收记录）与 `docs/adventure-requirements.md`（第四节「2026-12-15 全面重制验收」）；最终数据为 356 事件 / 918 选项 / 57 完整版结局（+12 简单版 = 69）、快讯池 63 条、贴吧单文件 920.7 KB。
+- 归档镜像：本文件与 requirements / design-principles / optimization 已同步到贴吧小应用目录 `QDU-Tieba-Miniapps/qdu-adventure/docs/`（唯一源仍在 `QDU-Nav/docs/`）。
+
+---
+
+## 本轮修正与部署修复（2026-12-15 ~ 12-16）
+
+> 承接上方「[2026-12-15 21:25]」全面重制提示词。首轮上线前自检发现部分项未达标，用户追加以下要求；全部落实后才结束本轮。
+
+### [2026-12-15 晚 ~ 12-16] 追加要求（摘要）
+
+1. 对照「2026-12-15 21:25」提示词逐项复核，修复所有未达标项（数值再平衡、事件去重、路线与结局联动、四六级 / 补考 / 旅游 / 时间线 / 文档一致性）。
+2. 修复 QDU-Nav GitHub Actions `deploy` 失败（`nav run failed`，run `49566889199`）：build job「Frontend unit gates」中 `audit-refs.mjs` 报 `FAIL DetailGame.vue::SABC`；要求本地门禁与远端部署都验证通过。
+3. 把历次提示词与路径要求归档到贴吧模拟器小应用文件夹（`QDU-Tieba-Miniapps/qdu-adventure/docs/`）。
+4. 100% 达到要求、全部验证通过后才可结束工作。
+
+### 落实对照
+
+| 要求 | 落地 | 验证 |
+| --- | --- | --- |
+| 未达标项清零 | 数据层多轮选项再平衡与审计修复；月末回落 social / mind 改为 55 起三档；推免学业 80+ / 综测均值 71+；考研线本校 312 / 外校 326、录取线 70 / 73；结局路线强联动（chill / give_up 不出职业或升学、job 不出升学、baoyan 未合格不出保研、考研未上岸不落就业）；9 组重复主题事件移除 / 互斥；`eventSeenKey` 周期事件按学年一次；快讯池 45 → 63 条 | 审计 356 事件 / 918 选项 / 57 结局，0 严重 0 建议；全量 756 局错误 / 重复 0、满值 0.02%（仅焦虑）、最终路线-结局 0 违规、推免 68/126（54.0%）、四六级 66.7% / 44.6%、考研过线 64.4% / 复试录取 53.7%、社交月 4188 次缺失 0 |
+| 修复 nav deploy | `DetailGame.vue` 模板中 `SABC 级 · ` 被 `audit-refs` 当作变量引用；`TRAVEL_TIERS` 增加 `short` 字段（必去 / 推荐 / 顺路 / 避雷），模板改用 `short`，`label` 保留 | `node scripts/audit-refs.mjs` → 0 错误 / 0 警告；`npm run build` 成功；`e2e-integrity.mjs` pass=17 fail=0；推送后查看 GitHub Actions deploy 结果 |
+| 归档到贴吧应用目录 | `QDU-Tieba-Miniapps/qdu-adventure/docs/` 新增提示词归档、需求归档、设计理念、优化思路与索引 `README.md`（同步自 `QDU-Nav/docs/`，唯一源仍在 QDU-Nav） | 目录文件与 QDU-Nav 源一致 |
+| 全链路验证 | `npm run build:tieba` 更新贴吧产物；`node shared/verify.mjs` 校验通过；Playwright 三宽度与贴吧 file:// 冒烟 | 贴吧单文件 920.7 KB（942,765 字节，≤ 1 MB），0 pageerror、0 横向溢出 |
+
+最终数据：356 事件 / 918 选项 / 57 完整版结局（+12 简单版 = 69）、快讯池 63 条、贴吧单文件 920.7 KB。

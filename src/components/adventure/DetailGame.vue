@@ -12,7 +12,7 @@ import {
   DETAIL_ATTRS, majorById, yearById, phdLabel, masterLabel, phdEligible,
   stagesForMajor, totalStagesFor
 } from '../../data/adventureMajors.js'
-import { drawMonthEvents, redrawRandomEvents, eventById } from '../../data/adventureEvents.js'
+import { drawMonthEvents, redrawRandomEvents, eventById, eventSeenKey } from '../../data/adventureEvents.js'
 import {
   monthMeta, totalMonthsFor, allowanceFor, fixedCostFor, budgetPlansFor,
   MONTHS_PER_TERM, licenseStepFor, MONTH_LABELS,
@@ -685,7 +685,7 @@ const travelTierStats = computed(() => {
   const owned = new Set(state.value.travelSpots || [])
   return ['S', 'A', 'B', 'C'].map((t) => {
     const list = TRAVEL_SPOTS.filter((s) => s.tier === t)
-    return { tier: t, label: (TRAVEL_TIERS[t] || TRAVEL_TIERS.B).label, color: (TRAVEL_TIERS[t] || TRAVEL_TIERS.B).color, done: list.filter((s) => owned.has(s.id)).length, total: list.length }
+    return { tier: t, short: (TRAVEL_TIERS[t] || TRAVEL_TIERS.B).short, color: (TRAVEL_TIERS[t] || TRAVEL_TIERS.B).color, done: list.filter((s) => owned.has(s.id)).length, total: list.length }
   })
 })
 const cetText = computed(() => cetSummary(state.value.cet) || '还没考')
@@ -1120,7 +1120,7 @@ function attrNote(k, v) {
   const n = Number(v) || 0
   if (k === 'study') {
     if (n >= 85) return '学术 / 传奇线'
-    if (n >= 82) return '保研线'
+    if (n >= 80) return '保研线'
     if (n >= 68) return '考研线'
     if (n < 35) return '延毕风险'
     if (n < 50) return '需要补强'
@@ -2252,8 +2252,9 @@ function choose(i, opts = {}) {
       }
     } else if (c.kaoyanAdjust === 'spring') {
       ky.fallback = 'spring'
+      setRoute('job', { force: true })
       state.value.job = { ...(state.value.job || defaultJob()), offer: true, company: state.value.job?.company || '青岛 / 济南 · 中型企业', source: '春招' }
-      extraNote += ' 你转投春招，拿到了一份本地企业的 offer。考研这条路先告一段落。'
+      extraNote += ' 你转投春招，拿到了一份本地企业的 offer，去向意向改为「就业」。考研这条路先告一段落。'
       addChip('spring_job', '💼', '春招 offer', '已获得', 'up')
     } else {
       ky.second = true
@@ -2407,7 +2408,7 @@ function choose(i, opts = {}) {
       }
     }
     if (failCount) {
-      const pen = applyEffects({ mind: -2 * failCount, anxiety: 5 * failCount, study: -1 * failCount })
+      const pen = applyEffects({ mind: -2 * failCount, anxiety: 3 * failCount, study: -1 * failCount })
       for (const k of Object.keys(pen.delta || {})) {
         if (pen.delta[k]) delta[k] = (delta[k] || 0) + pen.delta[k]
       }
@@ -2505,7 +2506,10 @@ function choose(i, opts = {}) {
     state.value.endingId = c.badEnd
     recordEnding(c.badEnd)
   }
-  if (!e.mechanic && !(state.value.seen || []).includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
+  if (!e.mechanic) {
+    const seenKey = eventSeenKey(e, state.value)
+    if (seenKey && !(state.value.seen || []).includes(seenKey)) state.value.seen = state.value.seen.concat([seenKey])
+  }
   if (totalMoney) state.value.money = Math.max(0, (Number(state.value.money) || 0) + totalMoney)
   const note = ((c.note || '') + (extraNote ? (c.note ? ' ' : '') + extraNote : '') + (quizNote ? ' ' + quizNote : '')).trim()
   state.value.log = (state.value.log || []).concat([{
@@ -2654,7 +2658,9 @@ function settleMonthEnd() {
   const decay = {}
   for (const k of ['study', 'social', 'skill', 'experience', 'mind']) {
     const v = Number(s.attrs[k]) || 0
-    const d = v >= 70 ? -2 : v >= 60 ? -1 : 0
+    const d = (k === 'social' || k === 'mind')
+      ? (v >= 75 ? -4 : v >= 65 ? -2 : v >= 55 ? -1 : 0)
+      : (v >= 70 ? -2 : v >= 60 ? -1 : 0)
     if (d) {
       s.attrs[k] = clamp(v + d, 0, 100)
       decay[k] = d
@@ -2809,7 +2815,7 @@ function finishSemester() {
     save()
     return
   }
-  if (Number(attrs.mind) >= 75 && Number(attrs.anxiety) > 0) attrs.anxiety = clamp(Number(attrs.anxiety) - 4, 0, 100)
+  if (Number(attrs.mind) >= 72 && Number(attrs.anxiety) > 0) attrs.anxiety = clamp(Number(attrs.anxiety) - 4, 0, 100)
   if (Number(attrs.anxiety) >= 80) {
     attrs.mind = clamp(Number(attrs.mind) - 6, 0, 100)
     attrs.anxiety = clamp(Number(attrs.anxiety) - 8, 0, 100)
@@ -2975,7 +2981,8 @@ function skipEvent() {
     return
   }
   markMod()
-  if (e && !state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
+  const skipKey = eventSeenKey(e, state.value)
+  if (skipKey && !state.value.seen.includes(skipKey)) state.value.seen = state.value.seen.concat([skipKey])
   nextEvent()
   showModifier.value = false
 }
@@ -3604,7 +3611,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="month-tip">💡 钱要花在刀刃上：食堂一天约 28 元，外卖一顿 20–25 元；每月还有水电、话费、日用品。月末存款低于 800 会焦虑 +3、心态 -1；满 6000 焦虑 -1；满 12000 焦虑 -2，但人情往来会自动花掉 100 元。存款再多，也别忘了学业、社交、技能和阅历从 60 起每月会自然回落。</div>
+      <div class="month-tip">💡 钱要花在刀刃上：食堂一天约 28 元，外卖一顿 20–25 元；每月还有水电、话费、日用品。月末存款低于 800 会焦虑 +3、心态 -1；满 6000 焦虑 -1；满 12000 焦虑 -2，但人情往来会自动花掉 100 元。存款再多，也别忘了：学业 / 技能 / 阅历从 60 起每月自然回落；社交与心态从 55 起回落（55–64 -1、65–74 -2、75+ -4）；体力在非健身 / 居家月回落。</div>
 
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
@@ -4337,7 +4344,7 @@ onBeforeUnmount(() => {
             <div class="guide-block">
               <b>📊 数值怎么用</b>
               <p>七项属性范围都是 0–100，开局约 40–50 并按专业加成；科研 0–100，开局存款 1500。选择后按边际递减结算：正向增益在属性达到 55 / 70 / 85 后分别只按 75% / 50% / 25% 折算（85+ 小数舍去），负面效果不打折。</p>
-              <p>每个月结束时：学业、社交、技能、阅历、心态从 60 起自然回落（60–69 减 1、70+ 减 2），体力在非健身 / 居家月也会回落；焦虑 70+ 会侵蚀心态（70+ 心态 -1，80+ 心态 -2）；存款低于 800 焦虑 +3、心态 -1，达到 6000 焦虑 -1，达到 12000 焦虑 -2 并自动产生 100 元人情往来支出。同一随机事件在同一个存档里默认只出现一次；机制事件（四六级、补考、驾照、推免、考研、考公、毕业抽签、社交月聚餐和刮刮乐）由存档状态触发，各自也有防重复条件。</p>
+              <p>每个月结束时：学业、技能、阅历从 60 起自然回落（60–69 减 1、70+ 减 2）；社交与心态从 55 起回落（55–64 减 1、65–74 减 2、75+ 减 4）；体力在非健身 / 居家月按 60 / 70 两档回落；焦虑 70+ 会侵蚀心态（70+ 心态 -1，80+ 心态 -2）；存款低于 800 焦虑 +3、心态 -1，达到 6000 焦虑 -1，达到 12000 焦虑 -2 并自动产生 100 元人情往来支出。同一事件（含随机事件、快讯、假期事件、时代事件）在同一个存档里默认只出现一次，标了周期性的校园生活事件每学年最多一次；机制事件（四六级、补考、驾照、推免、考研、考公、毕业抽签、社交月聚餐和刮刮乐）由存档状态触发，各自也有防重复条件。</p>
             </div>
             <div v-for="a in DETAIL_ATTR_GUIDE.concat(DETAIL_STAT_GUIDE)" :key="a.k" class="guide-block guide-attr">
               <div class="ga-head">
@@ -4461,7 +4468,7 @@ onBeforeUnmount(() => {
         <div class="travel-bar"><i :style="{ width: travelPercent + '%' }"></i></div>
         <p class="travel-remind">{{ travelProgressInfo.remaining > 0 ? '还差 ' + travelProgressInfo.remaining + ' 个集齐全部 ' + travelProgressInfo.total + ' 个地点；集齐后触发青岛地图彩蛋结局。' : '🎉 全部收录完成！青岛地图的最后一块已经收入图鉴。' }}</p>
         <div class="travel-tiers">
-          <span v-for="t in travelTierStats" :key="t.tier" class="travel-tier-chip" :style="{ color: t.color, borderColor: t.color }">{{ t.tier }} 级 {{ t.label.replace(/^[SABC] 级 · /, '') }} · {{ t.done }}/{{ t.total }}</span>
+          <span v-for="t in travelTierStats" :key="t.tier" class="travel-tier-chip" :style="{ color: t.color, borderColor: t.color }">{{ t.tier }} 级 {{ t.short }} · {{ t.done }}/{{ t.total }}</span>
         </div>
         <div class="travel-groups">
           <div v-for="g in travelGroupsView" :key="g.id" class="travel-group">
@@ -4469,7 +4476,7 @@ onBeforeUnmount(() => {
             <div class="tg-grid">
               <div v-for="s in g.spots" :key="s.id" class="tg-card" :class="{ locked: !s.owned }" :style="s.owned ? { borderColor: s.tierInfo.color } : null">
                 <div class="tg-top">
-                  <span class="tg-tier" :style="{ color: s.tierInfo.color, background: s.tierInfo.bg }">{{ s.tier }} 级 · {{ s.tierInfo.label.replace(/^[SABC] 级 · /, '') }}</span>
+                  <span class="tg-tier" :style="{ color: s.tierInfo.color, background: s.tierInfo.bg }">{{ s.tier }} 级 · {{ s.tierInfo.short }}</span>
                   <span v-if="s.owned" class="tg-owned">✓ 去过</span>
                 </div>
                 <b>{{ s.name }}</b>
@@ -4499,7 +4506,7 @@ onBeforeUnmount(() => {
             @click="chooseTravelSpot(s.id)"
           >
             <span class="tp-badges">
-              <em class="tp-tier" :style="{ color: s.tierInfo.color, background: s.tierInfo.bg }">{{ s.tier }} 级 · {{ s.tierInfo.label.replace(/^[SABC] 级 · /, '') }}</em>
+              <em class="tp-tier" :style="{ color: s.tierInfo.color, background: s.tierInfo.bg }">{{ s.tier }} 级 · {{ s.tierInfo.short }}</em>
               <em v-if="s.owned" class="tp-owned">✓ 已去过 · 重复收益</em>
             </span>
             <b>{{ s.name }}</b>

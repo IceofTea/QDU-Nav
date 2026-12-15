@@ -15,8 +15,8 @@ export const DETAIL_CAMPUS_EVENTS = [
     text: '九月，新生拖着箱子从校门口进来。几个“学长”支起小桌，桌上摆着运营商的新生手机卡：办一张返 80，卖一张赚 120。有人把二维码举到你面前：「学弟，帮个忙，就差三张。」你看了看自己这个月的生活费。',
     choices: [
       { t: '跟着卖卡，一中午赚 180', e: { social: 2, anxiety: 3 }, money: 180, f: 'card_seller', seller: 'card', note: '你站在太阳底下扫了一中午码，赚到钱的那一刻挺开心，回宿舍却不太想说话。' },
-      { t: '只帮新生指路，不碰卡', e: { social: 3, mind: 2, experience: 1 }, f: 'card_helper', note: '你帮两个新生找到了宿舍楼，他们说了好几声谢谢。' },
-      { t: '提醒新生别急着办卡', e: { mind: 3, social: 2, experience: 2 }, f: 'card_report', note: '你告诉新生先去营业厅问清楚套餐。旁边的“学长”瞪了你一眼，你假装没看见。' }
+      { t: '只帮新生指路，不碰卡', e: { social: 2, mind: 2, study: -1 }, f: 'card_helper', note: '你帮两个新生找到了宿舍楼，他们说了好几声谢谢。' },
+      { t: '提醒新生别急着办卡', e: { mind: 2, social: 2, body: -1 }, f: 'card_report', note: '你告诉新生先去营业厅问清楚套餐。旁边的“学长”瞪了你一眼，你假装没看见。' }
     ]
   },
   {
@@ -27,7 +27,7 @@ export const DETAIL_CAMPUS_EVENTS = [
     choices: [
       { t: '进十床，卖完赚 320', e: { body: -3, mind: -4, anxiety: 4 }, money: 320, f: 'quilt_seller', seller: 'quilt', note: '你在楼下站了两天，搬被子搬到手臂发酸。钱是赚到了，但有个新生问你“学长，这真是学校发的吗”，你没敢看他的眼睛。' },
       { t: '只帮忙搬货，赚 80', e: { body: -2, social: 2 }, money: 80, f: 'quilt_helper', note: '你搬了十几床被子上楼，赚了点辛苦钱，晚上倒头就睡。' },
-      { t: '不参与，提醒新生去正规商店', e: { mind: 3, social: 2, experience: 1 }, money: 0, f: 'quilt_smart', note: '你带一个新生去了学校超市，他买完被子说：“学长你人真好。”' }
+      { t: '不参与，提醒新生去正规商店', e: { mind: 2, social: 2, anxiety: 1 }, money: 0, f: 'quilt_smart', note: '你带一个新生去了学校超市，他买完被子说：“学长你人真好。”' }
     ]
   },
 
@@ -104,7 +104,7 @@ export const DETAIL_CAMPUS_EVENTS = [
     choices: [
       { t: '回家，吃几天家里的饭', e: { mind: 5, body: 3, social: 2 }, homeTrip: true, f: 'holiday_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
       { t: '留在青岛，去一个没去过的地方', e: { mind: 2, experience: 2 }, travelPicker: true, f: 'holiday_travel', note: '你没有赶火车，而是跳上了一班开往海边的公交。' },
-      { t: '留在学校，把作业和觉补回来', e: { study: 4, body: 2, mind: 1 }, f: 'holiday_stay', note: '你在空了大半的宿舍里睡了两个懒觉，下午去图书馆坐了会儿。' }
+      { t: '留在学校，把作业和觉补回来', e: { study: 5, body: 3, mind: -1 }, f: 'holiday_stay', note: '你在空了大半的宿舍里睡了两个懒觉，下午去图书馆坐了会儿。' }
     ]
   },
 
@@ -118,9 +118,9 @@ export const DETAIL_CAMPUS_EVENTS = [
     title: '书桌前的空白',
     text: '你在图书馆坐了一整天，书翻到同一页已经是第三遍。字都认识，连起来却什么都进不去。手机屏幕亮了又暗，你忽然发现自己一下午没跟人说过话。桌上的咖啡凉了，窗外的天也黑了。',
     choices: [
-      { t: '合上书，去操场跑三圈', e: { mind: 8, anxiety: -8, body: -2, study: -1 }, f: 'burnout_run', note: '跑到第二圈时你还在想没背完的那章，跑完第三圈，终于能喘匀气了。' },
-      { t: '找朋友吃顿夜宵，把话说完', e: { social: 5, mind: 6, anxiety: -5 }, money: -60, f: 'burnout_talk', note: '朋友没劝你努力，只说「你已经很紧了」。那顿饭吃完，你第一次觉得明天还能过。' },
-      { t: '再撑一晚，把这一章刷完', e: { study: 4, anxiety: 6, mind: -5, body: -3 }, f: 'burnout_push', note: '你撑到闭馆，确实把那一章看完了。回宿舍的路上，心跳得比脚步还快。' }
+      { t: '合上书，去操场跑三圈', e: { mind: 3, anxiety: -8, body: -2, study: -1 }, f: 'burnout_run', note: '跑到第二圈时你还在想没背完的那章，跑完第三圈，终于能喘匀气了。' },
+      { t: '找朋友吃顿夜宵，把话说完', e: { social: 2, mind: 3, anxiety: -5 }, money: -60, f: 'burnout_talk', note: '朋友没劝你努力，只说「你已经很紧了」。那顿饭吃完，你第一次觉得明天还能过。' },
+      { t: '再撑一晚，把这一章刷完', e: { study: 5, anxiety: 6, mind: -5, body: -3 }, f: 'burnout_push', note: '你撑到闭馆，确实把那一章看完了。回宿舍的路上，心跳得比脚步还快。' }
     ]
   }
 ]
@@ -133,8 +133,8 @@ export const MILITARY_2022_EVENT = {
   title: '迟到一年的军训',
   text: '2023 年 7 月，大一已经结束，别人拖着箱子回家，你们却被通知回校补军训。金家岭西院操场的塑胶跑道被晒得发软，教官说：「去年欠下的，今年补上。」站了十分钟军姿，汗顺着下巴往下滴，你听见旁边有人小声骂了一句。',
   choices: [
-    { t: '认真站完，反正躲不过', e: { body: -5, mind: 4, social: 3, experience: 2 }, comp: 2, f: 'military_2022_hard', note: '汇演那天，你们连拿了名次。教官敬礼的时候，你忽然觉得这身迷彩也没那么难看。' },
+    { t: '认真站完，反正躲不过', e: { body: -5, mind: 2, social: 2 }, comp: 2, f: 'military_2022_hard', note: '汇演那天，你们连拿了名次。教官敬礼的时候，你忽然觉得这身迷彩也没那么难看。' },
     { t: '能偷懒就偷懒，保住小命', e: { body: 1, mind: 2, anxiety: 2, social: -1 }, f: 'military_2022_slack', note: '你学会了在帽檐下闭眼，也学会了躲教官的视线。七月的太阳，能少晒一分钟是一分钟。' },
-    { t: '去后勤组，搬水拍照', e: { social: 5, skill: 3, body: -2 }, comp: 1, f: 'military_2022_logistics', note: '你拍的照片被学院公众号选中，标题写着「迟到的军训，不迟到的青春」。' }
+    { t: '去后勤组，搬水拍照', e: { social: 2, skill: 2, body: -2 }, comp: 1, f: 'military_2022_logistics', note: '你拍的照片被学院公众号选中，标题写着「迟到的军训，不迟到的青春」。' }
   ]
 }

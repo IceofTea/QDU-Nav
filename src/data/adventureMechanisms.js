@@ -17,8 +17,8 @@ export const MECHANISM_EVENTS = [
     text: '班级群弹出四六级报名通知：报名费 32 元，考场分浮山和金家岭两个校区，名额有限，先到先得。四级和六级可以同时报，但两个都报意味着这学期要多背一倍单词、多请一次假去考试，体力得自己扛。你打开报名页面，登录框转了很久。',
     choices: [
       { t: '四级和六级一起报，这学期拼了', cetPack: ['cet4', 'cet6'], e: { study: 3, body: -2, anxiety: 2 }, note: '你盯着报名页面，把两个级别都勾上了。手心有点出汗。' },
-      { t: '只报四级', cetPack: ['cet4'], e: { study: 2, anxiety: 1 }, note: '你只勾了四级：先把基础证拿下。' },
-      { t: '只报六级，冲一次高分', cetPack: ['cet6'], e: { study: 2, anxiety: 1 }, note: '你翻出四级成绩单，决定向六级发起冲锋。' },
+      { t: '只报四级', cetPack: ['cet4'], e: { study: 2 }, note: '你只勾了四级：先把基础证拿下。' },
+      { t: '只报六级，冲一次高分', cetPack: ['cet6'], e: { study: 2 }, note: '你翻出四级成绩单，决定向六级发起冲锋。' },
       { t: '这次不报，先把专业课稳住', e: { study: 1, mind: 1 }, f: 'cet_skip', note: '你关掉报名页面，把时间留给了专业课。' }
     ]
   },
@@ -170,9 +170,9 @@ export const DETAIL_HOME_EVENTS = [
     title: '居家网课第一周',
     text: '开学不返校，课表原封不动地搬到了屏幕上。你家的餐桌成了课桌，背后的电视声、厨房声和楼下装修声轮流抢麦。老师在屏幕那头问「能听到吗」，聊天框里齐刷刷飘过「能」。',
     choices: [
-      { t: '坐直身子，按课表认真听', e: { study: 3, mind: 1, anxiety: 1 }, f: 'home_online_focus', note: '你把笔记工工整整抄在本子上，比在学校时还认真。' },
-      { t: '开着会议挂机，回被窝补觉', e: { mind: 3, body: 2, study: -2 }, f: 'home_online_sleep', note: '你睡到自然醒，醒来时老师正在布置作业，群里全是「收到」。' },
-      { t: '一边听课一边帮家里择菜', e: { body: 2, social: 2, study: 1, mind: 1 }, f: 'home_online_chore', note: '你戴着耳机择完一筐韭菜，妈妈说你比在学校时懂事多了。' }
+      { t: '坐直身子，按课表认真听', e: { study: 2, mind: 1 }, money: -60, f: 'home_online_focus', note: '你把笔记工工整整抄在本子上，比在学校时还认真。' },
+      { t: '开着会议挂机，回被窝补觉', e: { mind: 2, body: 3, study: -2 }, f: 'home_online_sleep', note: '你睡到自然醒，醒来时老师正在布置作业，群里全是「收到」。' },
+      { t: '一边听课一边帮家里择菜', e: { body: 3, social: 2, study: -1 }, f: 'home_online_chore', note: '你戴着耳机择完一筐韭菜，妈妈说你比在学校时懂事多了。' }
     ]
   },
   {
@@ -181,9 +181,9 @@ export const DETAIL_HOME_EVENTS = [
     title: '和爸妈朝夕相处',
     text: '自从上大学以后，你很久没有和爸妈连续待在一起这么久了。第一周还挺温馨，第三周开始，妈妈嫌你起床晚，爸爸嫌你开着门吹空调，你嫌他们看电视太大声。',
     choices: [
-      { t: '主动洗碗，顺便陪他们看会儿电视', e: { social: 2, mind: 2, body: 1 }, f: 'home_family_dish', note: '你一边洗一边听妈妈讲楼下新开的超市，发现她其实只是想找人说说话。' },
+      { t: '主动洗碗，顺便陪他们看会儿电视', e: { social: 2, mind: 2, study: -1 }, f: 'home_family_dish', note: '你一边洗一边听妈妈讲楼下新开的超市，发现她其实只是想找人说说话。' },
       { t: '关上房门，戴上耳机，各过各的', e: { study: 2, mind: 1, social: -1 }, f: 'home_family_door', note: '你躲进房间写完作业，出来时桌上留着一盘切好的水果。' },
-      { t: '和爸妈认真聊一次未来打算', e: { mind: 3, experience: 2, anxiety: 1 }, f: 'home_family_talk', note: '爸爸没有替你做决定，只说「你想清楚就行，家里支持你」。' }
+      { t: '和爸妈认真聊一次未来打算', e: { mind: 2, experience: 2 }, money: -45, f: 'home_family_talk', note: '爸爸没有替你做决定，只说「你想清楚就行，家里支持你」。' }
     ]
   },
   {
@@ -192,20 +192,21 @@ export const DETAIL_HOME_EVENTS = [
     title: '小区里的运动场',
     text: '在家待久了，身体先提出了抗议。小区楼下只有几台健身器材和一条绕花坛的路，你翻出高中时的运动鞋，发现鞋底已经有点开胶。',
     choices: [
-      { t: '每天傍晚绕小区跑三圈', e: { body: 3, mind: 2, study: 1 }, f: 'home_sport_run', note: '你戴着口罩跑了几天，后来发现小区里跑步的人居然不少。' },
-      { t: '跟着视频在客厅做操', e: { body: 2, skill: 1, mind: 2 }, f: 'home_sport_video', note: '你跳了半小时，楼下邻居在业主群里问「谁家在装修」。' },
-      { t: '帮家里大扫除，也算运动', e: { body: 2, social: 2, mind: 1 }, f: 'home_sport_clean', note: '你擦了所有窗户，妈妈检查完满意地说「今天太阳打西边出来了」。' }
+      { t: '每天傍晚绕小区跑三圈', e: { body: 3, mind: 2, study: -1 }, f: 'home_sport_run', note: '你戴着口罩跑了几天，后来发现小区里跑步的人居然不少。' },
+      { t: '跟着视频在客厅做操', e: { body: 3, mind: 2, study: -1 }, f: 'home_sport_video', note: '你跳了半小时，楼下邻居在业主群里问「谁家在装修」。' },
+      { t: '帮家里大扫除，也算运动', e: { body: 3, social: 2, mind: -1 }, f: 'home_sport_clean', note: '你擦了所有窗户，妈妈检查完满意地说「今天太阳打西边出来了」。' }
     ]
   },
   {
     id: 'm_home_final', home: true, stage: [2, 4], month: [4], weight: 30,
+    req: { notSemester: [[2019, 2]] },
     tags: ['home', 'covid', 'calendar', 'exam', 'nostalgia'],
     title: '线上期末',
     text: '期末改成线上。有人开卷，有人双机位，有人提前把重点贴在屏幕边上。老师反复强调「诚信考试」，群里却流传着各种「不会被发现」的办法。',
     choices: [
-      { t: '按规矩考，会多少写多少', e: { study: 3, mind: 2 }, f: 'home_final_honest', note: '你答得不算完美，但交卷时心里很踏实。' },
+      { t: '按规矩考，会多少写多少', e: { study: 2, mind: 2 }, money: -45, f: 'home_final_honest', note: '你答得不算完美，但交卷时心里很踏实。' },
       { t: '把资料放在手边，赌没人看', e: { study: 1, anxiety: 4, experience: 2 }, f: 'home_final_risk', note: '你整场都在瞟屏幕边缘，考完手心全是汗。' },
-      { t: '和同学开语音组队复习', e: { study: 2, social: 3, mind: 1 }, f: 'home_final_group', note: '你们互相抽背，比一个人对着屏幕效率高多了。' }
+      { t: '和同学开语音组队复习', e: { study: 2, social: 2 }, money: -45, f: 'home_final_group', note: '你们互相抽背，比一个人对着屏幕效率高多了。' }
     ]
   },
   {
@@ -248,9 +249,9 @@ export const DETAIL_PARTY_EVENTS = [
     title: '宿舍群的大坑烧烤',
     text: '这个月选了「社交月」，宿舍群立刻开始张罗聚餐。有人提议去大坑烧烤，有人说要吃回本，还有人已经在群里发了团购券。炭火味顺着夜风飘过来，你看着菜单上的价格，又看了看自己的余额。',
     choices: [
-      { t: '去大坑烧烤，AA 吃个痛快', e: { social: 4, mind: 3, body: -1 }, money: -90, f: 'party_bbq_all', note: '你们点了三盘肉、两盘韭菜和一箱汽水，吃到宿舍快关门。' },
+      { t: '去大坑烧烤，AA 吃个痛快', e: { social: 2, mind: 2, body: 1, study: -1 }, money: -90, f: 'party_bbq_all', note: '你们点了三盘肉、两盘韭菜和一箱汽水，吃到宿舍快关门。' },
       { t: '只点两串坐坐，主要是聊天', e: { social: 2, mind: 2 }, money: -25, f: 'party_bbq_light', note: '你坐在角落听大家聊实习和考研，偶尔插两句话，也觉得挺热闹。' },
-      { t: '主动去隔壁桌打个招呼，认识新朋友', e: { social: 5, experience: 2, anxiety: 2 }, money: -60, f: 'party_bbq_new', note: '隔壁是自动化学院的几个人，你们从天气聊到专业，居然还挺投缘。' }
+      { t: '主动去隔壁桌打个招呼，认识新朋友', e: { social: 2, experience: 2, anxiety: 2 }, money: -60, f: 'party_bbq_new', note: '隔壁是自动化学院的几个人，你们从天气聊到专业，居然还挺投缘。' }
     ]
   },
   {
@@ -259,9 +260,9 @@ export const DETAIL_PARTY_EVENTS = [
     title: '台东夜市小分队',
     text: '社交月，群里说去台东夜市。烤鱿鱼、野馄饨、臭豆腐、炸串，一条街从头吃到尾。人均不算贵，但一路吃下来，钱包还是肉眼可见地瘪了一点。',
     choices: [
-      { t: '跟着大家吃完整条街', e: { social: 4, mind: 3, body: -1, experience: 1 }, money: -110, f: 'party_taidong_all', note: '你们从傍晚吃到路灯亮透，每个人手里都拎着没吃完的烤串。' },
-      { t: '控制预算，只吃两样', e: { social: 2, mind: 2, experience: 1 }, money: -45, f: 'party_taidong_light', note: '你选了一份野馄饨和一份烤冷面，站在路边吃得很满足。' },
-      { t: '帮大家拍照，顺便练技术', e: { social: 3, skill: 2, mind: 2 }, money: -30, f: 'party_taidong_photo', note: '你拍了一组夜市照片，后来被朋友拿去当了朋友圈封面。' }
+      { t: '跟着大家吃完整条街', e: { social: 2, mind: 2, experience: 2, study: -1 }, money: -110, f: 'party_taidong_all', note: '你们从傍晚吃到路灯亮透，每个人手里都拎着没吃完的烤串。' },
+      { t: '控制预算，只吃两样', e: { social: 2, mind: 2, body: 1 }, money: -45, f: 'party_taidong_light', note: '你选了一份野馄饨和一份烤冷面，站在路边吃得很满足。' },
+      { t: '帮大家拍照，顺便练技术', e: { social: 2, mind: 2 }, money: -30, f: 'party_taidong_photo', note: '你拍了一组夜市照片，后来被朋友拿去当了朋友圈封面。' }
     ]
   },
   {
@@ -270,9 +271,9 @@ export const DETAIL_PARTY_EVENTS = [
     title: '宿舍小火锅',
     text: '外面的饭店要排队，宿舍群里有人提议：干脆在宿舍煮火锅。食材去门口超市买，电磁炉和小锅凑一凑，人均比外面便宜不少。只是香味可能有点张扬。',
     choices: [
-      { t: '一起买菜、洗菜、涮肉', e: { social: 4, mind: 3, skill: 2 }, money: -45, f: 'party_hotpot_share', note: '六个人围着两口小锅，菜刚熟就没影了。你们笑得很开心。' },
+      { t: '一起买菜、洗菜、涮肉', e: { social: 2, mind: 2 }, money: -45, f: 'party_hotpot_share', note: '六个人围着两口小锅，菜刚熟就没影了。你们笑得很开心。' },
       { t: '负责去买菜，做后勤', e: { social: 2, mind: 2, body: -1 }, money: -30, f: 'party_hotpot_buy', note: '你骑共享单车去超市搬了一袋菜回来，室友说你是后勤部长。' },
-      { t: '担心查寝，提议还是去食堂三楼', e: { social: 3, study: -1, mind: 2 }, money: -35, f: 'party_hotpot_canteen', note: '你们端着餐盘在食堂三楼拼了一张长桌，味道一般，但聊到了很晚。' }
+      { t: '担心查寝，提议还是去食堂三楼', e: { social: 2, study: -1, mind: 2 }, money: -35, f: 'party_hotpot_canteen', note: '你们端着餐盘在食堂三楼拼了一张长桌，味道一般，但聊到了很晚。' }
     ]
   },
   {
@@ -281,9 +282,9 @@ export const DETAIL_PARTY_EVENTS = [
     title: '咖啡馆小组局',
     text: '社交月，这次大家约在学校旁边的咖啡馆讨论课程项目。有人带了电脑，有人带了桌游，还有人拍着胸脯说「今天我请」。你算了算一杯咖啡的价格，心里在想这算是社交还是学习。',
     choices: [
-      { t: '点一杯拿铁，认真讨论项目', e: { study: 3, social: 2, mind: 1 }, money: -35, f: 'party_cafe_study', note: '你们把项目分工写在了餐巾纸上，居然真的讨论出了结果。' },
-      { t: '点最便宜的美式，主要是来聊天', e: { social: 3, mind: 2 }, money: -18, f: 'party_cafe_chat', note: '你听大家聊了一下午的八卦和实习，咖啡续了两杯热水。' },
-      { t: '抢着把单买了，刷一波好感', e: { social: 5, experience: 1, anxiety: 1 }, money: -120, f: 'party_cafe_treat', note: '室友们欢呼着说下次一定请你，至于下次是什么时候，没人知道。' }
+      { t: '点一杯拿铁，认真讨论项目', e: { study: 2, social: 2 }, money: -35, f: 'party_cafe_study', note: '你们把项目分工写在了餐巾纸上，居然真的讨论出了结果。' },
+      { t: '点最便宜的美式，主要是来聊天', e: { social: 2, mind: 2 }, money: -18, f: 'party_cafe_chat', note: '你听大家聊了一下午的八卦和实习，咖啡续了两杯热水。' },
+      { t: '抢着把单买了，刷一波好感', e: { social: 2, experience: 1, mind: -1 }, money: -120, f: 'party_cafe_treat', note: '室友们欢呼着说下次一定请你，至于下次是什么时候，没人知道。' }
     ]
   },
   {
@@ -292,9 +293,9 @@ export const DETAIL_PARTY_EVENTS = [
     title: 'KTV 通宵局',
     text: '社交月的保留节目：KTV。群里说订个小包，唱到凌晨。有人已经点好了歌单，从周杰伦排到五月天，还有人撺掇你也上去唱一首。',
     choices: [
-      { t: '上去唱一首拿手的，把气氛炒热', e: { social: 5, mind: 3, body: -2 }, money: -70, f: 'party_ktv_sing', note: '你唱到副歌时全屋子都跟着吼，麦克风差点被抢走。' },
-      { t: '坐在角落帮大家点歌、切果盘', e: { social: 3, mind: 2 }, money: -50, f: 'party_ktv_dj', note: '你成了今晚的 DJ，每个人想唱什么第一个都来问你。' },
-      { t: '待一会儿就提前回宿舍睡觉', e: { social: 1, body: 2, mind: 1 }, money: -40, f: 'party_ktv_early', note: '你提前撤了，回宿舍洗完澡躺下时，还能听见自己耳朵里的回声。' }
+      { t: '上去唱一首拿手的，把气氛炒热', e: { social: 2, mind: 2, experience: 1, body: -2 }, money: -70, f: 'party_ktv_sing', note: '你唱到副歌时全屋子都跟着吼，麦克风差点被抢走。' },
+      { t: '坐在角落帮大家点歌、切果盘', e: { social: 2, mind: 2 }, money: -50, f: 'party_ktv_dj', note: '你成了今晚的 DJ，每个人想唱什么第一个都来问你。' },
+      { t: '待一会儿就提前回宿舍睡觉', e: { social: 1, body: 2 }, money: -40, f: 'party_ktv_early', note: '你提前撤了，回宿舍洗完澡躺下时，还能听见自己耳朵里的回声。' }
     ]
   },
   {
@@ -303,9 +304,9 @@ export const DETAIL_PARTY_EVENTS = [
     title: '海边野餐',
     text: '社交月，大家说别老在食堂和饭店转，去海边野餐吧。有人带野餐垫，有人带零食，你被分配去超市买水果和饮料。海风很大，塑料袋得抓稳。',
     choices: [
-      { t: '认真采购，买了水果和饮料', e: { social: 4, mind: 3, experience: 1 }, money: -55, f: 'party_sea_buy', note: '你拎着两大袋东西走到海边，大家像迎接英雄一样把你围住。' },
-      { t: '把任务交给别人，自己带个音箱', e: { social: 3, skill: 2, mind: 2 }, money: -20, f: 'party_sea_music', note: '你带的蓝牙音箱成了全场焦点，从民谣放到了 disco。' },
-      { t: '捡了一下午贝壳，顺便聊人生', e: { social: 2, mind: 4, experience: 2, body: -1 }, money: -25, f: 'party_sea_talk', note: '你们坐在防波堤上，从毕业去向聊到高中暗恋的人，潮水涨了又退。' }
+      { t: '认真采购，买了水果和饮料', e: { social: 2, mind: 2, body: 1 }, money: -55, f: 'party_sea_buy', note: '你拎着两大袋东西走到海边，大家像迎接英雄一样把你围住。' },
+      { t: '把任务交给别人，自己带个音箱', e: { social: 2, mind: 2 }, money: -20, f: 'party_sea_music', note: '你带的蓝牙音箱成了全场焦点，从民谣放到了 disco。' },
+      { t: '捡了一下午贝壳，顺便聊人生', e: { social: 2, mind: 2, study: -1, experience: 1 }, money: -25, f: 'party_sea_talk', note: '你们坐在防波堤上，从毕业去向聊到高中暗恋的人，潮水涨了又退。' }
     ]
   }
 ]
@@ -320,7 +321,7 @@ export const DETAIL_LOTTERY_EVENTS = [
     title: '聚餐后的刮刮乐',
     text: '聚餐散场，路过楼下彩票店。室友举着刚刮开的纸片喊：「中了二十！走走走，再买一张。」店里挂着一排红红绿绿的刮刮乐，老板笑着说：「学生啊，娱乐为主，别上头。」',
     choices: [
-      { t: '不买，站旁边看他们刮', e: { mind: 2, social: 1 }, f: 'lottery_watch_1', note: '你算了算概率，决定把剩下的钱留着明天吃早饭。' },
+      { t: '不买，站旁边看他们刮', e: { mind: 2, social: 1 }, money: -30, f: 'lottery_watch_1', note: '你算了算概率，决定把剩下的钱留着明天吃早饭。' },
       { t: '来一张 10 块的，图个乐', e: { mind: 1, experience: 1, social: 1 }, money: -10, lottery: 10, f: 'lottery_10_1', note: '你刮开第一张，手指停在最后一个数字上。' },
       { t: '来两张 10 块的，手气不能输', e: { mind: 1, experience: 2, social: 1 }, money: -20, lottery: 20, f: 'lottery_10_2', note: '你挑了张印着「好运十倍」的，老板说这张卖得最好。' }
     ]
@@ -331,7 +332,7 @@ export const DETAIL_LOTTERY_EVENTS = [
     title: '彩票店的手气',
     text: '聚餐结束得早，大家拐进彩票店吹空调。有人刮中了 50 块，当场被起哄请客；有人连刮五张只回了 10 块本。老板递给你一张 20 元的，说：「这张编号不错。」',
     choices: [
-      { t: '不买，只当围观群众', e: { mind: 2, social: 1, study: 1 }, f: 'lottery_watch_2', note: '你站在旁边看别人花钱买心跳，觉得自己赚了。' },
+      { t: '不买，只当围观群众', e: { mind: 2, study: 1 }, money: -45, f: 'lottery_watch_2', note: '你站在旁边看别人花钱买心跳，觉得自己赚了。' },
       { t: '来一张 20 块的', e: { mind: 1, experience: 2, social: 1 }, money: -20, lottery: 20, f: 'lottery_20_1', note: '你接过那张编号不错的，沿着边缘慢慢刮开涂层。' },
       { t: '来一张 50 块的，搏一把', e: { mind: 2, anxiety: 2, experience: 1 }, money: -50, lottery: 50, f: 'lottery_20_50', note: '你扫码付了五十，室友吹了声口哨。' }
     ]
@@ -342,7 +343,7 @@ export const DETAIL_LOTTERY_EVENTS = [
     title: '刮刮乐上头夜',
     text: '聚餐完有人在群里提议去买刮刮乐。今晚大家手气好像不错，已经有人中了 100。彩票店门口，你看着柜台里那排 50 元面值的，有点心动。',
     choices: [
-      { t: '只看不买，理性围观', e: { mind: 2, social: 1 }, f: 'lottery_watch_3', note: '你提醒室友见好就收，结果被他反驳「财运正旺」。' },
+      { t: '只看不买，理性围观', e: { mind: 2, social: 1 }, money: -45, f: 'lottery_watch_3', note: '你提醒室友见好就收，结果被他反驳「财运正旺」。' },
       { t: '来一张 20 块的试试水', e: { mind: 1, experience: 1, social: 1 }, money: -20, lottery: 20, f: 'lottery_50_20', note: '你拿了一张 20 元的，刮得很慢。' },
       { t: '来一张 50 块的', e: { mind: 2, anxiety: 2, experience: 2 }, money: -50, lottery: 50, f: 'lottery_50_1', note: '你付了钱，把纸片转到背面，才敢开始刮。' }
     ]
@@ -353,7 +354,7 @@ export const DETAIL_LOTTERY_EVENTS = [
     title: '五块钱的快乐',
     text: '聚餐回来路过彩票店，室友说：「来张五块的呗，买不了吃亏。」你摸了摸口袋里的零钱，觉得今晚的快乐额度好像还够。',
     choices: [
-      { t: '不买，回宿舍早点睡', e: { body: 2, mind: 1 }, f: 'lottery_watch_4', note: '你摆摆手先回了宿舍，洗漱完躺在床上，觉得也挺好。' },
+      { t: '不买，回宿舍早点睡', e: { body: 3, mind: 1 }, money: -60, f: 'lottery_watch_4', note: '你摆摆手先回了宿舍，洗漱完躺在床上，觉得也挺好。' },
       { t: '来一张 10 块的', e: { mind: 1, social: 1, experience: 1 }, money: -10, lottery: 10, f: 'lottery_5_10', note: '你挑了一张图案最顺眼的，站在门口就刮了起来。' },
       { t: '来一张 20 块的，凑个整', e: { mind: 1, experience: 2, social: 1 }, money: -20, lottery: 20, f: 'lottery_5_20', note: '老板说 20 的中奖率高一点，你也不知道是不是真的。' }
     ]

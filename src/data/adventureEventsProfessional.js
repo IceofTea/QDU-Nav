@@ -36,8 +36,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "先拿来写课程作业，省下时间学别的",
         "e": {
-          "study": 3,
-          "skill": 4,
+          "study": 2,
+          "skill": 3,
           "anxiety": 3
         },
         "f": "ai_user",
@@ -47,7 +47,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "研究它的原理，试着自己复现",
         "e": {
           "study": 5,
-          "skill": 5,
+          "skill": 3,
           "body": -2
         },
         "f": "ai_research",
@@ -60,7 +60,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "mind": 2
         },
         "f": "ai_watch",
-        "note": "你没有立刻用，但把它记在了「以后要学」的清单里。"
+        "note": "你没有立刻用，但把它记在了「以后要学」的清单里。",
+        "money": -45
       }
     ]
   },
@@ -90,8 +91,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "搭一个 Agent 做课程项目",
         "e": {
-          "skill": 6,
-          "study": 3,
+          "skill": 4,
+          "study": 2,
           "anxiety": 2
         },
         "f": "agent_builder",
@@ -100,8 +101,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "用 Agent 改简历、投实习",
         "e": {
-          "social": 3,
-          "skill": 4
+          "social": 2,
+          "skill": 3,
+          "mind": -1
         },
         "money": 500,
         "f": "agent_job",
@@ -110,12 +112,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "坚持手写代码，打牢基础",
         "e": {
-          "study": 4,
-          "mind": 3,
-          "skill": 2
+          "study": 5,
+          "mind": 2
         },
         "f": "hand_code",
-        "note": "你把 Agent 当参考，不当代写。进度慢一点，但每一行都能讲清楚。"
+        "note": "你把 Agent 当参考，不当代写。进度慢一点，但每一行都能讲清楚。",
+        "money": -60
       }
     ]
   },
@@ -143,8 +145,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "把 Agent 工程化写进项目",
         "e": {
-          "skill": 7,
-          "study": 3,
+          "skill": 5,
+          "study": 2,
           "anxiety": 2
         },
         "f": "agent_engineer",
@@ -154,17 +156,18 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "补底层：模型、数据与评估",
         "e": {
           "study": 6,
-          "skill": 4
+          "skill": 3
         },
         "f": "agent_foundation",
-        "note": "你开始读模型评估和 RAG 的论文，发现「会用」和「会做好」之间隔着很远。"
+        "note": "你开始读模型评估和 RAG 的论文，发现「会用」和「会做好」之间隔着很远。",
+        "money": -60
       },
       {
         "t": "转向产品 / 项目 / 考公",
         "e": {
-          "social": 4,
-          "mind": 3,
-          "study": 2
+          "social": 2,
+          "mind": 2,
+          "study": -1
         },
         "f": "agent_product",
         "note": "你不再只盯着代码，开始想「这东西到底给谁用」。"
@@ -196,8 +199,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "把焦虑写进计划，每天补两小时",
         "e": {
-          "study": 4,
-          "skill": 3,
+          "study": 5,
+          "skill": 2,
           "anxiety": 2
         },
         "f": "ai_plan",
@@ -206,9 +209,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "找同学组队做项目，互相盯着",
         "e": {
-          "social": 4,
-          "skill": 4,
-          "anxiety": -2
+          "social": 2,
+          "skill": 3,
+          "anxiety": 1
         },
         "f": "ai_team",
         "note": "你们约好每周演示一次。有人一起学，代码报错都没那么可怕了。"
@@ -216,12 +219,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "先停一停，去海边走走",
         "e": {
-          "mind": 4,
-          "anxiety": -5,
+          "mind": 2,
           "body": 1
         },
         "f": "ai_pause",
-        "note": "你在石老人坐了一下午。海风不会写代码，但能让你重新想清楚为什么要写。"
+        "note": "你在石老人坐了一下午。海风不会写代码，但能让你重新想清楚为什么要写。",
+        "money": -45
       }
     ]
   },
@@ -249,7 +252,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "认真跟带教，抢着上手",
         "e": {
           "study": 6,
-          "skill": 6,
+          "skill": 4,
           "body": -4,
           "anxiety": 3
         },
@@ -259,7 +262,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "轮转和考研复习两头抓",
         "e": {
-          "study": 4,
+          "study": 5,
           "mind": 2,
           "anxiety": 2
         },
@@ -270,11 +273,11 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "先保证睡眠，踏实打卡",
         "e": {
           "body": 3,
-          "mind": 3,
-          "study": 1
+          "mind": 2
         },
         "f": "clinical_sleep",
-        "note": "你没有逞强。身体撑住了，轮转也顺顺利利走完。"
+        "note": "你没有逞强。身体撑住了，轮转也顺顺利利走完。",
+        "money": -30
       }
     ]
   },
@@ -321,12 +324,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "转疾控 / 药企 / 考公",
         "e": {
-          "social": 3,
-          "study": 3,
-          "mind": 2
+          "social": 2,
+          "study": 2
         },
         "f": "clinical_public",
-        "note": "你不想上临床，但也不想浪费五年。你开始投另一类岗位。"
+        "note": "你不想上临床，但也不想浪费五年。你开始投另一类岗位。",
+        "money": -30
       }
     ]
   },
@@ -353,7 +356,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "跟着带教从头处理，记下每一步",
         "e": {
           "study": 5,
-          "skill": 5,
+          "skill": 3,
           "body": -4,
           "anxiety": 2
         },
@@ -363,22 +366,22 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "先保证不犯错，按流程请带教",
         "e": {
-          "study": 3,
-          "skill": 3,
-          "mind": 2
+          "study": 2,
+          "skill": 2
         },
         "f": "clinical_safe",
-        "note": "你没有逞强。带教说：「知道什么时候叫人，也是本事。」"
+        "note": "你没有逞强。带教说：「知道什么时候叫人，也是本事。」",
+        "money": -45
       },
       {
         "t": "找空隙眯一会儿，白天再补",
         "e": {
           "body": 3,
-          "mind": 3,
-          "study": 1
+          "mind": 2
         },
         "f": "clinical_rest",
-        "note": "你睡得很沉，醒来时天已经亮了。身体撑住了，才有下一班。"
+        "note": "你睡得很沉，醒来时天已经亮了。身体撑住了，才有下一班。",
+        "money": -45
       }
     ]
   },
@@ -404,8 +407,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "尽量把话说清楚，也把希望留住",
         "e": {
-          "social": 5,
-          "mind": 3,
+          "social": 2,
+          "mind": 2,
           "anxiety": 2
         },
         "f": "clinical_talk",
@@ -415,16 +418,16 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "请带教老师来说，自己在旁边学",
         "e": {
           "study": 2,
-          "social": 2,
-          "mind": 2
+          "social": 2
         },
         "f": "clinical_learn",
-        "note": "你记下了老师怎么停顿、怎么看着对方的眼睛。"
+        "note": "你记下了老师怎么停顿、怎么看着对方的眼睛。",
+        "money": -30
       },
       {
         "t": "先整理资料，避免说错",
         "e": {
-          "study": 3,
+          "study": 2,
           "anxiety": 3
         },
         "f": "clinical_data",
@@ -454,8 +457,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "冲专硕，规培和硕士一起拿下",
         "e": {
-          "study": 4,
-          "skill": 3,
+          "study": 5,
+          "skill": 2,
           "anxiety": 3
         },
         "f": "clinical_master_prep",
@@ -465,7 +468,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "读学硕，先把科研做扎实",
         "e": {
           "study": 5,
-          "research": 4,
+          "research": 2,
           "anxiety": 2
         },
         "f": "clinical_academic",
@@ -474,8 +477,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "先就业，进医院再规培",
         "e": {
-          "skill": 3,
-          "social": 3
+          "skill": 2,
+          "social": 2,
+          "anxiety": 1
         },
         "money": 300,
         "f": "clinical_job_first",
@@ -505,9 +509,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "把白大褂叠好，决定继续走下去",
         "e": {
-          "mind": 5,
-          "study": 3,
-          "anxiety": -3
+          "mind": 2,
+          "study": 2,
+          "anxiety": 1
         },
         "f": "clinical_keep",
         "note": "你没有变得无所畏惧，只是愿意带着害怕继续。"
@@ -515,18 +519,19 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "给自己留一条别的路",
         "e": {
-          "mind": 3,
-          "experience": 3,
+          "mind": 2,
+          "experience": 2,
           "anxiety": -2
         },
         "f": "clinical_other",
-        "note": "你开始认真看疾控、药企和考公的岗位，不再觉得那是「逃」。"
+        "note": "你开始认真看疾控、药企和考公的岗位，不再觉得那是「逃」。",
+        "money": -60
       },
       {
         "t": "和同学吃一顿散伙饭，先不想未来",
         "e": {
-          "social": 5,
-          "mind": 4,
+          "social": 2,
+          "mind": 2,
           "anxiety": -4
         },
         "money": -60,
@@ -580,11 +585,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "看看疾控、药企和卫健委",
         "e": {
-          "experience": 4,
-          "social": 3
+          "experience": 3,
+          "social": 2
         },
         "f": "clinical_public_try",
-        "note": "你第一次认真读那些「不限临床」的岗位要求。"
+        "note": "你第一次认真读那些「不限临床」的岗位要求。",
+        "money": -30
       }
     ]
   },
@@ -610,8 +616,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "咬牙改完，把能做的做到最好",
         "e": {
-          "study": 4,
-          "skill": 3,
+          "study": 5,
+          "skill": 2,
           "body": -3,
           "anxiety": 2
         },
@@ -621,19 +627,20 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "找师兄师姐帮忙，一起过一遍",
         "e": {
-          "social": 4,
-          "study": 3,
-          "anxiety": -2
+          "social": 2,
+          "study": 2
         },
         "f": "clinical_thesis_help",
-        "note": "有人帮你看格式、改图，你忽然觉得不是一个人在扛。"
+        "note": "有人帮你看格式、改图，你忽然觉得不是一个人在扛。",
+        "money": -45
       },
       {
         "t": "先保证身体，延期几天也能接受",
         "e": {
           "body": 4,
-          "mind": 4,
-          "anxiety": -4
+          "mind": 2,
+          "anxiety": -4,
+          "study": -1
         },
         "f": "clinical_thesis_slow",
         "note": "你跟老师申请了延期，睡了一个完整的觉。"
@@ -674,8 +681,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考公 / 事业编，求稳",
         "e": {
-          "social": 3,
-          "study": 3
+          "social": 2,
+          "study": 2,
+          "mind": -1
         },
         "f": "textile_civil",
         "note": "你开始刷行测，把专业书收进了柜子。"
@@ -694,8 +702,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "自学电商 / 编程，准备转行",
         "e": {
-          "skill": 4,
-          "experience": 3,
+          "skill": 3,
+          "experience": 2,
           "anxiety": 4
         },
         "f": "textile_switch",
@@ -747,8 +755,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "先去律所实习，边做边考",
         "e": {
-          "social": 4,
-          "skill": 3
+          "social": 2,
+          "skill": 2,
+          "body": -1
         },
         "money": 500,
         "f": "law_intern",
@@ -803,8 +812,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考公 / 选调，回山东",
         "e": {
-          "study": 4,
-          "social": 2
+          "study": 5,
+          "social": 2,
+          "mind": -1
         },
         "f": "econ_civil",
         "note": "你把行测和申论排进了每天的时间表。"
@@ -835,11 +845,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考教师编，站上讲台",
         "e": {
-          "study": 4,
-          "social": 3
+          "study": 5,
+          "social": 2
         },
         "f": "chinese_teacher",
-        "note": "你去学校试讲了一节课，下课后有学生围过来问问题。"
+        "note": "你去学校试讲了一节课，下课后有学生围过来问问题。",
+        "money": -45
       },
       {
         "t": "去媒体 / 新媒体实习",
@@ -856,9 +867,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考公，图个稳定",
         "e": {
-          "study": 4,
+          "study": 5,
           "social": 2,
-          "mind": 1
+          "mind": -1
         },
         "f": "chinese_civil",
         "note": "你把申论范文打印出来，贴在了书桌前。"
@@ -902,7 +913,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "考翻译证，走专业路线",
         "e": {
           "study": 5,
-          "skill": 3,
+          "skill": 2,
           "anxiety": 3
         },
         "f": "english_translate",
@@ -911,11 +922,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考教师编，回中学",
         "e": {
-          "study": 4,
+          "study": 5,
           "social": 2
         },
         "f": "english_teacher",
-        "note": "你回母校实习，站在当年自己的座位上，感觉很奇怪。"
+        "note": "你回母校实习，站在当年自己的座位上，感觉很奇怪。",
+        "money": -45
       }
     ]
   },
@@ -963,11 +975,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考教师编",
         "e": {
-          "study": 3,
-          "social": 3
+          "study": 2,
+          "social": 2
         },
         "f": "math_teacher",
-        "note": "你开始刷教综，觉得讲台也是一条稳路。"
+        "note": "你开始刷教综，觉得讲台也是一条稳路。",
+        "money": -30
       }
     ]
   },
@@ -1015,8 +1028,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考公 / 质检 / 事业单位",
         "e": {
-          "study": 3,
-          "social": 3
+          "study": 2,
+          "social": 2,
+          "mind": -1
         },
         "f": "material_civil",
         "note": "你开始看质检和海关的岗位，觉得稳定也不错。"
@@ -1058,7 +1072,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "去医院药房 / 药检所",
         "e": {
-          "social": 3,
+          "social": 4,
           "study": 3
         },
         "interview": true,
@@ -1068,7 +1082,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考研，往药物化学 / 药剂走",
         "e": {
-          "study": 5,
+          "study": 7,
           "anxiety": 3
         },
         "f": "pharm_grad",
@@ -1104,7 +1118,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "social": 2
         },
         "f": "electrical_grid",
-        "note": "你开始刷电网真题，目标很明确。"
+        "note": "你开始刷电网真题，目标很明确。",
+        "money": -45
       },
       {
         "t": "去新能源 / 储能企业",
@@ -1174,11 +1189,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考公 / 事业单位",
         "e": {
-          "study": 3,
-          "social": 3
+          "study": 2,
+          "social": 2
         },
         "f": "edu_civil",
-        "note": "你开始看教育和文旅系统的岗位。"
+        "note": "你开始看教育和文旅系统的岗位。",
+        "money": -45
       }
     ]
   },
@@ -1206,8 +1222,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "继续演出，走职业音乐人",
         "e": {
-          "skill": 4,
-          "social": 4,
+          "skill": 3,
+          "social": 2,
           "anxiety": 3
         },
         "money": 300,
@@ -1217,8 +1233,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考教师编 / 艺考培训",
         "e": {
-          "study": 3,
-          "social": 3
+          "study": 2,
+          "social": 2,
+          "mind": -1
         },
         "f": "music_teacher",
         "note": "你开始带艺考生，发现教别人比自己做更难。"
@@ -1226,9 +1243,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "做音乐自媒体",
         "e": {
-          "social": 4,
-          "skill": 3,
-          "experience": 3
+          "social": 2,
+          "skill": 2,
+          "study": -1
         },
         "f": "music_media",
         "note": "你把排练和演出剪成视频，慢慢有了自己的观众。"
@@ -1270,16 +1287,17 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "考国家电网",
         "e": {
-          "study": 4,
+          "study": 5,
           "social": 2
         },
         "f": "auto_grid",
-        "note": "你开始准备电网考试，觉得稳定也是一种选择。"
+        "note": "你开始准备电网考试，觉得稳定也是一种选择。",
+        "money": -45
       },
       {
         "t": "考研，往控制 / 具身智能走",
         "e": {
-          "study": 5,
+          "study": 6,
           "anxiety": 3
         },
         "f": "auto_grad",
@@ -1312,9 +1330,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "把他讲过的专业选择，重新想一遍",
         "e": {
-          "mind": 2,
-          "experience": 4,
-          "study": 2
+          "experience": 3,
+          "study": 2,
+          "anxiety": 1
         },
         "f": "zx_memory",
         "note": "你翻出当年的志愿表。有些建议你听进去了，有些路你还是想自己走。"
@@ -1322,19 +1340,19 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "去操场跑一圈，然后给家里打个电话",
         "e": {
-          "body": -1,
-          "mind": 5,
+          "mind": 2,
           "anxiety": -3
         },
         "f": "zx_call",
-        "note": "电话接通，你妈问「吃饭了吗」。你说吃了，忽然不知道该怎么往下说。"
+        "note": "电话接通，你妈问「吃饭了吗」。你说吃了，忽然不知道该怎么往下说。",
+        "money": -30
       },
       {
         "t": "在评论区写一句谢谢，然后关掉手机",
         "e": {
           "mind": 2,
           "social": 2,
-          "anxiety": -2
+          "study": -1
         },
         "f": "zx_thanks",
         "note": "你写：「谢谢您替普通家庭的孩子说了那么多实话。」然后把手机扣在桌上。"
@@ -1384,7 +1402,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "自己复习，省下报班钱",
         "e": {
-          "study": 3,
+          "study": 2,
           "anxiety": 4
         },
         "f": "kaoyan_self",
@@ -1425,7 +1443,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "自己刷题，重点冲省考",
         "e": {
-          "study": 4,
+          "study": 5,
           "anxiety": 3
         },
         "f": "civil_self",
@@ -1434,8 +1452,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "先找工作，考公当备选",
         "e": {
-          "social": 3,
-          "skill": 3
+          "social": 2,
+          "skill": 2,
+          "study": -1
         },
         "f": "civil_backup",
         "note": "你开始投简历，把考公资料放在了一边。"
@@ -1466,9 +1485,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "去，AA 一顿",
         "e": {
-          "social": 5,
-          "mind": 4,
-          "experience": 3,
+          "social": 2,
+          "mind": 2,
           "anxiety": -3
         },
         "money": -55,
@@ -1503,8 +1521,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "注册账号，逛逛青大吧",
         "e": {
-          "social": 3,
-          "experience": 2
+          "social": 2,
+          "experience": 2,
+          "mind": -1
         },
         "f": "tieba_user",
         "note": "你注册了账号，第一次发帖问「金家岭哪个食堂好吃」，收到十几条回复。"
@@ -1516,16 +1535,18 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "mind": 2
         },
         "f": "tieba_lurker",
-        "note": "你默默收藏了几个攻略帖，没让任何人知道。"
+        "note": "你默默收藏了几个攻略帖，没让任何人知道。",
+        "money": -60
       },
       {
         "t": "不玩贴吧，专心现实生活",
         "e": {
-          "study": 3,
+          "study": 2,
           "mind": 2
         },
         "f": "tieba_no",
-        "note": "你关掉页面，觉得现实里的朋友已经够了。"
+        "note": "你关掉页面，觉得现实里的朋友已经够了。",
+        "money": -45
       }
     ]
   },
@@ -1555,7 +1576,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "认真删广告，按吧规处理",
         "e": {
-          "social": 5,
+          "social": 2,
           "mind": 2,
           "anxiety": 2
         },
@@ -1565,12 +1586,12 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "组织吧友做新生答疑",
         "e": {
-          "social": 6,
-          "experience": 3,
-          "study": 2
+          "social": 3,
+          "experience": 2
         },
         "f": "tieba_smallbar",
-        "note": "你整理了一份新生攻略，被吧主置顶了。虽然分工不同，你也算正式进了吧务组。"
+        "note": "你整理了一份新生攻略，被吧主置顶了。虽然分工不同，你也算正式进了吧务组。",
+        "money": -45
       },
       {
         "t": "只挂名，不太管事",
@@ -1608,9 +1629,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "竞选吧主，把吧务做规范",
         "e": {
-          "social": 7,
+          "social": 3,
           "anxiety": 3,
-          "experience": 4
+          "experience": 3
         },
         "f": "tieba_barowner",
         "note": "你当选了。置顶帖里写着：「欢迎来青大吧，理性发言，互相帮忙。」"
@@ -1618,20 +1639,22 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "支持朋友竞选，自己继续当小吧",
         "e": {
-          "social": 5,
-          "mind": 3
+          "social": 2,
+          "mind": 2
         },
         "f": "tieba_supporter",
-        "note": "你帮朋友拉票、写吧务计划，觉得这样也挺好。"
+        "note": "你帮朋友拉票、写吧务计划，觉得这样也挺好。",
+        "money": -45
       },
       {
         "t": "退出吧务，专心考研 / 就业",
         "e": {
-          "study": 4,
-          "mind": 3
+          "study": 5,
+          "mind": 2
         },
         "f": "tieba_retire",
-        "note": "你把吧务群设成免打扰，把时间还给了自己。"
+        "note": "你把吧务群设成免打扰，把时间还给了自己。",
+        "money": -60
       }
     ]
   },
@@ -1658,9 +1681,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "先核实，保留合理讨论，删人身攻击",
         "e": {
-          "social": 4,
-          "mind": 3,
-          "experience": 3
+          "social": 2,
+          "mind": 2,
+          "study": -1
         },
         "f": "tieba_moderate",
         "note": "你发了一条吧务说明：可以讨论，不要造谣，不要挂人。帖子活了下来。"
@@ -1678,7 +1701,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "保留吃瓜帖，让子弹飞一会儿",
         "e": {
-          "social": 5,
+          "social": 2,
           "anxiety": 4
         },
         "f": "tieba_keep",
@@ -1713,9 +1736,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "去，AA 一顿，认识新朋友",
         "e": {
-          "social": 6,
-          "mind": 4,
-          "experience": 4,
+          "social": 3,
+          "mind": 2,
           "anxiety": -3
         },
         "money": -55,
@@ -1726,7 +1748,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "线上聊就好，不见面",
         "e": {
           "mind": 2,
-          "social": 1
+          "social": 1,
+          "study": -1
         },
         "f": "tieba_online",
         "note": "你留在宿舍刷帖，觉得距离也是一种安全感。"
@@ -1756,16 +1779,17 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "继续潜水，偶尔点个赞",
         "e": {
-          "mind": 3,
+          "mind": 2,
           "experience": 2
         },
         "f": "tieba_lurk_keep",
-        "note": "你没有留下痕迹，但知道了很多学校里的消息。"
+        "note": "你没有留下痕迹，但知道了很多学校里的消息。",
+        "money": -30
       },
       {
         "t": "忍不住回了一帖",
         "e": {
-          "social": 3,
+          "social": 2,
           "experience": 2,
           "anxiety": 1
         },

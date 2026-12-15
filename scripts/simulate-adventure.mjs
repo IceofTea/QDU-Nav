@@ -48,7 +48,8 @@ function effectStep(k, raw, before) {
   if (!n) return 0
   if (k === 'anxiety') return Math.round(n)
   if (n > 0) {
-    const rawStep = n * (before >= 85 ? 0.25 : before >= 70 ? 0.5 : before >= 55 ? 0.75 : 1)
+    const factor = before >= 85 ? 0.25 : before >= 70 ? 0.5 : before >= 55 ? 0.75 : 1
+    const rawStep = n * factor
     return before >= 85 ? Math.floor(rawStep) : Math.round(rawStep)
   }
   return -Math.max(1, Math.round(Math.abs(n)))
@@ -175,7 +176,9 @@ function settleMonthEnd(s) {
   } else if (money >= 6000) shiftAttr(s, 'anxiety', -1)
   for (const k of ['study', 'social', 'skill', 'experience', 'mind']) {
     const v = s.attrs[k]
-    const d = v >= 70 ? -2 : v >= 60 ? -1 : 0
+    const d = (k === 'social' || k === 'mind')
+      ? (v >= 75 ? -4 : v >= 65 ? -2 : v >= 55 ? -1 : 0)
+      : (v >= 70 ? -2 : v >= 60 ? -1 : 0)
     if (d) s.attrs[k] = clamp(v + d, 0, 100)
   }
   if (!['fitness', 'home'].includes(s.lastBudget)) {
@@ -273,7 +276,7 @@ function finishSemester(s, ctx) {
     s.endingId = en.resolveDetailEnding(s)
     return 'ended'
   }
-  if (attrs.mind >= 75 && attrs.anxiety > 0) attrs.anxiety = clamp(attrs.anxiety - 4, 0, 100)
+  if (attrs.mind >= 72 && attrs.anxiety > 0) attrs.anxiety = clamp(attrs.anxiety - 4, 0, 100)
   if (attrs.anxiety >= 80) {
     attrs.mind = clamp(attrs.mind - 6, 0, 100)
     attrs.anxiety = clamp(attrs.anxiety - 8, 0, 100)
@@ -336,7 +339,8 @@ const ROUTE_WEIGHTS = {
 }
 
 function choiceScore(s, e, c, ctx) {
-  const w = ROUTE_WEIGHTS[ctx.route] || ROUTE_WEIGHTS.job
+  const route = s.route || ctx.route
+  const w = ROUTE_WEIGHTS[route] || ROUTE_WEIGHTS.job
   let score = 0
   for (const k of Object.keys(c.e || {})) {
     if (!(k in w)) continue
@@ -346,20 +350,26 @@ function choiceScore(s, e, c, ctx) {
   if (c.research) score += c.research * 0.5 * 0.6
   if (c.money) score += (c.money > 0 ? 1 : 0.4) * Math.sqrt(Math.abs(c.money)) * 0.08
   if (c.comp) score += c.comp * 0.15
-  if (c.vol) score += c.vol * (ctx.route === 'baoyan' ? 1.2 : 0.15)
-  if (ctx.route === 'baoyan') {
+  if (c.vol) score += c.vol * (route === 'baoyan' ? 1.2 : 0.15)
+  if (route === 'baoyan') {
     if (c.research) score += c.research * 0.4
     if (['competition', 'paper_revision', 'paper_writer', 'paper_lower', 'thesis_good', 'comp_review_full'].includes(c.f)) score += 14
   }
   if (c.cetPack) {
     const packs = c.cetPack || []
-    const want4 = !ca.cetPassed(s.cet.cet4) && packs.includes('cet4')
-    const want6 = ca.cetPassed(s.cet.cet4) && !ca.cetPassed(s.cet.cet6) && packs.includes('cet6')
-    score += (want4 && packs.length === 1) ? 12 : (want6 && packs.length === 1) ? 12 : -20
-    if (packs.length > 1) score += 2
+    const ok4 = ca.cetPassed(s.cet.cet4)
+    if (packs.length > 1) {
+      const ok = ok4 && !ca.cetPassed(s.cet.cet6) && !ca.cet6Locked(s)
+      // 双报是有体力/焦虑代价的选择，模拟器只在约 20% 的局面选择双报，保证路径被覆盖又不拖垮体质
+      score += ok ? (Math.random() < 0.2 ? 14 : -20) : -20
+    } else {
+      const want4 = !ok4 && packs.includes('cet4')
+      const want6 = ok4 && !ca.cetPassed(s.cet.cet6) && packs.includes('cet6')
+      score += (want4 || want6) ? 12 : -20
+    }
   }
   if (c.cetReveal) score += 8
-  if (c.route) score += (c.route === ctx.route) ? 80 : -200
+  if (c.route) score += (c.route === route) ? 80 : -200
   if (c.licenseStart) score += 6
   if (c.licenseBatch != null) {
     if (s.license?.passed) score -= 10
@@ -367,25 +377,32 @@ function choiceScore(s, e, c, ctx) {
   }
   if (c.makeupPlan) score += 12 + (c.makeupPlan === 'serious' ? 3 : c.makeupPlan === 'teacher' ? 2 : -2)
   if (c.baoyanTarget) score += 15
-  if (c.baoyanFallback) score += 15 + (ctx.route.startsWith('kaoyan') && c.baoyanFallback === 'kaoyan' ? 12 : 0) + (ctx.route === 'job' && c.baoyanFallback === 'job' ? 12 : 0)
-  if (c.kaoyanExamStart) score += ctx.route.startsWith('kaoyan') ? 30 : -5
+  if (c.baoyanFallback) score += 15 + (route.startsWith('kaoyan') && c.baoyanFallback === 'kaoyan' ? 12 : 0) + (route === 'job' && c.baoyanFallback === 'job' ? 12 : 0)
+  if (c.kaoyanExamStart) score += route.startsWith('kaoyan') ? 30 : -5
   if (c.kaoyanQuit) score -= 50
   if (c.kaoyanReveal) score += 20
   if (c.kaoyanRetest) score += 20
   if (c.kaoyanAdjust) {
     score += 15
-    if (c.kaoyanAdjust === 'second' && ctx.route === 'chill') score -= 5
+    if (c.kaoyanAdjust === 'adjust') score += 4
+    else if (c.kaoyanAdjust === 'spring') score += 3
+    else if (c.kaoyanAdjust === 'second') score += 2
+    if (c.kaoyanAdjust === 'second' && route === 'chill') score -= 5
+    // 调剂 / 春招 / 二战三条后续在人口中各占一部分，加随机扰动保证都能被覆盖
+    score += Math.random() * 16
   }
-  if (c.civilMode) score += 15 + (c.civilMode === 'home' ? 2 : c.civilMode === 'qingdao' ? (ctx.route === 'job' ? 1 : -2) : 0)
+  if (c.civilMode) score += 15 + (c.civilMode === 'home' ? 2 : c.civilMode === 'qingdao' ? (route === 'job' ? 1 : -2) : 0)
   if (c.gradDraw) score += 15
   if (c.gradFollow) score += 12 + ((c.gradFollow === 'attend' && gradHasTicket(s)) ? 5 : 0)
   if (c.travelPicker) score += 8
-  if (c.quiz || c.interview) score += ctx.route === 'job' ? 6 : 2
+  if (c.quiz || c.interview) score += route === 'job' ? 6 : 2
   if (c.badEnd) score -= 1000
-  if (c.f === 'civil_track' && (ctx.route === 'job' || ctx.route === 'chill')) score += 5
-  if ((c.f === 'prep_baoyan' || c.f === 'prep_kaoyan' || c.f === 'prep_job') && ctx.route === 'baoyan' && c.f === 'prep_baoyan') score += 5
-  if (c.f === 'prep_kaoyan' && ctx.route.startsWith('kaoyan')) score += 5
-  if (c.f === 'prep_job' && ctx.route === 'job') score += 5
+  if (c.f === 'civil_track') score += route === 'job' ? 13 : 4
+  if (c.f === 'intern_bigco' && route === 'job') score += 5
+  if (c.f === 'bigco_offer' && route === 'job') score += 6
+  if ((c.f === 'prep_baoyan' || c.f === 'prep_kaoyan' || c.f === 'prep_job') && route === 'baoyan' && c.f === 'prep_baoyan') score += 5
+  if (c.f === 'prep_kaoyan' && route.startsWith('kaoyan')) score += 5
+  if (c.f === 'prep_job' && route === 'job') score += 5
   if (c.f === 'failed_course' || c.f === 'skip_grad') score -= 8
   return score + Math.random() * 0.8
 }
@@ -405,15 +422,17 @@ function chooseForEvent(s, e, ctx) {
   for (let i = 0; i < (e.choices || []).length; i++) {
     const c = e.choices[i]
     if (c.badEnd) continue
-    if (c.route && c.route !== ctx.route) continue
+    if (c.route && c.route !== (s.route || ctx.route)) continue
     if (blockedReason(s, c)) continue
     if (c.cetPack) {
-      // 只保留“只报四级 / 只报六级”的最优选项；若都已通过则选不报
       const packs = c.cetPack || []
       if (packs.length > 0) {
-        if (packs.length === 2) continue
-        if (packs[0] === 'cet4' && ca.cetPassed(s.cet.cet4)) continue
-        if (packs[0] === 'cet6' && (!ca.cetPassed(s.cet.cet4) || ca.cetPassed(s.cet.cet6))) continue
+        if (packs.length === 2) {
+          if (!ca.cetPassed(s.cet.cet4) || ca.cetPassed(s.cet.cet6) || ca.cet6Locked(s)) continue
+        } else {
+          if (packs[0] === 'cet4' && ca.cetPassed(s.cet.cet4)) continue
+          if (packs[0] === 'cet6' && (!ca.cetPassed(s.cet.cet4) || ca.cetPassed(s.cet.cet6))) continue
+        }
       }
     }
     let spotPick = null
@@ -631,6 +650,7 @@ function applyChoice(s, e, pick, ctx) {
       else { ky.adjustNote = '调剂未成功'; shiftAttr(s, 'mind', -3); shiftAttr(s, 'anxiety', 3) }
     } else if (c.kaoyanAdjust === 'spring') {
       ky.fallback = 'spring'
+      setRoute(s, 'job')
       s.job = { ...(s.job || {}), offer: true, company: s.job?.company || '青岛 / 济南 · 中型企业', source: '春招' }
       ctx.counters.jobOffers += 1
     } else {
@@ -691,6 +711,7 @@ function applyChoice(s, e, pick, ctx) {
   // 四六级报名
   if (c.cetPack) {
     const packs = Array.isArray(c.cetPack) ? c.cetPack.slice() : []
+    if (packs.length > 1) ctx.counters.cetDualSignups = (ctx.counters.cetDualSignups || 0) + 1
     const cet = { ...(s.cet || defaultCet()) }
     cet.signupStage = s.stage
     cet.pending = Array.isArray(cet.pending) ? cet.pending.slice() : []
@@ -709,7 +730,7 @@ function applyChoice(s, e, pick, ctx) {
       } else failCount++
     }
     if (failCount) {
-      applyEffects(s, { mind: -2 * failCount, anxiety: 5 * failCount, study: -1 * failCount })
+      applyEffects(s, { mind: -2 * failCount, anxiety: 3 * failCount, study: -1 * failCount })
       ctx.counters.cetSeatFails += failCount
     }
     cet.attempts += okCount
@@ -749,7 +770,7 @@ function applyChoice(s, e, pick, ctx) {
 
   // 记账 / 日志 / 一次性标记
   if (totalMoney) s.money = Math.max(0, s.money + totalMoney)
-  if (!e.mechanic && !s.seen.includes(e.id)) s.seen.push(e.id)
+  if (!e.mechanic) { const sk = ev.eventSeenKey(e, s); if (!s.seen.includes(sk)) s.seen.push(sk) }
   s.log.push({ stage: s.stage, month: s.month, eventId: e.id, choice: idx, money: totalMoney })
   if (c.badEnd && Number(s.stage) === 1) { s.endingId = c.badEnd; return 'ended' }
 }
@@ -760,7 +781,7 @@ function simulateRun(cfg) {
   const counters = {
     termScholarships: 0, yearScholarships: 0, licenseBatches: 0, licenseDone: 0, makeups: 0,
     baoyanQualified: 0, kaoyanExams: 0, kaoyanPass: 0, kaoyanAdmitted: 0, kaoyanAdjusted: 0, kaoyanSecond: 0,
-    jobOffers: 0, civilExams: 0, civilPass: 0, gradFollow: 0, cetSignups: 0, cetSeatFails: 0, cetPass: 0, cetReveals: 0
+    jobOffers: 0, civilExams: 0, civilPass: 0, gradFollow: 0, cetSignups: 0, cetSeatFails: 0, cetPass: 0, cetReveals: 0, cetDualSignups: 0
   }
   const ctx = { route: cfg.route, counters, errors: [], termScores: [], monthlyExamAudit: () => {}, diag: { baoyan: [], cet: [], kaoyan: [], compSamples: [] } }
   const stats = {
@@ -776,15 +797,19 @@ function simulateRun(cfg) {
     chooseBudget(s)
     const queue = ev.drawMonthEvents(s)
     stats.queueSizes.push(queue.length)
-    const seenInRun = new Set(s.log.map((l) => l.eventId))
+    const seenKeysInRun = new Set(s.seen)
     for (const id of queue) {
       const e = ev.eventById(id)
       if (!e) { stats.unknownEvents.push(id); continue }
       if (e.mechanic) stats.mechCounts[id] = (stats.mechCounts[id] || 0) + 1
       if (e.party) stats.partyMonths.push(s.absMonth)
       if (e.lotteryEvent) stats.lotteryMonths.push(s.absMonth)
-      const seenOnce = !e.mechanic && ((e.tags || []).includes('flavor') || (e.tags || []).includes('vacation') || (!e.party && !e.lotteryEvent))
-      if (seenOnce && seenInRun.has(id)) stats.dupEvents.push({ id, stage: s.stage, month: s.month })
+      // 聚餐 / 刮刮乐是社交月按次数轮换的机制事件，按设计可反复出现，不参与一次性去重
+      if (!e.mechanic && !e.party && !e.lotteryEvent) {
+        const seenKey = ev.eventSeenKey(e, s)
+        if (seenKeysInRun.has(seenKey)) stats.dupEvents.push({ id, stage: s.stage, month: s.month })
+        seenKeysInRun.add(seenKey)
+      }
       if (s.lastBudget === 'social') {
         // 社交月必须同时有聚餐和刮刮乐；在队列抽取后检查
       }
@@ -806,7 +831,8 @@ function simulateRun(cfg) {
         const res = applyChoice(s, e, pick, ctx)
         if (res === 'ended') { ended = true; break }
       } else if (!e.mechanic) {
-        s.seen.push(id)
+        const sk = ev.eventSeenKey(e, s)
+        if (!s.seen.includes(sk)) s.seen.push(sk)
       }
       if (s.lastBudget === 'social') { /* checked below */ }
     }
@@ -872,7 +898,7 @@ for (const majorId of majorList) {
       const r = simulateRun(cfg)
       runs.push({ cfg, endingId: r.endingId, state: r.state, stats: r.stats, ctx: r.ctx, counters: r.ctx.counters })
       for (const e of r.ctx.errors) errors.push(`[${majorId}/${year}/${route}] ${e}`)
-      const key = route
+      const key = r.state.route || route
       routeEnding[key] = routeEnding[key] || {}
       routeEnding[key][r.endingId] = (routeEnding[key][r.endingId] || 0) + 1
       endingCount[r.endingId] = (endingCount[r.endingId] || 0) + 1
@@ -921,6 +947,16 @@ function checkRouteEnding(cfg, r, errs) {
   if (id === 'end_atlas' || id === 'end_legend') return
   const by = r.state.baoyan || {}
   const ky = r.state.kaoyan || {}
+  // 路线与结局强联动：慢生活 / 随波逐流不得出现升学或高门槛职业结局；就业路线不得出现升学结局
+  const careerEndings = ['end_baoyan', 'end_academic', 'end_phd_self', 'end_phd_out', 'end_kaoyan_self', 'end_kaoyan_out', 'end_med_master', 'end_textile_postgrad', 'end_bigco', 'end_ai_engineer', 'end_grid', 'end_doctor', 'end_med_public', 'end_lawyer', 'end_teacher', 'end_civil', 'end_textile_civil', 'end_engineer', 'end_artist', 'end_pharm', 'end_media', 'end_startup', 'end_tieba_baron']
+  const gradEndings = ['end_baoyan', 'end_academic', 'end_phd_self', 'end_phd_out', 'end_kaoyan_self', 'end_kaoyan_out', 'end_med_master', 'end_textile_postgrad']
+  if (route === 'chill' || route === 'give_up') {
+    if (careerEndings.includes(id)) errs.push(`[${cfg.majorId}/${cfg.year}/${cfg.route}] final route ${route} got career ending ${id}`)
+  }
+  if (route === 'job' && gradEndings.includes(id)) errs.push(`[${cfg.majorId}/${cfg.year}/${cfg.route}] final route job got grad ending ${id}`)
+  const jobCareerEndings = careerEndings.filter((x) => !gradEndings.includes(x))
+  if ((route === 'kaoyan_self' || route === 'kaoyan_out') && jobCareerEndings.includes(id)) errs.push(`[${cfg.majorId}/${cfg.year}/${cfg.route}] final route ${route} got career ending ${id}`)
+  if (route === 'baoyan' && careerEndings.includes(id) && !gradEndings.includes(id)) errs.push(`[${cfg.majorId}/${cfg.year}/${cfg.route}] final route baoyan got job ending ${id}`)
   // 学术之星只属于真正拿到推免资格的保研路线
   if (id === 'end_academic' && !(r.state.route === 'baoyan' && by.qualified)) {
     errs.push(`[${cfg.majorId}/${cfg.year}/${cfg.route}] end_academic without qualified baoyan (route=${r.state.route})`)
@@ -1051,7 +1087,7 @@ console.log(`属性满值采样: ${attr100}/${attrSamples} = ${(attr100 / attrSa
 console.log(`坏结局（退学/休学/延毕）: ${badEndings}/${totalRuns} = ${(badEndings / totalRuns * 100).toFixed(1)}%`)
 console.log('结局分布:')
 for (const [id, n] of Object.entries(endingCount).sort((a, b) => b[1] - a[1])) console.log(`  ${id}: ${n} (${(n / totalRuns * 100).toFixed(1)}%)`)
-console.log('路线 → 结局（前 6）:')
+console.log('最终路线 → 结局（前 6）:')
 for (const r of ROUTES) {
   const m = routeEnding[r] || {}
   const top = Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => `${id}:${n}`).join('  ')
