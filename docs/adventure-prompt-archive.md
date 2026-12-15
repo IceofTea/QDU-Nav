@@ -252,7 +252,7 @@ ses_db4cfbc9dffeC8HDVL1NK4d1MC继承这个session的记忆和上下文，确保�
 | 要求 | 落地 | 验证 |
 | --- | --- | --- |
 | 未达标项清零 | 数据层多轮选项再平衡与审计修复；月末回落 social / mind 改为 55 起三档；推免学业 80+ / 综测均值 71+；考研线本校 312 / 外校 326、录取线 70 / 73；结局路线强联动（chill / give_up 不出职业或升学、job 不出升学、baoyan 未合格不出保研、考研未上岸不落就业）；9 组重复主题事件移除 / 互斥；`eventSeenKey` 周期事件按学年一次；快讯池 45 → 63 条 | 审计 356 事件 / 918 选项 / 57 结局，0 严重 0 建议；全量 756 局错误 / 重复 0、满值 0.02%（仅焦虑）、最终路线-结局 0 违规、推免 68/126（54.0%）、四六级 66.7% / 44.6%、考研过线 64.4% / 复试录取 53.7%、社交月 4188 次缺失 0 |
-| 修复 nav deploy | `DetailGame.vue` 模板中 `SABC 级 · ` 被 `audit-refs` 当作变量引用；`TRAVEL_TIERS` 增加 `short` 字段（必去 / 推荐 / 顺路 / 避雷），模板改用 `short`，`label` 保留 | `node scripts/audit-refs.mjs` → 0 错误 / 0 警告；`npm run build` 成功；`e2e-integrity.mjs` pass=17 fail=0；推送后查看 GitHub Actions deploy 结果 |
+| 修复 nav deploy | `DetailGame.vue` 模板中 `SABC 级 · ` 被 `audit-refs` 当作变量引用；`TRAVEL_TIERS` 增加 `short` 字段（必去 / 推荐 / 顺路 / 避雷），模板改用 `short`，`label` 保留 | `node scripts/audit-refs.mjs` → 0 错误 / 0 警告；`npm run build` 成功；`e2e-integrity.mjs` pass=17 fail=0；GitHub Actions deploy（run 49589010870）success，build + deploy 两个 job 均通过 |
 | 归档到贴吧应用目录 | `QDU-Tieba-Miniapps/qdu-adventure/docs/` 新增提示词归档、需求归档、设计理念、优化思路与索引 `README.md`（同步自 `QDU-Nav/docs/`，唯一源仍在 QDU-Nav） | 目录文件与 QDU-Nav 源一致 |
 | 全链路验证 | `npm run build:tieba` 更新贴吧产物；`node shared/verify.mjs` 校验通过；Playwright 三宽度与贴吧 file:// 冒烟 | 贴吧单文件 920.7 KB（942,765 字节，≤ 1 MB），0 pageerror、0 横向溢出 |
 

@@ -108,7 +108,7 @@
 - [x] 全部结局定义有 `desc/hint/ai`，结局总数在首页/图鉴一致（57 完整版 + 12 简单版 = 69）
 - [x] `node scripts/audit-adventure.mjs` 严重 0；全流程 0 pageerror；320/390px 无横向溢出；贴吧单文件 ≤ 1 MB
 - [x] 最终路线-结局强联动：慢生活 / 随波逐流不出职业 / 升学；就业不出升学；保研未合格不出保研；考研未上岸不出职业（全量 756 局 0 违规）
-- [x] 本地部署门禁：`audit-refs.mjs` 0 错误 0 警告（修复 `DetailGame.vue` SABC 误报）；`npm run build` 成功；`e2e-integrity.mjs` pass=17 fail=0
+- [x] 部署门禁：`audit-refs.mjs` 0 错误 0 警告（修复 `DetailGame.vue` SABC 误报）；`npm run build` 成功；`e2e-integrity.mjs` pass=17 fail=0；GitHub Actions deploy run 49589010870 成功（build + deploy 两个 job 均通过）
 - [x] 文档（requirements / optimization / 本文件 / 提示词归档 / README / 上传指南）同步更新，并在贴吧应用 `qdu-adventure/docs/` 建立归档副本
 
 ## 六、本轮验收记录（2026-12-16 修正轮复验）
