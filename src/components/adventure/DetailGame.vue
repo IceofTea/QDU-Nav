@@ -1,17 +1,10 @@
 <!-- @模块：src/components/adventure/DetailGame.vue —— 青大模拟器 -->
 <script setup>
 /**
- * 青大模拟器：8–10 学期 / 14 专业 / 默认青大版 + 2018–2025 九个入学年级 / 295 事件 / 58 个完整版结局 + 12 个简单版结局。
- * - 与简单版存档完全独立，随时可切回简单版
- * - 自动保存 + 手动存档槽；结局册合并简单版计算解锁进度
- * - 2022 年 12 月提前放假 / 2023 年 2 月推迟期末真实时间线
- * - 挂科 / 绩点预警 / 补考随机事件，属性条实时标注结局线
- * - 临床医学五年制 10 学期；计算机 ChatGPT / AI Agent 真实时间线；贴吧线按开局选择分支
- * - 玩法导览 + 毕业典礼 1/3 抽票 / 买票 / 卖票（不触发错误结局）
- * - 结局页七轴雷达图 + 称号 + 四年侧写；延长路线每阶段可继续或就此结局
- * - 修改器阈值：累计 6 个结局解锁，12 个显示提示，20 个解锁普通结局，30 个全解锁
- * - 家教试讲：4 道高中数学选择题，正确率决定工资与心态 / 体力
- * - 秋招 / 春招专业面：按专业抽 4 道基础题，正确率决定签约金与面试评价
+ * 青大模拟器（v3 重构）
+ * - 配置页只选性别 / 入学年级 / 家乡；专业、生活费、贷款、新生群、暑假安排、开学准备都在「高考后暑假」完成
+ * - 月度经济 + 属性边际递减 + 月末自然回落；期末 / 综测 / 奖学金 / 补考重修 / 四六级 / 驾照 / 考研推免考公全部状态化
+ * - 事件默认一次性（state.seen）；机制事件由状态驱动；路线在大三下锁定，结局与去向强联动
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import {
@@ -25,8 +18,13 @@ import {
   MONTHS_PER_TERM, licenseStepFor, MONTH_LABELS,
   ECONOMY, TERM_SCHOLARSHIPS, YEAR_SCHOLARSHIPS,
   startupBonusFor, dormFeeFor, loanArrivalFor, semesterCompAfter, compBreakdown,
-  examScoreFor, examRankFor
+  examScoreFor, examRankFor, licenseMaxBatch, licenseRemaining, isHomeClassTerm
 } from '../../data/adventureMonths.js'
+import {
+  OPENING_CASH, ALLOWANCE_TIERS, NEWBIE_GROUP_OPTIONS, SUMMER_PLANS, PREP_OPTIONS,
+  MAJOR_ADMISSION_LINES, admissionLineOf, rollGaokaoScore, resolveAdmission, admissionJoke,
+  GAOKAO_REACTIONS
+} from '../../data/adventureStartup.js'
 import {
   DETAIL_ENDINGS, DETAIL_ENDING_GROUPS, DETAIL_EGG_TITLES,
   detailEndingById, resolveDetailEnding, DETAIL_EXTENDED_ROUTES, resolveExtendedEnding,
@@ -42,18 +40,19 @@ import { ADV_ENDINGS } from '../../data/adventure.js'
 import { drawTutorQuiz } from '../../data/adventureTutorQuiz.js'
 import { drawInterviewQuiz } from '../../data/adventureInterviewQuiz.js'
 import {
-  TRAVEL_SPOTS, TRAVEL_GROUPS, travelSpotById, travelGroupById, drawTravelSpots, travelCompletion
+  TRAVEL_SPOTS, TRAVEL_GROUPS, TRAVEL_TIERS, travelSpotById, travelGroupById,
+  drawTravelSpots, travelCompletion, travelProgress, revisitEffects
 } from '../../data/adventureTravelSpots.js'
 import {
   HOMETOWNS, hometownById, hometownFare, campusOf,
-  CET_FEE, CET_TRANSPORT, CET_SEAT_RATE,
-  cetLevelLabel, rollCetScore, cetPassed, cet6Locked, cetSummary,
-  resolveCareerOutcome, routeLabel, inferRoute
+  CET_FEE, CET_TRANSPORT, CET_SEAT_RATE, CET_PASS,
+  cetLevelLabel, rollCetScore, cetPassed, cet6Locked, cetSummary, cetEstimate, cetIsRetake,
+  resolveCareerOutcome, routeLabel, inferRoute, evaluateBaoyan, rollKaoyanResult,
+  rollKaoyanRetest, kaoyanLineFor, rollCivilExam, kaoyanPrepScore
 } from '../../data/adventureCareer.js'
 
 const props = defineProps({
   backLabel: { type: String, default: '回简单版' },
-  // 贴吧版没有简单版：分母只算完整版结局，也不合并简单版结局册
   standalone: { type: Boolean, default: false }
 })
 const emit = defineEmits(['back'])
@@ -73,6 +72,18 @@ const META_KEY = 'qdu_adv_detail_meta_v1'
 const CLASSIC_KEY = 'qdu_adv_endings_v1'
 const TOTAL_ENDINGS = computed(() => ADV_ENDINGS.length + DETAIL_ENDINGS.length)
 
+const STARTUP_STEPS = [
+  { id: 'score', label: '查分', emoji: '📝' },
+  { id: 'prefs', label: '填志愿', emoji: '🎓' },
+  { id: 'admission', label: '录取', emoji: '📨' },
+  { id: 'allowance', label: '生活费', emoji: '💰' },
+  { id: 'loan', label: '助学贷款', emoji: '🏦' },
+  { id: 'group', label: '新生群', emoji: '💬' },
+  { id: 'summer', label: '暑假安排', emoji: '🏖️' },
+  { id: 'license', label: '驾照', emoji: '🚗' },
+  { id: 'prep', label: '开学准备', emoji: '🎒' }
+]
+
 const MOD_FLAGS = [
   { flag: 'research', label: '科研经历' },
   { flag: 'intern_bigco', label: '大厂实习' },
@@ -83,7 +94,6 @@ const MOD_FLAGS = [
   { flag: 'gongkao_home', label: '考公' },
   { flag: 'startup_seed', label: '创业种子' },
   { flag: 'media_creator', label: '自媒体' },
-  { flag: 'love', label: '恋爱' },
   { flag: 'army', label: '参军' },
   { flag: 'volunteer_teach', label: '支教' },
   { flag: 'duck_friend', label: '剑湖鸭王' },
@@ -119,6 +129,25 @@ const MOD_FLAGS = [
   { flag: 'textile_civil', label: '纺织考公' }
 ]
 
+const ATTR_LABELS = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能', experience: '阅历', anxiety: '焦虑' }
+
+const COURSE_NAMES = {
+  cs: ['高等数学', '数据结构与算法'],
+  clinical: ['系统解剖学', '生理学'],
+  textile: ['纺织材料学', '工程力学'],
+  auto: ['电路原理', '自动控制原理'],
+  law: ['民法总论', '刑法分论'],
+  econ: ['微观经济学', '计量经济学'],
+  chinese: ['中国古代文学', '现代汉语'],
+  english: ['综合英语', '英汉翻译'],
+  math: ['数学分析', '高等代数'],
+  material: ['材料科学基础', '物理化学'],
+  pharm: ['药物化学', '药理学'],
+  electrical: ['电路', '电机学'],
+  edu: ['教育学原理', '儿童发展心理学'],
+  music: ['和声学', '中外音乐史']
+}
+
 function clamp(n, min, max) {
   return Math.max(min, Math.min(max, Number(n) || 0))
 }
@@ -129,6 +158,30 @@ function newAttrs(major) {
   return a
 }
 
+function defaultStartup(year = 0) {
+  return {
+    step: 'score',
+    date: Number(year) === 2020 ? '7 月 10 日' : '6 月 10 日',
+    score: 0,
+    scoreRolled: false,
+    scoreReaction: '',
+    prefs: [],
+    obeyAdjust: true,
+    admission: null,
+    allowanceTier: 'normal',
+    loan: false,
+    group: null,
+    groupNote: '',
+    summerPlan: null,
+    summerNote: '',
+    license: null,
+    licenseNote: '',
+    prep: null,
+    prepNote: '',
+    flash: ''
+  }
+}
+
 function defaultGraduation() {
   return {
     active: false,
@@ -137,13 +190,45 @@ function defaultGraduation() {
     result: '',
     title: '',
     detail: '',
-    risk: false
+    risk: false,
+    drawDone: false,
+    drawJoin: false,
+    won: null,
+    followDone: false,
+    follow: ''
   }
+}
+
+function defaultCet() {
+  return {
+    cet4: 0, cet6: 0, cet4PassStage: 0, cet6PassStage: 0, attempts: 0,
+    signupStage: 0, pending: [], lastReveal: null
+  }
+}
+
+function defaultBaoyan() {
+  return { done: false, qualified: false, target: '', tier: '', reasons: [], score: 0, fallbackDone: false, fallback: '' }
+}
+
+function defaultKaoyan() {
+  return {
+    examTaken: false, scoreReady: false, result: null, retestDone: false,
+    admitted: false, adjusted: false, adjustDone: false, quit: false, second: false,
+    retest: null, fallback: '', adjustNote: ''
+  }
+}
+
+function defaultCivil() {
+  return { done: false, mode: '', passed: false, skipped: false, chance: 0, note: '' }
+}
+
+function defaultJob() {
+  return { offer: false, company: '', source: '', salary: 0 }
 }
 
 function defaultState() {
   return {
-    version: 2,
+    version: 3,
     phase: 'config',
     majorId: 'cs',
     year: 0,
@@ -152,15 +237,18 @@ function defaultState() {
     month: 1,
     absMonth: 1,
     attrs: { study: 40, social: 40, body: 40, mind: 50, skill: 40, experience: 10, anxiety: 20 },
-    money: 1500,
+    money: OPENING_CASH,
     research: 0,
     flags: [],
     seen: [],
     log: [],
     ledger: [],
     monthStartAttrs: null,
-    monthStartMoney: 1500,
+    monthStartMoney: OPENING_CASH,
     budgetNote: '',
+    restNote: '',
+    monthSettleNotes: [],
+    monthSettledFor: null,
     queue: [],
     currentIndex: 0,
     resultNote: '',
@@ -171,38 +259,55 @@ function defaultState() {
     dormPlan: 'normal',
     dormMood: 70,
     familyScore: 60,
-    partner: false,
-    partnerAt: 3 + Math.floor(Math.random() * 26),
     gradPhoto: null,
     takeoutVigilance: 0,
     lastBudget: '',
     cookMonths: 0,
     cookSaved: 0,
-    cet: { cet4: 0, cet6: 0, cet4PassStage: 0, cet6PassStage: 0, attempts: 0 },
+    cet: defaultCet(),
     cetPicker: null,
     travelSpots: [],
     travelPick: null,
     lotteryBuys: 0,
     lotteryWins: 0,
     lotteryBest: 0,
+    partyCount: 0,
+    lotteryPointer: 0,
     endingId: '',
     graduation: defaultGraduation(),
     extendedRoute: '',
     extendedStage: 0,
     extendedLog: [],
-    license: { step: 0, passed: false, fails: 0 },
+    license: { step: 0, passed: false, fails: 0, enrolled: false, fundedBy: '' },
     loan: false,
     loanDebt: 0,
+    allowanceTier: 'normal',
+    startup: defaultStartup(),
+    completedStartup: false,
     comprehensive: 40,
     volunteerHours: 0,
     scholarships: [],
     termScholarship: null,
     yearScholarship: null,
+    scholarshipReason: '',
+    yearScholarshipReason: '',
     termExam: null,
+    compBreakdown: null,
+    compHistory: [],
     lastVolunteer: 0,
     rewardsSettled: false,
     dormCookMonths: 0,
     dormRaids: 0,
+    makeupPending: [],
+    unresolvedFailed: 0,
+    retakeCount: 0,
+    termFailed: 0,
+    examNoise: 0,
+    attendance: 75,
+    baoyan: defaultBaoyan(),
+    kaoyan: defaultKaoyan(),
+    civil: defaultCivil(),
+    job: defaultJob(),
     started: false,
     modUsed: false
   }
@@ -224,54 +329,84 @@ function loadMeta() {
   }
 }
 
-function loadState() {
+function routeFromFlags(flags) {
+  const has = (x) => (flags || []).includes(x)
+  if (has('route_baoyan')) return 'baoyan'
+  if (has('route_kaoyan_self')) return 'kaoyan_self'
+  if (has('route_kaoyan_out')) return 'kaoyan_out'
+  if (has('give_up')) return 'give_up'
+  if (has('route_chill')) return 'chill'
+  if (has('route_job')) return 'job'
+  return ''
+}
+
+function normalizeState(saved) {
   const base = defaultState()
-  const saved = getJson(STATE_KEY, null)
   if (!saved || typeof saved !== 'object') return base
-  // v1 是按学期推进的旧存档，无法精确映射到月度时间线；只保留图鉴，进度从头开始。
-  if (Number(saved.version) < 2) return base
-  return {
-    ...base,
-    ...saved,
-    attrs: { ...base.attrs, ...(saved.attrs || {}) },
-    flags: Array.isArray(saved.flags) ? saved.flags : [],
-    seen: Array.isArray(saved.seen) ? saved.seen : [],
-    log: Array.isArray(saved.log) ? saved.log : [],
-    queue: Array.isArray(saved.queue) ? saved.queue : [],
-    graduation: { ...defaultGraduation(), ...(saved.graduation || {}) },
-    license: { step: 0, passed: false, fails: 0, ...(saved.license || {}) },
-    ledger: Array.isArray(saved.ledger) ? saved.ledger : [],
-    month: Math.min(MONTHS_PER_TERM, Math.max(1, Number(saved.month) || 1)),
-    absMonth: Number(saved.absMonth) || ((Number(saved.stage) || 1) - 1) * MONTHS_PER_TERM + (Math.min(MONTHS_PER_TERM, Math.max(1, Number(saved.month) || 1))),
-    monthStartAttrs: saved.monthStartAttrs || null,
-    monthStartMoney: saved.monthStartMoney == null ? Number(saved.money) || 0 : Number(saved.monthStartMoney),
-    extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : [],
-    scholarships: Array.isArray(saved.scholarships) ? saved.scholarships : [],
-    quiz: saved.quiz && Array.isArray(saved.quiz.questions) && saved.quiz.questions.length ? saved.quiz : null,
-    hometown: typeof saved.hometown === 'string' ? saved.hometown : 'default',
-    route: typeof saved.route === 'string' ? saved.route : '',
-    dormPlan: saved.dormPlan || 'normal',
-    dormMood: saved.dormMood == null ? 70 : Math.max(0, Math.min(100, Number(saved.dormMood) || 0)),
-    familyScore: saved.familyScore == null ? 60 : Math.max(0, Math.min(100, Number(saved.familyScore) || 0)),
-    partner: !!saved.partner,
-    partnerAt: saved.partnerAt == null ? 3 + Math.floor(Math.random() * 26) : Number(saved.partnerAt),
-    gradPhoto: saved.gradPhoto && typeof saved.gradPhoto === 'object' ? saved.gradPhoto : null,
-    takeoutVigilance: Math.max(0, Number(saved.takeoutVigilance) || 0),
-    lastBudget: typeof saved.lastBudget === 'string' ? saved.lastBudget : '',
-    cookMonths: Math.max(0, Number(saved.cookMonths) || 0),
-    cookSaved: Math.max(0, Number(saved.cookSaved) || 0),
-    cet: { ...base.cet, ...(saved.cet && typeof saved.cet === 'object' ? saved.cet : {}) },
-    cetPicker: saved.cetPicker && typeof saved.cetPicker === 'object' ? saved.cetPicker : null,
-    travelSpots: Array.isArray(saved.travelSpots) ? saved.travelSpots.filter((x) => travelSpotById(x)) : [],
-    travelPick: saved.travelPick && typeof saved.travelPick === 'object' ? saved.travelPick : null,
-    lotteryBuys: Math.max(0, Number(saved.lotteryBuys) || 0),
-    lotteryWins: Math.max(0, Number(saved.lotteryWins) || 0),
-    lotteryBest: Math.max(0, Number(saved.lotteryBest) || 0),
-    loan: !!saved.loan,
-    loanDebt: Number(saved.loanDebt) || 0,
-    comprehensive: Number(saved.comprehensive) || 40,
-    volunteerHours: Number(saved.volunteerHours ?? saved.termVolunteer) || 0
-  }
+  const version = Number(saved.version) || 0
+  if (version < 2) return base
+  const out = { ...base, ...saved }
+  out.version = 3
+  out.attrs = { ...base.attrs, ...(saved.attrs || {}) }
+  out.flags = (Array.isArray(saved.flags) ? saved.flags : []).filter((x) => x !== 'love')
+  delete out.partner
+  delete out.partnerAt
+  out.seen = Array.isArray(saved.seen) ? saved.seen : []
+  out.log = Array.isArray(saved.log) ? saved.log : []
+  out.queue = Array.isArray(saved.queue) ? saved.queue.filter((id) => eventById(id)) : []
+  out.ledger = Array.isArray(saved.ledger) ? saved.ledger : []
+  out.startup = { ...defaultStartup(saved.year), ...(saved.startup && typeof saved.startup === 'object' ? saved.startup : {}) }
+  out.startup.date = Number(saved.year) === 2020 ? '7 月 10 日' : '6 月 10 日'
+  out.graduation = { ...defaultGraduation(), ...(saved.graduation && typeof saved.graduation === 'object' ? saved.graduation : {}) }
+  if (saved.phase === 'graduation') out.phase = 'ending'
+  out.phase = out.phase === 'graduation' ? 'ending' : out.phase
+  out.license = { ...base.license, ...(saved.license && typeof saved.license === 'object' ? saved.license : {}) }
+  if ((out.flags || []).includes('license_enrolled')) out.license.enrolled = true
+  if (out.license.passed) out.license.step = 4
+  out.cet = { ...defaultCet(), ...(saved.cet && typeof saved.cet === 'object' ? saved.cet : {}) }
+  out.cet.pending = Array.isArray(saved.cet?.pending) ? saved.cet.pending.filter((x) => x && x.level) : []
+  out.cetPicker = saved.cetPicker && Array.isArray(saved.cetPicker.levels) && saved.cetPicker.levels.length ? saved.cetPicker : null
+  out.baoyan = { ...defaultBaoyan(), ...(saved.baoyan && typeof saved.baoyan === 'object' ? saved.baoyan : {}) }
+  out.kaoyan = { ...defaultKaoyan(), ...(saved.kaoyan && typeof saved.kaoyan === 'object' ? saved.kaoyan : {}) }
+  out.civil = { ...defaultCivil(), ...(saved.civil && typeof saved.civil === 'object' ? saved.civil : {}) }
+  out.job = { ...defaultJob(), ...(saved.job && typeof saved.job === 'object' ? saved.job : {}) }
+  out.makeupPending = Array.isArray(saved.makeupPending) ? saved.makeupPending : []
+  out.monthSettleNotes = Array.isArray(saved.monthSettleNotes) ? saved.monthSettleNotes : []
+  out.scholarships = Array.isArray(saved.scholarships) ? saved.scholarships : []
+  out.travelSpots = Array.isArray(saved.travelSpots) ? saved.travelSpots.filter((x) => travelSpotById(x)) : []
+  out.travelPick = saved.travelPick && typeof saved.travelPick === 'object' ? { eventId: saved.travelPick.eventId, choiceIndex: saved.travelPick.choiceIndex } : null
+  out.quiz = saved.quiz && Array.isArray(saved.quiz.questions) && saved.quiz.questions.length ? saved.quiz : null
+  out.hometown = typeof saved.hometown === 'string' ? saved.hometown : 'default'
+  out.route = typeof saved.route === 'string' && saved.route ? saved.route : routeFromFlags(out.flags)
+  out.dormPlan = saved.dormPlan || 'normal'
+  out.dormMood = saved.dormMood == null ? 70 : clamp(saved.dormMood, 0, 100)
+  out.familyScore = saved.familyScore == null ? 60 : clamp(saved.familyScore, 0, 100)
+  out.cookMonths = Math.max(0, Number(saved.cookMonths) || 0)
+  out.cookSaved = Math.max(0, Number(saved.cookSaved) || 0)
+  out.lotteryBuys = Math.max(0, Number(saved.lotteryBuys) || 0)
+  out.lotteryWins = Math.max(0, Number(saved.lotteryWins) || 0)
+  out.lotteryBest = Math.max(0, Number(saved.lotteryBest) || 0)
+  out.partyCount = Math.max(0, Number(saved.partyCount) || 0)
+  out.lotteryPointer = Math.max(0, Number(saved.lotteryPointer) || 0)
+  out.loan = !!saved.loan
+  out.loanDebt = Number(saved.loanDebt) || 0
+  out.allowanceTier = ECONOMY.allowanceTiers[saved.allowanceTier] ? saved.allowanceTier : (ECONOMY.allowanceTiers[out.startup.allowanceTier] ? out.startup.allowanceTier : 'normal')
+  if (out.phase === 'config' && saved.started) out.phase = saved.phase
+  const safeMonth = monthMeta({ ...out, month: 1 })
+  out.month = Math.min(safeMonth.maxMonth, Math.max(1, Number(saved.month) || 1))
+  out.absMonth = Number(saved.absMonth) || (((Number(saved.stage) || 1) - 1) * MONTHS_PER_TERM + out.month)
+  out.monthStartAttrs = saved.monthStartAttrs || null
+  out.monthStartMoney = saved.monthStartMoney == null ? Number(saved.money) || 0 : Number(saved.monthStartMoney)
+  out.extendedLog = Array.isArray(saved.extendedLog) ? saved.extendedLog : []
+  out.gradPhoto = saved.gradPhoto && typeof saved.gradPhoto === 'object' ? saved.gradPhoto : null
+  out.comprehensive = Number(saved.comprehensive) || 0
+  out.compHistory = Array.isArray(saved.compHistory) ? saved.compHistory.map(Number).filter((x) => Number.isFinite(x) && x > 0) : []
+  out.volunteerHours = Number(saved.volunteerHours ?? saved.termVolunteer) || 0
+  return out
+}
+
+function loadState() {
+  return normalizeState(getJson(STATE_KEY, null))
 }
 
 const state = ref(loadState())
@@ -281,7 +416,7 @@ const classicEndings = ref(Array.isArray(getJson(CLASSIC_KEY, [])) ? getJson(CLA
 const selectedMajor = ref(state.value.majorId || 'cs')
 const selectedYear = ref(state.value.year == null ? 0 : state.value.year)
 const selectedGender = ref(state.value.gender || 'male')
-const selectedLoan = ref(!!state.value.loan)
+const selectedLoan = ref(false)
 const selectedHometown = ref(state.value.hometown || 'default')
 const showLaiwu = ref(false)
 const showTravel = ref(false)
@@ -318,22 +453,61 @@ const year = computed(() => yearById(state.value.year))
 const stages = computed(() => stagesForMajor(state.value.majorId))
 const totalStages = computed(() => totalStagesFor(state.value.majorId))
 const stageCfg = computed(() => stages.value[state.value.stage - 1] || stages.value[0])
+const startup = computed(() => state.value.startup || defaultStartup(state.value.year))
+const startupStepIndex = computed(() => Math.max(0, STARTUP_STEPS.findIndex((s) => s.id === startup.value.step)))
+const startupStepInfo = computed(() => STARTUP_STEPS[startupStepIndex.value] || STARTUP_STEPS[0])
+const startupDateLabel = computed(() => Number(state.value.year) === 2020 ? '7 月 10 日' : '6 月 10 日')
+const startupScore = computed(() => Number(startup.value.score) || 0)
+const startupAdmission = computed(() => startup.value.admission || null)
+const startupLoan = computed(() => !!startup.value.loan)
+const startupTier = computed(() => ALLOWANCE_TIERS.find((t) => t.id === startup.value.allowanceTier) || ALLOWANCE_TIERS[1])
+
+const monthInfo = computed(() => monthMeta(state.value))
+const totalMonthCount = computed(() => totalMonthsFor(totalStages.value))
+const maxMonth = computed(() => monthInfo.value.maxMonth)
+
+function monthLabelFor(stage, month) {
+  const st = Number(stage) || 1
+  const m = Number(month) || 1
+  if (st >= totalStages.value && st % 2 === 0) {
+    return ['3 月', '4 月', '5 月', '6 月 · 毕业'][Math.max(0, Math.min(3, m - 1))]
+  }
+  const labels = st % 2 === 1 ? MONTH_LABELS.fall : MONTH_LABELS.spring
+  return labels[m - 1] || (m + ' 月')
+}
+const termMonths = computed(() => Array.from({ length: maxMonth.value }, (_, i) => i + 1))
+const termMonthLabels = computed(() => termMonths.value.map((m) => monthLabelFor(state.value.stage, m)))
+
+function calendarDateOf(state) {
+  const y = Number(state?.year) || 0
+  const stage = Number(state?.stage) || 1
+  const month = Number(state?.month) || 1
+  const meta = monthMeta(state)
+  if (!y) return { year: 0, month: 0, label: '' }
+  if (meta.isVacation) {
+    if (meta.isWinter) return { year: y + Math.ceil(stage / 2), month: 1, label: (y + Math.ceil(stage / 2)) + ' 年 1 月 · 寒假' }
+    return { year: y + stage / 2, month: 7, label: (y + stage / 2) + ' 年 7 月 · 暑假' }
+  }
+  const fall = stage % 2 === 1
+  const m = fall ? 8 + month : month + 2
+  return { year: y + Math.floor(stage / 2), month: m, label: (y + Math.floor(stage / 2)) + ' 年 ' + m + ' 月' }
+}
+const termLabel = computed(() => {
+  const base = state.value.stage % 2 === 1 ? '秋季学期' : '春季学期'
+  const cd = calendarDateOf(state.value)
+  if (!cd.year) return base + ' · ' + monthInfo.value.label
+  return cd.label + (isHomeClassTerm(state.value) ? ' · 居家网课' : '') + ' · ' + stageCfg.value.label
+})
+
 const progress = computed(() => {
-  const total = totalStages.value * MONTHS_PER_TERM
+  const total = totalMonthCount.value || 1
   const inner = state.value.queue.length
     ? Math.min(1, (state.value.currentIndex + (state.value.resultNote ? 0.5 : 0)) / state.value.queue.length)
-    : (phase.value === 'month' ? 1 : 0)
-  const abs = (state.value.stage - 1) * MONTHS_PER_TERM + (state.value.month || 1) - 1
-  return Math.min(100, Math.round(((abs + inner) / total) * 100))
+    : (['month', 'review'].includes(phase.value) ? 1 : 0)
+  const abs = Math.max(1, Number(state.value.absMonth) || 1)
+  return Math.min(100, Math.round((((abs - 1) + inner) / total) * 100))
 })
-const monthInfo = computed(() => monthMeta(state.value))
-const termLabel = computed(() => {
-  const y = Number(state.value.year) || 0
-  if (!y) {
-    return (state.value.stage % 2 === 1 ? '秋季学期' : '春季学期') + ' · ' + monthInfo.value.label
-  }
-  return (y + Math.floor(state.value.stage / 2)) + ' 年 ' + (state.value.stage % 2 === 1 ? '秋' : '春') + ' · ' + monthInfo.value.label
-})
+
 const currentEvent = computed(() => eventById(state.value.queue[state.value.currentIndex]))
 const quizQuestion = computed(() => {
   const q = state.value.quiz
@@ -366,9 +540,9 @@ const lifetimePlanNet = computed(() => (state.value.ledger || []).reduce((s, l) 
 const lifetimeEventNet = computed(() => (state.value.log || []).reduce((s, l) => s + (Number(l.money) || 0), 0))
 const lifetimeScholarship = computed(() => (state.value.scholarships || []).reduce((s, x) => s + (Number(x.amount) || 0), 0))
 const lifetimeLoanIn = computed(() => (state.value.ledger || []).reduce((s, l) => s + (Number(l.loanIn) || 0), 0))
-const familyTuition = computed(() => Math.ceil(totalStages.value / 2) * ECONOMY.tuition)
-const lifetimeFamily = computed(() => 1500 + (state.value.ledger || []).reduce((s, l) => s + (Number(l.allowance) || 0) + (Number(l.startup) || 0) + (Number(l.income) || 0), 0))
-const lifetimeSpend = computed(() => (state.value.ledger || []).reduce((s, l) => s + (Number(l.tuition) || 0) + (Number(l.dorm) || 0) + (Number(l.fixed) || 0) + (Number(l.spend) || 0), 0))
+const familyTuition = computed(() => Math.ceil(totalStages.value / 2) * (ECONOMY.tuition + ECONOMY.dormFee))
+const lifetimeFamily = computed(() => OPENING_CASH + (state.value.ledger || []).reduce((s, l) => s + (Number(l.allowance) || 0) + (Number(l.startup) || 0) + (Number(l.income) || 0), 0))
+const lifetimeSpend = computed(() => (state.value.ledger || []).reduce((s, l) => s + (Number(l.tuition) || 0) + (Number(l.dorm) || 0) + (Number(l.fixed) || 0) + (Number(l.spend) || 0) + (Number(l.misc) || 0), 0))
 const toughestMonth = computed(() => {
   const list = (state.value.ledger || []).map((l) => {
     const log = (state.value.log || []).filter((x) => x.stage === l.stage && (x.month || 1) === l.month)
@@ -404,8 +578,9 @@ const pendingChips = computed(() => {
   if (p.research) out.push({ k: 'research', label: '科研', icon: '🔬', value: p.research, tone: 'up' })
   if (p.comp) out.push({ k: 'comp', label: '综测', icon: '🧮', value: p.comp, tone: 'up' })
   if (p.vol) out.push({ k: 'vol', label: '志愿', icon: '🕒', value: p.vol, tone: 'up', text: '+' + p.vol + ' 小时' })
-  if (p.licensePass) out.push({ k: 'license', label: '驾照通过', icon: '🚗', value: 1, tone: 'up', text: '通过' })
-  if (p.licenseFail) out.push({ k: 'licenseFail', label: '驾照挂科', icon: '🚗', value: -1, tone: 'down', text: '挂科' })
+  if (Array.isArray(p.extra)) {
+    for (const x of p.extra) out.push(x)
+  }
   return out
 })
 const eventResultTone = computed(() => {
@@ -417,45 +592,42 @@ const eventResultTone = computed(() => {
   if (up > down) return 'tone-good'
   return 'tone-neutral'
 })
+
 const monthPlan = computed(() => budgetPlansFor(state.value))
-const budgetNow = computed(() => DETAIL_ATTRS
-  .map((a) => ({ ...a, value: Number(state.value.attrs?.[a.k]) || 0 })))
+const budgetNow = computed(() => DETAIL_ATTRS.map((a) => ({ ...a, value: Number(state.value.attrs?.[a.k]) || 0 })))
 const monthAllowance = computed(() => allowanceFor(state.value))
 const monthFixed = computed(() => fixedCostFor(state.value))
 const budgetExtra = computed(() => {
-  const startup = startupBonusFor(state.value)
-  const loanIn = state.value.loan && Number(state.value.month) === 1 && Number(state.value.stage) % 2 === 1 ? ECONOMY.loanPerYear : 0
-  const tuition = loanIn ? ECONOMY.tuition : 0
-  const dorm = loanIn ? ECONOMY.dormFee : dormFeeFor(state.value)
-  return { startup, loanIn, tuition, dorm }
+  const s = state.value
+  const loanMonth = Number(s.stage) % 2 === 1 && Number(s.month) === 1 && !monthInfo.value.isVacation && !monthInfo.value.isFinalTerm
+  const loan = !!s.loan && loanMonth
+  return {
+    startup: startupBonusFor(s),
+    loanIn: loan ? ECONOMY.loanPerYear : 0,
+    tuition: loan ? ECONOMY.tuition : 0,
+    dorm: loan ? ECONOMY.dormFee : 0
+  }
 })
 const monthAvailable = computed(() => monthAllowance.value - monthFixed.value + budgetExtra.value.startup + budgetExtra.value.loanIn - budgetExtra.value.tuition - budgetExtra.value.dorm)
-const totalMonthCount = computed(() => totalMonthsFor(totalStages.value))
-const termMonths = computed(() => Array.from({ length: MONTHS_PER_TERM }, (_, i) => i + 1))
-const termMonthLabels = computed(() => (state.value.stage % 2 === 1 ? MONTH_LABELS.fall : MONTH_LABELS.spring))
+const nextMonthInfo = computed(() => {
+  const atTermEnd = Number(state.value.month) >= maxMonth.value
+  const nextStage = Number(state.value.stage) + 1
+  if (atTermEnd && nextStage > totalStages.value) return { month: maxMonth.value, stage: state.value.stage, label: '毕业结算', end: true }
+  const m = atTermEnd ? 1 : Number(state.value.month) + 1
+  const stage = atTermEnd ? Math.min(totalStages.value, nextStage) : Number(state.value.stage)
+  return { month: m, stage, label: monthLabelFor(stage, m), end: false }
+})
 const nextMonthLabel = computed(() => {
-  if (state.value.month >= MONTHS_PER_TERM) {
-    return state.value.stage >= totalStages.value ? '毕业结算' : '学期总结'
+  if (Number(state.value.month) >= maxMonth.value) {
+    return Number(state.value.stage) >= totalStages.value ? '毕业结算' : '学期总结'
   }
-  const labels = termMonthLabels.value
-  return '进入 ' + (labels[state.value.month] || (state.value.month + 1) + ' 月')
+  return '进入 ' + monthLabelFor(state.value.stage, Number(state.value.month) + 1)
 })
 const monthsLeft = computed(() => Math.max(0, totalMonthCount.value - (monthInfo.value.absMonth || 1)))
-const nextMonthInfo = computed(() => {
-  const atTermEnd = state.value.month >= MONTHS_PER_TERM
-  const nextStage = state.value.stage + 1
-  if (atTermEnd && nextStage > totalStages.value) {
-    return { month: MONTHS_PER_TERM, stage: state.value.stage, label: '毕业结算', end: true }
-  }
-  const m = atTermEnd ? 1 : state.value.month + 1
-  const stage = atTermEnd ? Math.min(totalStages.value, nextStage) : state.value.stage
-  const labels = stage % 2 === 1 ? MONTH_LABELS.fall : MONTH_LABELS.spring
-  return { month: m, stage, label: labels[m - 1], end: false }
-})
 const nextAllowance = computed(() => allowanceFor({ ...state.value, month: nextMonthInfo.value.month, stage: nextMonthInfo.value.stage }))
 const nextFixed = computed(() => fixedCostFor({ ...state.value, month: nextMonthInfo.value.month, stage: nextMonthInfo.value.stage }))
 const monthIncome = computed(() => (Number(currentLedger.value?.allowance) || 0) + (Number(currentLedger.value?.startup) || 0) + (Number(currentLedger.value?.loanIn) || 0) + (Number(currentLedger.value?.income) || 0) + Math.max(0, monthEventMoney.value))
-const monthExpense = computed(() => (Number(currentLedger.value?.tuition) || 0) + (Number(currentLedger.value?.dorm) || 0) + (Number(currentLedger.value?.fixed) || 0) + (Number(currentLedger.value?.spend) || 0) + Math.max(0, -monthEventMoney.value))
+const monthExpense = computed(() => (Number(currentLedger.value?.tuition) || 0) + (Number(currentLedger.value?.dorm) || 0) + (Number(currentLedger.value?.fixed) || 0) + (Number(currentLedger.value?.spend) || 0) + (Number(currentLedger.value?.misc) || 0) + Math.max(0, -monthEventMoney.value))
 const monthIncomeRatio = computed(() => {
   const total = monthIncome.value + monthExpense.value
   return total ? Math.round((monthIncome.value / total) * 100) : 50
@@ -481,8 +653,9 @@ const lastChoice = computed(() => {
 })
 const moneySettleHint = computed(() => {
   const m = Number(state.value.money) || 0
-  if (m < 800) return { tone: 'danger', text: '💸 存款低于 800 元：结束本月时焦虑 +3、心态 -1' }
-  if (m >= 8000) return { tone: 'good', text: '💎 存款充足：结束本月时焦虑 -1' }
+  if (m < 800) return { tone: 'danger', text: '💸 存款低于 800 元：月末焦虑 +3、心态 -1' }
+  if (m >= 12000) return { tone: 'good', text: '💎 存款 ≥ 12000：月末焦虑 -2，但人情往来支出 100 元' }
+  if (m >= 6000) return { tone: 'good', text: '💎 存款 ≥ 6000：月末焦虑 -1' }
   return null
 })
 const licenseLabel = computed(() => {
@@ -494,28 +667,46 @@ const selectedMajorData = computed(() => majorById(selectedMajor.value))
 const selectedYearData = computed(() => yearById(selectedYear.value))
 const hometownData = computed(() => hometownById(selectedHometown.value))
 const currentCampus = computed(() => campusOf(state.value))
-const routeText = computed(() => {
-  const r = state.value.route || inferRoute(state.value.flags)
-  return routeLabel(r)
-})
+const routeText = computed(() => routeLabel(state.value.route || routeFromFlags(state.value.flags)))
 const routeTip = computed(() => {
-  const r = state.value.route || inferRoute(state.value.flags)
-  if (r === 'baoyan') return '保研线：学业 / 科研 / 综测三手抓，但心态低于 40 时先睡一觉，别硬撑。'
-  if (r === 'kaoyan_self' || r === 'kaoyan_out') return '考研线：学业是硬指标，焦虑 80+ 会反噬。每周留半天给操场或海边。'
-  if (r === 'job') return '就业线：技能、实习、面试和四六级是硬通货；普通实习也能换来一份真实的工作。'
-  if (r === 'chill') return '摆烂但快乐：守住及格线，把时间还给自己。普通工作也可以过得很好。'
+  const r = state.value.route || routeFromFlags(state.value.flags)
+  if (r === 'baoyan') return '保研线：学业 / 科研 / 综测三手抓，挂科或未清补考会直接失去推免资格。'
+  if (r === 'kaoyan_self' || r === 'kaoyan_out') return '考研线：初试看学业、准备与状态，寒假出分后还有复试 / 调剂；焦虑 80+ 会反噬。'
+  if (r === 'job') return '就业 / 考公线：技能、实习、面试和四六级是硬通货；选过考公资料还会在毕业学期迎来省考。'
+  if (r === 'chill') return '慢生活：守住及格线，把时间还给自己。普通工作也可以过得很好。'
   if (r === 'give_up') return '随波逐流：学业和心态都在掉。先找回一个最小目标，哪怕只是明天去上课。'
-  return '路线还没定。大三上会有人让你填去向意向表，到时候再选。'
+  return '路线还没定。大三下（6 月）会填去向意向表，选定后除非明确放弃（如放弃考研转秋招），否则不能随意切换。'
 })
 const careerOutcome = computed(() => resolveCareerOutcome(state.value))
 const travelDoneCount = computed(() => new Set(state.value.travelSpots || []).size)
 const travelPercent = computed(() => travelCompletion(state.value.travelSpots))
+const travelProgressInfo = computed(() => travelProgress(state.value.travelSpots))
+const travelTierStats = computed(() => {
+  const owned = new Set(state.value.travelSpots || [])
+  return ['S', 'A', 'B', 'C'].map((t) => {
+    const list = TRAVEL_SPOTS.filter((s) => s.tier === t)
+    return { tier: t, label: (TRAVEL_TIERS[t] || TRAVEL_TIERS.B).label, color: (TRAVEL_TIERS[t] || TRAVEL_TIERS.B).color, done: list.filter((s) => owned.has(s.id)).length, total: list.length }
+  })
+})
 const cetText = computed(() => cetSummary(state.value.cet) || '还没考')
-const cetLockText = computed(() => cet6Locked(state.value) ? '六级刚过，这学期不能刷分' : '')
+const cetLockText = computed(() => cet6Locked(state.value) ? '六级刚过，这学期不能报名，隔一学期可刷分' : '')
+function effectTextFor(e) {
+  const parts = []
+  for (const k of Object.keys(e || {})) {
+    const v = Number(e[k]) || 0
+    if (!v) continue
+    if (k === 'research') parts.push('科研 ' + (v > 0 ? '+' : '') + v)
+    else parts.push((ATTR_LABELS[k] || k) + ' ' + (v > 0 ? '+' : '') + v)
+  }
+  return parts.join(' · ')
+}
 const travelPickSpots = computed(() => {
-  const p = state.value.travelPick
-  if (!p || !Array.isArray(p.spots)) return []
-  return p.spots.map((id) => travelSpotById(id)).filter(Boolean)
+  const owned = new Set(state.value.travelSpots || [])
+  return drawTravelSpots(state.value.travelSpots).map((s) => {
+    const isOwned = owned.has(s.id)
+    const eff = isOwned ? revisitEffects(s.e) : s.e
+    return { ...s, owned: isOwned, tierInfo: TRAVEL_TIERS[s.tier] || TRAVEL_TIERS.B, effects: eff, fxText: effectTextFor(eff) }
+  })
 })
 const travelGroupsView = computed(() => {
   const owned = new Set(state.value.travelSpots || [])
@@ -525,58 +716,50 @@ const travelGroupsView = computed(() => {
       ...g,
       total: spots.length,
       done: spots.filter((s) => owned.has(s.id)).length,
-      spots: spots.map((s) => ({ ...s, owned: owned.has(s.id) }))
+      spots: spots.map((s) => ({ ...s, owned: owned.has(s.id), tierInfo: TRAVEL_TIERS[s.tier] || TRAVEL_TIERS.B }))
     }
   })
 })
+const cetPickerLevel = computed(() => state.value.cetPicker?.levels?.[state.value.cetPicker?.cursor] || 'cet4')
+const cetPickerIsRetake = computed(() => {
+  const lv = cetPickerLevel.value
+  return Number(state.value.cet?.[lv] || 0) >= CET_PASS
+})
+const cetPickerEstimate = computed(() => cetEstimate(state.value, cetPickerLevel.value))
 const cetCampusOptions = computed(() => {
-  const level = state.value.cetPicker?.level || 'cet4'
+  const level = cetPickerLevel.value
   const rates = CET_SEAT_RATE[level] || {}
   return ['浮山', '金家岭'].map((campus) => {
     const here = currentCampus.value === campus
-    return {
-      campus,
-      here,
-      rate: rates[campus] ?? 0.5,
-      transport: here ? 0 : CET_TRANSPORT
-    }
+    return { campus, here, rate: rates[campus] ?? 0.5, transport: here ? 0 : CET_TRANSPORT }
   })
 })
-const hasProgress = computed(() => state.value.started && state.value.queue.length > 0)
+const hasProgress = computed(() => {
+  const s = state.value
+  return s.phase === 'startup' || !!s.started || !!s.completedStartup
+})
 const endingData = computed(() => detailEndingById(state.value.endingId) || detailEndingById('end_ordinary'))
 const eggTitles = computed(() => DETAIL_EGG_TITLES.filter((x) => state.value.flags.includes(x.flag)))
 const gradState = computed(() => state.value.graduation || defaultGraduation())
 const graduationView = computed(() => {
   const g = gradState.value
-  if (g.stage === 'won') return { emoji: '🎉', title: '中签了', desc: '你抽中了毕业典礼的票。座位不多，但足够让你在离开前再坐一次。' }
-  if (g.stage === 'lost') return { emoji: '😮‍💨', title: '没中签', desc: '1/3 的概率没有落在你头上。没关系，还有买票、找朋友带和宿舍直播。' }
-  if (g.stage === 'result' || g.stage === 'done') {
-    return { emoji: g.risk ? '😅' : '🎓', title: g.title || '毕业典礼', desc: g.detail || '' }
+  if (!g.active) return { emoji: '🎟️', title: '没有抽签记录', desc: '大四下学期（临床大五下学期）5 月会收到毕业典礼门票抽签事件。' }
+  if (g.title) return { emoji: g.risk ? '😅' : (g.followDone ? '🎓' : (g.drawJoin ? (g.won ? '🎉' : '😮‍💨') : '📺')), title: g.title, desc: g.detail || '' }
+  if (g.drawDone && !g.followDone) {
+    if (!g.drawJoin) return { emoji: '📺', title: '没参加抽签', desc: '你决定不凑抽签的热闹，毕业典礼的事等下一阶段再安排。' }
+    return { emoji: g.won ? '🎉' : '😮‍💨', title: g.won ? '中签了' : '没中签', desc: g.won ? '你抽中了毕业典礼的票，典礼前还要决定这张票怎么用。' : '1/3 的概率没有落在你头上，典礼前还可以买票、找朋友带或看直播。' }
   }
-  return { emoji: '🎟️', title: '毕业典礼抽票', desc: '毕业典礼座位有限，中签概率 1/3。中签可以自己看、送人，或卖给别人；没中签可以买票、找朋友带，或蹲直播。' }
-})
-const canHoldGraduation = computed(() => {
-  const id = state.value.endingId
-  const e = detailEndingById(id)
-  return !!e && ['graduate', 'egg'].includes(e.group) && !['end_delay', 'end_dropout'].includes(id)
+  return { emoji: '🎟️', title: '毕业典礼抽票', desc: '毕业典礼座位有限，中签概率约 1/3；无论结果如何，典礼前还有一次安排。' }
 })
 const acAftermath = computed(() => {
   if (Number(state.value.year) !== 2021) return null
   const e = detailEndingById(state.value.endingId)
   if (!e || !['graduate', 'egg'].includes(e.group)) return null
-  const stay = ['end_baoyan', 'end_kaoyan_self', 'end_phd_self'].includes(state.value.endingId)
+  const stay = ['end_baoyan', 'end_kaoyan_self', 'end_phy_self', 'end_phd_self'].includes(state.value.endingId)
   if (stay) {
-    return {
-      emoji: '❄️',
-      title: '研究生宿舍的空调',
-      text: '2025 年 9 月，你以本校研究生的身份回到青大，宿舍已经装上了空调。你拍给本科室友：「你们没赶上的，我替你们吹了。」'
-    }
+    return { emoji: '❄️', title: '研究生宿舍的空调', text: '2025 年 9 月，你以本校研究生的身份回到青大，宿舍已经装上了空调。你拍给本科室友：「你们没赶上的，我替你们吹了。」' }
   }
-  return {
-    emoji: '😤',
-    title: '毕业才装的空调',
-    text: '2025 年 9 月，宿舍装空调的新闻上了热搜。你在群里发：「我们一走就装？」室友回：「精准避开了 2021 级。」'
-  }
+  return { emoji: '😤', title: '毕业才装的空调', text: '2025 年 9 月，宿舍装空调的新闻上了热搜。你在群里发：「我们一走就装？」室友回：「精准避开了 2021 级。」' }
 })
 const gradBuyRisk = computed(() => {
   const s = Number(state.value.attrs.social) || 0
@@ -597,7 +780,7 @@ const semesterAdvice = computed(() => {
   const s = state.value.stage
   if (s <= 2) return '打基础：学业和技能优先，别让心态掉太快。'
   if (s <= 4) return '定方向：科研、社交、竞赛开始拉开差距。'
-  if (s <= 6) return '冲刺期：保研 / 考研 / 实习，科研和学业别断。'
+  if (s <= 6) return '冲刺期：保研 / 考研 / 实习，科研和学业别断；大三下定路线。'
   if (s <= 8) return '收尾期：论文、去向和毕业典礼；留一点体力给毕业季。'
   return '大五：轮转、规培与去向同时压过来，先把身体和心态守住。'
 })
@@ -632,11 +815,11 @@ const statusBadges = computed(() => {
   if (state.value.route === 'chill') out.push({ label: '🌿 摆烂但快乐', tone: 'good' })
   if (state.value.route === 'give_up') out.push({ label: '🌫️ 随波逐流', tone: 'danger' })
   if (Number(state.value.dormMood) <= 35) out.push({ label: '🏠 宿舍低气压', tone: 'danger' })
-  if (has('failed_course')) out.push({ label: '📉 挂科待补考', tone: 'danger' })
+  if ((state.value.makeupPending || []).some((x) => !x.done)) out.push({ label: '📉 挂科待补考', tone: 'danger' })
   if (Number(state.value.money) < 500) out.push({ label: '💸 生活费紧张', tone: 'danger' })
-  if (has('route_baoyan')) out.push({ label: '🏅 保研路线', tone: 'gold' })
-  else if (has('route_kaoyan_self') || has('route_kaoyan_out')) out.push({ label: '📖 考研路线', tone: 'gold' })
-  else if (state.value.route === 'job' || has('route_job')) out.push({ label: '💼 就业 / 考公', tone: 'good' })
+  if (state.value.route === 'baoyan') out.push({ label: '🏅 保研路线', tone: 'gold' })
+  else if (state.value.route === 'kaoyan_self' || state.value.route === 'kaoyan_out') out.push({ label: '📖 考研路线', tone: 'gold' })
+  else if (state.value.route === 'job') out.push({ label: '💼 就业 / 考公', tone: 'good' })
   if (has('intern_bigco') || has('bigco_offer')) out.push({ label: '💼 大厂实习', tone: 'good' })
   if (has('student_union')) out.push({ label: '🏛️ 学生会', tone: 'good' })
   if (has('tieba_barowner')) out.push({ label: '📣 青大吧吧主', tone: 'gold' })
@@ -648,7 +831,8 @@ const statusBadges = computed(() => {
   if (travelDoneCount.value > 0) out.push({ label: '🗺️ 图鉴 ' + travelDoneCount.value + '/' + TRAVEL_SPOTS.length, tone: 'good' })
   if (cetText.value) out.push({ label: '📝 ' + cetText.value, tone: 'good' })
   if (has('teacher_cert')) out.push({ label: '📚 教资在手', tone: 'good' })
-  if (has('love')) out.push({ label: '💞 恋爱中', tone: 'good' })
+  if (state.value.cet?.cet4PassStage) out.push({ label: '✅ 四级已过', tone: 'good' })
+  if (state.value.cet?.cet6PassStage) out.push({ label: '✅ 六级已过', tone: 'good' })
   if (has('army')) out.push({ label: '🪖 已报名参军', tone: 'good' })
   if (has('volunteer_teach')) out.push({ label: '🌱 支教志愿', tone: 'good' })
   return out.slice(0, 5)
@@ -727,7 +911,6 @@ const FLAG_ECHOES = [
   { flag: 'agent_engineer', text: '你做过能自己跑起来的 Agent，也见过它一本正经地犯错。你学会了不迷信工具，也不轻易被浪潮吓住。' },
   { flag: 'clinical_rotation', text: '大五轮转那年，你在值班室吃过冷掉的盒饭，也在清晨的病房里第一次独立问诊。白大褂的口袋里，永远少一支笔。' },
   { flag: 'dakeng_bbq', text: '大坑的塑料凳、肉串和十二点的夜风，后来成了你们宿舍最常提起的一顿饭。那顿烧烤不贵，但很难再凑齐同样的人。' },
-  { flag: 'love', text: '你和那个人一起走过台东、石老人和小麦岛，也在食堂排过很多次队。后来你们不一定还在一起，但那段路是真的。' },
   { flag: 'shilaoren_witness', text: '你在石老人看过日出，也在海边吹过很久的风。有些问题没有答案，但海会让你先安静下来。' },
   { flag: 'duck_friend', text: '剑湖的鸭子认得你。毕业那天你去看它们，它们照旧摇摇摆摆地围过来，好像不知道你要走。' },
   { flag: 'cat_friend', text: '校园里的猫记得你。你走之后，还有人接着喂它们，但你喂过的那只，总在快递柜旁边等。' },
@@ -766,20 +949,11 @@ function gradAttendance(choice) {
   const family = Number(state.value.familyScore) || 60
   const social = Number(state.value.attrs.social) || 0
   const dorm = Number(state.value.dormMood) || 70
-  const flags = state.value.flags || []
-  const lover = !!(state.value.partner || flags.includes('love'))
-  if (choice === 'all') {
-    return { parents: family >= 50, mates: dorm >= 45, friends: social >= 55, lover, family, social, dorm }
-  }
-  if (choice === 'friends') {
-    return { parents: family >= 80, mates: dorm >= 50, friends: social >= 45, lover, family, social, dorm }
-  }
-  if (choice === 'alone') {
-    return { parents: family >= 80, mates: dorm >= 80, friends: false, lover, family, social, dorm }
-  }
-  return { parents: family >= 65, mates: dorm >= 55, friends: social >= 55, lover, family, social, dorm }
+  if (choice === 'all') return { parents: family >= 50, mates: dorm >= 45, friends: social >= 55, family, social, dorm }
+  if (choice === 'friends') return { parents: family >= 80, mates: dorm >= 50, friends: social >= 45, family, social, dorm }
+  if (choice === 'alone') return { parents: family >= 80, mates: dorm >= 80, friends: false, family, social, dorm }
+  return { parents: family >= 65, mates: dorm >= 55, friends: social >= 55, family, social, dorm }
 }
-
 const graduationPhotoLead = computed(() => {
   const choice = state.value.gradPhoto?.choice
   const who = gradAttendance(choice)
@@ -798,15 +972,13 @@ const graduationPhotoLead = computed(() => {
   }
   return '毕业照那天，你没有刻意安排。有人来了，有人没来，日子还是照常往前走。'
 })
-
 const graduationCompanions = computed(() => {
   const choice = state.value.gradPhoto?.choice
   const who = gradAttendance(choice)
   const out = []
   if (who.parents) {
     out.push({
-      emoji: '👨‍👩‍👧',
-      label: '爸妈',
+      emoji: '👨‍👩‍👧', label: '爸妈',
       text: who.family >= 75
         ? '妈妈帮你把学士服的领子翻好，爸爸站在旁边举着手机，拍了很多张你的单人照。中午他们请你吃了顿饭，点的都是你爱吃的。'
         : '爸妈还是来了。妈妈说你瘦了，爸爸说「挺好，像个大人的样子」。他们没能待到晚上，但走之前把你的宿舍收拾了一遍。'
@@ -814,8 +986,7 @@ const graduationCompanions = computed(() => {
   }
   if (who.mates) {
     out.push({
-      emoji: '🛏️',
-      label: '室友',
+      emoji: '🛏️', label: '室友',
       text: who.dorm >= 75
         ? '全宿舍都来了，连平时最爱睡懒觉的那个也起了个大早。你们在图书馆门口拍了一张又一张，最后把学士帽一起扔了上去。'
         : '室友来了两个，还有一个在赶论文。你们没拍太多，但散场时谁也没先走。'
@@ -823,30 +994,20 @@ const graduationCompanions = computed(() => {
   }
   if (who.friends) {
     out.push({
-      emoji: '🍻',
-      label: '朋友',
+      emoji: '🍻', label: '朋友',
       text: who.social >= 75
         ? '几个别的学院的朋友也来了，有人抱着一束花，有人拎着奶茶。你们在校园里走了一圈，把以前常去的地方都看了一遍。'
         : '同班同学围过来合影，有人叫你的外号，有人问你以后去哪。你一一回答，忽然觉得这四年没有白过。'
     })
   }
-  if (who.lover) {
-    out.push({
-      emoji: '💞',
-      label: '那个人',
-      text: '那个人站在树荫下等你。拍完集体照，你们单独拍了一张，谁都没看镜头。后来照片洗出来，你把它夹进了毕业证里。'
-    })
-  }
   if (!out.length) {
     out.push({
-      emoji: '🎓',
-      label: '你自己',
+      emoji: '🎓', label: '你自己',
       text: '你一个人拍完了照，一个人走回宿舍。路上遇见几个同学，打了招呼，没有多聊。这一天没有想象中热闹，但你知道，路还是要自己走。'
     })
   }
   return out
 })
-
 const graduatingPhotoTag = computed(() => {
   const n = graduationCompanions.value.length
   if (n >= 4) return '都来了'
@@ -854,7 +1015,6 @@ const graduatingPhotoTag = computed(() => {
   if (n === 2) return '有人陪'
   return '一个人'
 })
-
 const endingKeywords = computed(() => {
   const f = state.value.flags || []
   const a = state.value.attrs
@@ -862,7 +1022,10 @@ const endingKeywords = computed(() => {
   const add = (t) => { if (t && !out.includes(t) && out.length < 8) out.push(t) }
   if (f.includes('tieba_barowner')) add('青大吧吧主')
   else if (f.includes('tieba_smallbar')) add('贴吧小吧')
-  if (state.value.partner || f.includes('love')) add('认真喜欢过一个人')
+  if (state.value.route) add(routeLabel(state.value.route))
+  if (state.value.kaoyan?.result?.total) add('考研 ' + state.value.kaoyan.result.total + ' 分')
+  if (state.value.baoyan?.qualified) add('推免资格')
+  if (state.value.civil?.passed) add('省考上岸')
   if (f.includes('volunteer_teach')) add('去支教过')
   if (f.includes('competition') || f.includes('comp_contest') || f.includes('contest_join')) add('竞赛拿过奖')
   if (f.includes('paper_revision') || f.includes('paper_lower') || f.includes('paper_writer')) add('写过论文')
@@ -872,6 +1035,7 @@ const endingKeywords = computed(() => {
   if (f.includes('cet6_pass')) add('六级上岸')
   else if (f.includes('cet4_pass')) add('四级上岸')
   if (f.includes('cook_caught')) add('被没收过一口锅')
+  if ((state.value.makeupPending || []).some((x) => x.passed)) add('补考过了')
   if (f.includes('failed_course')) add('挂过科')
   if (f.includes('close_call') || f.includes('discipline')) add('被通报过一次')
   if (state.value.loan) add('靠助学贷款读完')
@@ -882,7 +1046,6 @@ const endingKeywords = computed(() => {
   if (Number(state.value.money) >= 8000) add('攒钱能手')
   return out
 })
-
 const endingBadge = computed(() => {
   const a = state.value.attrs
   if (Number(a.anxiety) >= 85) return '绷紧的弦'
@@ -897,35 +1060,61 @@ const extendRoute = computed(() => state.value.endingId === 'end_phd_self' ? 'ph
 const extendData = computed(() => DETAIL_EXTENDED_ROUTES[state.value.extendedRoute] || null)
 const extendStageData = computed(() => extendData.value?.stages?.[state.value.extendedStage] || null)
 const viewSub = computed(() => {
-  if (phase.value === 'config') {
-    return selectedMajorData.value.name + ' · ' + selectedYearData.value.label + ' · 选择专业与年级'
-  }
+  if (phase.value === 'config') return '只选年级 / 性别 / 家乡 · 其余在暑假里决定'
+  if (phase.value === 'startup') return '高考后的暑假 · ' + startupDateLabel.value + ' 结束 · ' + (startupStepInfo.value?.label || '')
   if (['extend', 'extendBreak', 'extendEnding'].includes(phase.value)) {
     const route = extendData.value
     const stageTitle = extendStageData.value?.title || (route && route.stages && route.stages[state.value.extendedStage - 1]?.title) || ''
-    return major.value.name + ' · ' + year.value.label + ' · ' + (route ? route.title : '延长路线') + (stageTitle ? ' · ' + stageTitle : '')
+    return major.value.name + ' · ' + year.value.label + ' · ' + (route ? route.title : '延长路线') + (stageTitle ? ' · ' + stageTitle : '') + ' · 7 月暑假'
   }
   return major.value.name + ' · ' + year.value.label + ' · ' + stageCfg.value.label + ' · ' + termLabel.value
 })
 const bookList = computed(() => DETAIL_ENDINGS.filter((e) => e.group === bookGroup.value))
 const bookTabs = computed(() => [
-  ...DETAIL_ENDING_GROUPS.map((g) => ({
-    ...g,
-    count: DETAIL_ENDINGS.filter((e) => e.group === g.id).length
-  })),
+  ...DETAIL_ENDING_GROUPS.map((g) => ({ ...g, count: DETAIL_ENDINGS.filter((e) => e.group === g.id).length })),
   { id: 'legend', label: '校园传说', count: DETAIL_LEGENDS.length }
 ])
 const totalUnlocked = computed(() => {
-  const set = new Set([
-    ...(classicEndings.value || []).map((id) => 'classic:' + id),
-    ...(meta.value.endings || [])
-  ])
+  const set = new Set([...(classicEndings.value || []).map((id) => 'classic:' + id), ...(meta.value.endings || [])])
   return set.size
 })
 const modifierUnlocked = computed(() => totalUnlocked.value >= 6)
 const hintsUnlocked = computed(() => totalUnlocked.value >= 12)
 const unlockNormalUnlocked = computed(() => totalUnlocked.value >= 20)
 const unlockAllUnlocked = computed(() => totalUnlocked.value >= 30)
+
+const pathResultText = computed(() => {
+  const s = state.value
+  const route = s.route || ''
+  const ky = s.kaoyan || {}
+  const by = s.baoyan || {}
+  const civil = s.civil || {}
+  const job = s.job || {}
+  if (route === 'baoyan') {
+    if (!by.done) return '推免结果未公布'
+    if (by.qualified) return '推免资格已获得：' + (by.tier === 'phd_self' ? '申请本校直博' : by.tier === 'out' ? '申请外校 / 中科院' : '本校硕士')
+    const fb = { kaoyan: '临时转考研', job: '转秋招', ordinary: '先准备毕业' }[by.fallback] || '未转线'
+    return '未获得推免资格（' + (by.reasons || []).join('；') + '）→ ' + fb
+  }
+  if (route === 'kaoyan_self' || route === 'kaoyan_out') {
+    if (!ky.examTaken) return '没有参加考研初试'
+    if (!ky.result) return '初试已考，成绩尚未公布'
+    if (!ky.scoreReady) return '初试已考，等寒假查分'
+    let t = '初试 ' + ky.result.total + ' / 500（参考线 ' + ky.result.line + '）· ' + (ky.result.passed ? '过线' : '未过线')
+    if (ky.admitted) t += ky.adjusted ? ' · 调剂拟录取' : ' · 复试拟录取'
+    else if (ky.retestDone) t += ' · 复试未录取'
+    else if (ky.adjustDone) t += ' · 已完成调剂 / 春招决策'
+    if (ky.second) t += ' · 准备二战'
+    if (ky.fallback === 'spring') t += ' · 转春招'
+    return t
+  }
+  if (route === 'job' || route === 'chill' || route === 'give_up') {
+    if (civil.done) return '省考：' + (civil.skipped ? '未参加省考' : (civil.passed ? '笔试通过（' + (civil.mode === 'qingdao' ? '青岛岗' : '老家岗') + '）' : '未进面')) + (job.offer ? ' · 已获得就业 offer' : '')
+    if (job.offer) return '已获得就业 offer：' + (job.company || '企业')
+    return '就业方向：' + routeLabel(route)
+  }
+  return ''
+})
 
 function attrNote(k, v) {
   const n = Number(v) || 0
@@ -940,7 +1129,7 @@ function attrNote(k, v) {
   if (k === 'social') {
     if (n >= 72) return '创业 / 媒体线'
     if (n >= 70) return '媒体线'
-    if (n >= 65) return '爱情线'
+    if (n >= 65) return '社交达人'
     if (n >= 62) return '考公线'
     if (n >= 60) return '教师线'
     return '人缘积累中'
@@ -952,7 +1141,7 @@ function attrNote(k, v) {
   }
   if (k === 'mind') {
     if (n >= 85) return '传奇线'
-    if (n >= 70) return '爱情 / 逆风线'
+    if (n >= 70) return '逆风线'
     if (n < 45) return '退学风险区'
     return '还能扛'
   }
@@ -979,7 +1168,6 @@ function attrNote(k, v) {
   }
   return ''
 }
-
 function statNote(k, v) {
   const n = Number(v) || 0
   if (k === 'research') {
@@ -995,190 +1183,67 @@ function statNote(k, v) {
   }
   return ''
 }
-
 function guideValue(k) {
   if (k === 'research') return Number(state.value.research) || 0
   if (k === 'money') return Number(state.value.money) || 0
   return Number(state.value.attrs[k]) || 0
 }
-
 function bonusText(m) {
   const b = m?.bonus || {}
   const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能' }
   const parts = Object.keys(b).map((k) => labels[k] + ' +' + b[k])
   return parts.length ? parts.join(' · ') : '无额外加成'
 }
-
 function openGuide(tab) {
   guideTab.value = tab || 'intro'
   showGuide.value = true
 }
-
 function addFlagSilent(flag) {
   if (flag && !state.value.flags.includes(flag)) {
     state.value.flags = state.value.flags.concat([flag])
   }
 }
-
+function setRoute(route, opts = {}) {
+  if (!route) return false
+  const current = state.value.route || ''
+  if (current && current !== route && !opts.force) return false
+  state.value.route = route
+  const flagMap = {
+    baoyan: 'route_baoyan', kaoyan_self: 'route_kaoyan_self', kaoyan_out: 'route_kaoyan_out',
+    job: 'route_job', chill: 'route_chill', give_up: 'give_up'
+  }
+  const allRouteFlags = ['route_baoyan', 'route_kaoyan_self', 'route_kaoyan_out', 'route_job', 'route_chill', 'give_up']
+  let flags = (state.value.flags || []).filter((f) => !allRouteFlags.includes(f))
+  const flag = flagMap[route]
+  if (flag) flags.push(flag)
+  state.value.flags = flags
+  return true
+}
 function ticketPrice(social) {
   const s = Math.max(0, Math.min(100, Number(social) || 0))
   return 300 + Math.min(300, Math.round((s * 3) / 10) * 10)
 }
-
 function updateGraduation(patch) {
   state.value.graduation = { ...gradState.value, ...patch, active: true }
   save()
 }
-
 function openGraduation() {
   if (!canHoldGraduation.value) return
-  if (!gradState.value.active) {
-    state.value.graduation = { ...defaultGraduation(), active: true }
-  }
-  setPhase('graduation')
+  setPhase('ending')
 }
-
-function drawGraduationTicket() {
-  if (gradState.value.stage !== 'draw') return
-  const won = Math.random() < 1 / 3
-  state.value.graduation = {
-    ...gradState.value,
-    stage: won ? 'won' : 'lost',
-    ticket: won ? 'won' : 'lost',
-    result: '',
-    title: '',
-    detail: '',
-    risk: false
-  }
-  save()
-}
-
-function gradAttend() {
-  addFlagSilent('grad_ceremony')
-  updateGraduation({
-    stage: 'done',
-    result: 'attend',
-    title: '毕业典礼见证者',
-    detail: '你穿着学位服走进体育馆，和全场一起唱校歌。学位帽抛起来的那一刻，你忽然想起四年前在金家岭校门口拖着行李箱的自己。',
-    risk: false
-  })
-}
-
-function gradGift() {
-  addFlagSilent('grad_ticket_gift')
-  state.value.attrs.social = clamp((Number(state.value.attrs.social) || 0) + 4, 0, 100)
-  updateGraduation({
-    stage: 'done',
-    result: 'gift',
-    title: '把票送给了朋友',
-    detail: '朋友在朋友圈发了九宫格，配文「谢谢我的神仙同学」。你点了个赞，觉得这张票比自己去还值。',
-    risk: false
-  })
-}
-
-function gradSell() {
-  const social = Number(state.value.attrs.social) || 0
-  const price = ticketPrice(social)
-  state.value.money = Math.max(0, state.value.money + price)
-  addFlagSilent('grad_ticket_seller')
-  const risk = social >= 75 ? 0 : social >= 60 ? 0.15 : 0.4
-  if (Math.random() < risk) {
-    state.value.attrs.social = clamp(social - 6, 0, 100)
-    addFlagSilent('grad_exposed')
-    updateGraduation({
-      stage: 'done',
-      result: 'sell_risk',
-      title: '卖票被挂上了校园墙',
-      detail: '票卖了 ' + price + ' 元，但聊天记录被截了图。校园墙那条投稿下面，有人说「吃相难看」。你退了群，决定以后这种事只找熟人。',
-      risk: true
-    })
-    return
-  }
-  updateGraduation({
-    stage: 'done',
-    result: 'sell',
-    title: '把票出给了学弟',
-    detail: '票卖了 ' + price + ' 元，学弟连说谢谢。你拿着这笔钱请室友吃了顿烧烤，算是给毕业季加了个菜。',
-    risk: false
-  })
-}
-
-function gradBuy() {
-  if (state.value.money < 200) {
-    setTip('钱不够买票，先找朋友带或看直播吧')
-    return
-  }
-  state.value.money -= 200
-  const social = Number(state.value.attrs.social) || 0
-  const risk = social >= 75 ? 0.05 : social >= 60 ? 0.15 : 0.35
-  if (Math.random() < risk) {
-    addFlagSilent('grad_fake_ticket')
-    updateGraduation({
-      stage: 'done',
-      result: 'fake',
-      title: '买到假票',
-      detail: '你把 200 元转过去，对方发来一张截图就再也没回消息。检票口刷不出信息，你站在体育馆外听完了一首校歌。',
-      risk: true
-    })
-    return
-  }
-  addFlagSilent('grad_ticket_buyer')
-  addFlagSilent('grad_ceremony')
-  updateGraduation({
-    stage: 'done',
-    result: 'buy',
-    title: '花钱进了场',
-    detail: '你从同学的同学手里买到一张票，位置不算好，但能看清台上。毕业典礼结束时，你跟着人群慢慢往外走，觉得这 200 元花得挺值。',
-    risk: false
-  })
-}
-
-function gradFriend() {
-  const social = Number(state.value.attrs.social) || 0
-  if (social >= 60) {
-    addFlagSilent('grad_ceremony')
-    addFlagSilent('grad_friend_bring')
-    updateGraduation({
-      stage: 'done',
-      result: 'friend',
-      title: '蹭到了朋友的票',
-      detail: '朋友把你带进了场，还分了你一半荧光棒。你坐在他旁边，听台上念到一个又一个名字，觉得人缘这东西，关键时候真有用。',
-      risk: false
-    })
-    return
-  }
-  addFlagSilent('grad_live')
-  updateGraduation({
-    stage: 'done',
-    result: 'friend_fail',
-    title: '没找到能带人的朋友',
-    detail: '你在群里问了一圈，大家都说票不够。最后你回到宿舍，和室友挤在电脑前看直播，顺便把学士服拍照发给了爸妈。',
-    risk: true
-  })
-}
-
-function gradLive() {
-  addFlagSilent('grad_live')
-  updateGraduation({
-    stage: 'done',
-    result: 'live',
-    title: '宿舍直播毕业典礼',
-    detail: '你买了炸鸡和可乐，和室友围在电脑前看直播。镜头扫过观众席时，你们一起找认识的人。虽然没有入场，但这场毕业典礼你也没缺席。',
-    risk: false
-  })
-}
-
 function leaveGraduation() {
   setPhase('ending')
 }
-
+const canHoldGraduation = computed(() => {
+  const id = state.value.endingId
+  const e = detailEndingById(id)
+  return !!e && ['graduate', 'egg'].includes(e.group) && !['end_delay', 'end_dropout'].includes(id)
+})
 function save() {
   state.value.phase = phase.value === 'book' ? (bookReturn.value || 'play') : phase.value
   setJson(STATE_KEY, state.value)
   notifyAdventure('save')
 }
-
-/** 贴吧版/宿主可注入的同步钩子；网页版没有钩子时静默跳过 */
 function notifyAdventure(type) {
   try {
     if (typeof window === 'undefined' || typeof window.__QDU_ADV_HOOK__ !== 'function') return
@@ -1194,7 +1259,7 @@ function notifyAdventure(type) {
       research: Number(state.value.research) || 0,
       flags: (state.value.flags || []).slice(),
       hometown: state.value.hometown || 'default',
-      route: state.value.route || inferRoute(state.value.flags),
+      route: state.value.route || routeFromFlags(state.value.flags),
       cet: { ...(state.value.cet || {}) },
       travelPercent: travelPercent.value,
       travelCount: travelDoneCount.value,
@@ -1214,7 +1279,6 @@ function setPhase(p) {
   save()
   if (typeof window !== 'undefined') {
     window.scrollTo(0, 0)
-    // 贴吧独立版把游戏放在 #game-view 里滚动，window 滚动不足以回到顶部。
     try {
       let node = document.querySelector('.detail-root')?.parentElement
       while (node) {
@@ -1227,9 +1291,8 @@ function setPhase(p) {
 function setTip(t) {
   tip.value = t
   clearTimeout(tipTimer)
-  tipTimer = setTimeout(() => { tip.value = '' }, 1800)
+  tipTimer = setTimeout(() => { tip.value = '' }, 2200)
 }
-
 function recordEnding(id) {
   if (!id) return
   const list = meta.value.endings || []
@@ -1239,110 +1302,327 @@ function recordEnding(id) {
   if (id === 'end_atlas') addFlagSilent('travel_atlas')
   notifyAdventure('ending')
 }
-
 function markMod() {
   state.value.modUsed = true
   addFlagSilent('mod_used')
 }
-
 function pickGender(g) {
   selectedGender.value = g
   if (g === 'female') showGenderTip.value = true
 }
-
 function pickHometown() {
   if (selectedHometown.value === 'laiwu') showLaiwu.value = true
 }
 
-function applyEffects(effects, scale = 1) {
+/* ============================================================
+   数值系统：正向边际递减、负面不打折、软上限
+   ============================================================ */
+function decayFactor(before) {
+  if (before >= 85) return 0.25
+  if (before >= 70) return 0.5
+  if (before >= 55) return 0.75
+  return 1
+}
+function effectStep(k, raw, before) {
+  const n = Number(raw) || 0
+  if (!n) return 0
+  if (k === 'anxiety') return Math.round(n)
+  if (n > 0) {
+    const rawStep = n * decayFactor(before)
+    // 85+ 的软上限：小数部分直接舍去，避免 +2/+3 的小增益一点点把属性磨到 100
+    return before >= 85 ? Math.floor(rawStep) : Math.round(rawStep)
+  }
+  return -Math.max(1, Math.round(Math.abs(n)))
+}
+function applyEffects(effects, opts = {}) {
   const attrs = { ...state.value.attrs }
   const delta = {}
   let research = 0
+  const posScale = opts.posScale == null ? 1 : Number(opts.posScale)
+  const negScale = opts.negScale == null ? 1 : Number(opts.negScale)
   for (const k of Object.keys(effects || {})) {
     if (k === 'research') {
-      research += (Number(effects[k]) || 0) * scale
+      const r = (Number(effects[k]) || 0) * posScale
+      research += r > 0 ? Math.round(r) : Math.round(r)
       continue
     }
     if (k === 'money') continue
     if (!(k in attrs)) continue
     const before = Number(attrs[k]) || 0
-    const raw = (Number(effects[k]) || 0) * scale
-    let step = raw > 0 ? Math.max(1, Math.round(raw)) : raw < 0 ? Math.min(-1, Math.round(raw)) : 0
-    // 软上限：高属性继续提升的收益递减，避免一局全 100。
-    if (step > 0) {
-      if (before >= 90) step = Math.max(1, Math.round(step * 0.25))
-      else if (before >= 80) step = Math.max(1, Math.round(step * 0.5))
-    }
+    const raw = (Number(effects[k]) || 0) * (Number(effects[k]) > 0 ? posScale : negScale)
+    const step = effectStep(k, raw, before)
     attrs[k] = clamp(before + step, 0, 100)
-    delta[k] = attrs[k] - before
+    delta[k] = (delta[k] || 0) + (attrs[k] - before)
   }
   state.value.attrs = attrs
   if (research) state.value.research = clamp(Number(state.value.research || 0) + Math.round(research), 0, 100)
   return { delta, research: Math.round(research) }
 }
-
+function shiftAttr(k, v) {
+  const before = Number(state.value.attrs[k]) || 0
+  state.value.attrs[k] = clamp(before + Number(v || 0), 0, 100)
+  return state.value.attrs[k] - before
+}
 function addChoiceFlag(flag) {
   if (!flag) return
   if (!state.value.flags.includes(flag)) state.value.flags = state.value.flags.concat([flag])
 }
 
+/* ============================================================
+   开局暑假
+   ============================================================ */
+function startNew() {
+  const y = Number(selectedYear.value)
+  const st = defaultStartup(y)
+  state.value = {
+    ...defaultState(),
+    phase: 'startup',
+    year: y,
+    gender: selectedGender.value,
+    hometown: selectedHometown.value,
+    money: OPENING_CASH,
+    attrs: { ...defaultState().attrs },
+    startup: st,
+    selectedMajor: ''
+  }
+  selectedMajor.value = 'cs'
+  phase.value = 'startup'
+  save()
+}
+function startupRollScore() {
+  if (startup.value.scoreRolled) return
+  const score = rollGaokaoScore()
+  state.value.startup.score = score
+  state.value.startup.scoreRolled = true
+  state.value.startup.scoreReaction = GAOKAO_REACTIONS[Math.floor(Math.random() * GAOKAO_REACTIONS.length)]
+  save()
+}
+function startupStepTo(step) {
+  state.value.startup.step = step
+  state.value.startup.flash = ''
+  save()
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+}
+function startupTogglePref(id) {
+  if (startup.value.step !== 'prefs') return
+  const prefs = (startup.value.prefs || []).slice()
+  const idx = prefs.indexOf(id)
+  if (idx >= 0) prefs.splice(idx, 1)
+  else if (prefs.length < 3) prefs.push(id)
+  else { setTip('最多填 3 个平行志愿，先撤掉一个再选。'); return }
+  state.value.startup.prefs = prefs
+  save()
+}
+function startupPrefRank(id) {
+  const i = (startup.value.prefs || []).indexOf(id)
+  return i >= 0 ? i + 1 : 0
+}
+function startupLineOf(id) {
+  return Number(MAJOR_ADMISSION_LINES[id] ?? 560)
+}
+function startupPrefBucket(id) {
+  const diff = startupScore.value - startupLineOf(id)
+  if (diff >= 18) return { label: '稳', tone: 'stable' }
+  if (diff >= 0) return { label: '可冲', tone: 'reach' }
+  if (diff >= -20) return { label: '风险', tone: 'risk' }
+  return { label: '很悬', tone: 'far' }
+}
+function startupSubmitPrefs() {
+  if (!startup.value.scoreRolled) { setTip('先查分，再填志愿。'); return }
+  if (!(startup.value.prefs || []).length) { setTip('至少填一个专业倾向，平行志愿才有的投。'); return }
+  const prefs = startup.value.prefs.slice()
+  const res = resolveAdmission(startup.value.score, prefs, true)
+  const m = majorById(res.majorId)
+  state.value.majorId = m.id
+  state.value.attrs = newAttrs(m)
+  state.value.startup.admission = {
+    ...res,
+    majorId: m.id,
+    majorName: m.name,
+    college: m.college,
+    campus: m.campus,
+    desc: m.desc,
+    tags: m.tags,
+    phdNote: m.phdNote,
+    prefNames: prefs.map((id) => majorById(id).name),
+    joke: admissionJoke(prefs, res, m, startup.value.score),
+    line: res.line
+  }
+  selectedMajor.value = m.id
+  state.value.startup.flash = '志愿表已提交，山东省教育招生考试院投档完成。'
+  state.value.startup.step = 'admission'
+  save()
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+}
+function startupChooseTier(tierId) {
+  if (!ECONOMY.allowanceTiers[tierId]) return
+  state.value.startup.allowanceTier = tierId
+  state.value.allowanceTier = tierId
+  save()
+}
+function startupChooseLoan(v) {
+  state.value.startup.loan = !!v
+  state.value.loan = !!v
+  save()
+}
+function startupApplyOption(opt) {
+  if (!opt) return false
+  const deltaMoney = Number(opt.money) || 0
+  if (deltaMoney < 0 && (Number(state.value.money) || 0) + deltaMoney < 0) {
+    setTip('存款不够（需要 ' + Math.abs(deltaMoney) + ' 元）。先选别的安排。')
+    return false
+  }
+  applyEffects(opt.e || {})
+  if (deltaMoney) state.value.money = Math.max(0, (Number(state.value.money) || 0) + deltaMoney)
+  if (opt.f) addChoiceFlag(opt.f)
+  return true
+}
+function startupChooseGroup(id) {
+  const opt = NEWBIE_GROUP_OPTIONS.find((x) => x.id === id)
+  if (!opt) return
+  if (!startupApplyOption(opt)) return
+  state.value.startup.group = id
+  state.value.startup.groupNote = opt.note
+  state.value.startup.flash = opt.note
+  state.value.startup.step = 'summer'
+  save()
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+}
+function startupChooseSummer(id) {
+  const opt = SUMMER_PLANS.find((x) => x.id === id)
+  if (!opt) return
+  const deltaMoney = Number(opt.money) || 0
+  if (deltaMoney < 0 && (Number(state.value.money) || 0) + deltaMoney < 0) {
+    setTip('存款不够（需要 ' + Math.abs(deltaMoney) + ' 元）。先选别的安排。')
+    return
+  }
+  applyEffects(opt.e || {})
+  if (deltaMoney) state.value.money = Math.max(0, (Number(state.value.money) || 0) + deltaMoney)
+  if (opt.f) addChoiceFlag(opt.f)
+  state.value.startup.summerPlan = id
+  state.value.startup.summerNote = opt.note
+  state.value.startup.flash = opt.note
+  state.value.startup.step = 'license'
+  save()
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+}
+function startupLicenseEnroll(kind) {
+  const cur = state.value.startup.license
+  if (cur && cur.enrolled) return
+  if (kind === 'self') {
+    if ((Number(state.value.money) || 0) < 3200) { setTip('存款不足 3200 元，选「家里先垫上」或者等以后再说。'); return }
+    state.value.money = Math.max(0, Number(state.value.money) - 3200)
+  }
+  state.value.license = {
+    ...(state.value.license || {}),
+    enrolled: true,
+    fundedBy: kind
+  }
+  addChoiceFlag('license_enrolled')
+  state.value.startup.license = { enrolled: true, fundedBy: kind, batch: null }
+  state.value.startup.flash = kind === 'family'
+    ? '爸妈转了 3200 元驾校报名费：「好好学，别半途而废。」补考费得你自己出。'
+    : '你从存款里刷了 3200 元报名费，余额一下少了一截。'
+  save()
+}
+function startupLicenseSkip() {
+  state.value.startup.license = { enrolled: false, fundedBy: '', batch: null }
+  state.value.startup.step = 'prep'
+  state.value.startup.flash = '驾照可以等寒假或以后假期再报名；最后一个暑假也可以练车。'
+  save()
+}
+function startupLicenseBatch(batch) {
+  const licInfo = state.value.startup.license
+  if (!licInfo || !licInfo.enrolled) return
+  const b = Number(batch) || 0
+  const effMap = {
+    0: { body: 2, mind: 2 }, 1: { body: -1, skill: 1, anxiety: 1 }, 2: { body: -2, study: 1, skill: 1, anxiety: 2 },
+    3: { body: -4, study: 2, skill: 2, anxiety: 3 }, 4: { body: -6, mind: -1, anxiety: 4, study: 3, skill: 2 }
+  }
+  applyEffects(effMap[b] || {})
+  const res = applyLicenseBatch(b, 4)
+  if (res.fee) state.value.money = Math.max(0, Number(state.value.money) - res.fee)
+  const note = licenseResultNote(res)
+  state.value.startup.licenseNote = note
+  state.value.startup.license = { ...licInfo, batch: b, actual: res.actual, passedCount: res.passedCount, flunk: res.flunk }
+  state.value.startup.flash = note
+  state.value.startup.step = 'prep'
+  save()
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+}
+function startupChoosePrep(id) {
+  const opt = PREP_OPTIONS.find((x) => x.id === id)
+  if (!opt) return
+  if (!startupApplyOption(opt)) return
+  state.value.startup.prep = id
+  state.value.startup.prepNote = opt.note
+  state.value.startup.flash = opt.note
+  finishStartup()
+}
+function finishStartup() {
+  const st = state.value.startup
+  st.step = 'done'
+  state.value.started = true
+  state.value.completedStartup = true
+  state.value.loan = !!st.loan
+  state.value.allowanceTier = st.allowanceTier || 'normal'
+  state.value.loanDebt = 0
+  state.value.phase = 'budget'
+  beginMonth()
+  save()
+}
+function startupRestart() {
+  selectedMajor.value = 'cs'
+  phase.value = 'config'
+  state.value.phase = 'config'
+  showRestart.value = false
+  save()
+}
+
+/* ============================================================
+   月份 / 预算 / 事件
+   ============================================================ */
 function beginMonth() {
-  state.value.month = Math.min(MONTHS_PER_TERM, Math.max(1, Number(state.value.month) || 1))
-  state.value.absMonth = (state.value.stage - 1) * MONTHS_PER_TERM + state.value.month
+  state.value.month = Math.min(maxMonth.value, Math.max(1, Number(state.value.month) || 1))
+  state.value.absMonth = (Number(state.value.stage) - 1) * MONTHS_PER_TERM + state.value.month
   state.value.monthStartAttrs = { ...state.value.attrs }
   state.value.monthStartMoney = Number(state.value.money) || 0
   state.value.budgetNote = ''
+  state.value.monthSettleNotes = []
+  state.value.monthSettledFor = null
   state.value.queue = []
   state.value.currentIndex = 0
   state.value.resultNote = ''
   state.value.pending = null
   state.value.rewardsSettled = false
+  state.value.travelPick = null
+  state.value.cetPicker = null
   setPhase('budget')
 }
-
-function startNew() {
-  const m = majorById(selectedMajor.value)
-  state.value = {
-    ...defaultState(),
-    phase: 'budget',
-    majorId: m.id,
-    year: Number(selectedYear.value),
-    gender: selectedGender.value,
-    loan: !!selectedLoan.value,
-    hometown: selectedHometown.value,
-    attrs: newAttrs(m),
-    started: true,
-    month: 1,
-    absMonth: 1
-  }
-  phase.value = 'budget'
-  beginMonth()
-}
-
 function continueGame() {
-  const p = state.value.phase
-  const valid = ['budget', 'play', 'month', 'review', 'ending', 'graduation', 'extend', 'extendBreak', 'extendEnding']
+  let p = state.value.phase
+  if (p === 'graduation') p = 'ending'
+  const valid = ['startup', 'budget', 'play', 'month', 'review', 'ending', 'extend', 'extendBreak', 'extendEnding']
   if (valid.includes(p)) {
-    if (p === 'play' && !state.value.queue.length && state.value.month <= MONTHS_PER_TERM) beginMonth()
+    if (p === 'play' && !state.value.queue.length && Number(state.value.stage) <= totalStages.value) beginMonth()
     else setPhase(p)
     return
   }
   if (state.value.started) beginMonth()
   else setPhase('config')
 }
-
-/** 月度生活费到账后，先选本月怎么花。 */
 function chooseBudget(i) {
-  if (state.value.resultNote) return
+  if (phase.value !== 'budget') return
   const plan = monthPlan.value[i]
   if (!plan) return
   state.value.restNote = ''
   const allowance = monthAllowance.value
   const fixed = monthFixed.value
-  const startup = startupBonusFor(state.value)
-  const loanIn = state.value.loan && Number(state.value.month) === 1 && Number(state.value.stage) % 2 === 1 ? ECONOMY.loanPerYear : 0
-  const tuition = loanIn ? ECONOMY.tuition : 0
-  const dorm = loanIn ? ECONOMY.dormFee : dormFeeFor(state.value)
+  const b = budgetExtra.value
+  const startup = b.startup
+  const loanIn = b.loanIn
+  const tuition = b.tuition
+  const dorm = b.dorm
   const income = Number(plan.income) || 0
   const saving = Number(plan.saving) || 0
   const spend = Math.max(0, (Number(plan.cost) || 0) - saving)
@@ -1352,49 +1632,26 @@ function chooseBudget(i) {
     return
   }
   state.value.money = Math.max(0, (Number(state.value.money) || 0) + net)
-  if (loanIn) {
-    state.value.loanDebt = (Number(state.value.loanDebt) || 0) + ECONOMY.loanPerYear
-  }
-  const { delta, research } = applyEffects(plan.e)
+  if (loanIn) state.value.loanDebt = (Number(state.value.loanDebt) || 0) + ECONOMY.loanPerYear
+  const { delta, research } = applyEffects(plan.e || {})
   addChoiceFlag(plan.f)
   state.value.ledger = (state.value.ledger || []).concat([{
-    stage: state.value.stage,
-    month: state.value.month,
-    planId: plan.id,
-    title: plan.title,
-    emoji: plan.emoji,
-    allowance,
-    startup,
-    loanIn,
-    tuition,
-    dorm,
-    fixed,
-    income,
-    spend,
-    net,
-    delta,
-    research,
-    note: plan.note
+    stage: state.value.stage, month: state.value.month, planId: plan.id, title: plan.title, emoji: plan.emoji,
+    allowance, startup, loanIn, tuition, dorm, fixed, income, spend, misc: 0, net, delta, research, note: plan.note
   }])
   state.value.budgetNote = plan.emoji + ' ' + plan.title + ' · 本月净变化 ' + (net >= 0 ? '+' : '') + net + ' 元 · ' + plan.note
   state.value.lastBudget = plan.id
   state.value.queue = drawMonthEvents(state.value)
-  // 小锅煮面：每月结算一次节省，查寝概率随使用月数上升。
   if (plan.cook) {
     state.value.cookMonths = (Number(state.value.cookMonths) || 0) + 1
     state.value.cookSaved = (Number(state.value.cookSaved) || 0) + 120
     const risk = Math.min(0.55, Number(plan.risk || 0.12) + Math.max(0, state.value.cookMonths - 1) * 0.04)
-    if (Math.random() < risk) {
-      state.value.queue = state.value.queue.filter((id) => id !== 'dorm_raid').concat(['dorm_raid'])
-    }
+    if (Math.random() < risk) state.value.queue = state.value.queue.filter((id) => id !== 'dorm_raid').concat(['dorm_raid'])
   }
-  // 外卖被偷：选外卖的月份有概率触发；被偷后警惕性上升，后续概率下降。
   if (plan.id === 'takeout') {
     const vigilance = Number(state.value.takeoutVigilance) || 0
     const risk = Math.max(0.06, 0.34 - vigilance * 0.07)
-    if (Math.random() < risk) {
-      state.value.queue = state.value.queue.filter((id) => id !== 'fl_takeout_stolen').concat(['fl_takeout_stolen'])
-    }
+    if (Math.random() < risk) state.value.queue = state.value.queue.filter((id) => id !== 'fl_takeout_stolen').concat(['fl_takeout_stolen'])
   }
   state.value.currentIndex = 0
   state.value.resultNote = ''
@@ -1402,84 +1659,236 @@ function chooseBudget(i) {
   setPhase('play')
 }
 
+/* ============================================================
+   机制辅助
+   ============================================================ */
+function applyLicenseBatch(batch, maxAllowed) {
+  const lic = { step: 0, passed: false, fails: 0, enrolled: true, fundedBy: '', ...(state.value.license || {}) }
+  const requested = Math.max(0, Number(batch) || 0)
+  const remaining = Math.max(0, 4 - (Number(lic.step) || 0))
+  const actual = Math.min(requested, remaining, maxAllowed || 4)
+  if (!actual) {
+    state.value.license = lic
+    return { requested, actual: 0, passedCount: 0, flunk: 0, fee: 0, remaining, done: !!lic.passed, prob: 0 }
+  }
+  const a = state.value.attrs
+  const p = clamp(0.72 + (Number(a.skill) || 0) * 0.0025 + (Number(a.body) || 0) * 0.002 + (Number(a.study) || 0) * 0.0012 - (Number(a.anxiety) || 0) * 0.003 + (lic.fundedBy === 'self' ? 0.02 : 0), 0.22, 0.95)
+  let passedCount = 0
+  let flunk = 0
+  for (let i = 0; i < actual; i++) {
+    if (Math.random() < p) passedCount++
+    else flunk++
+  }
+  lic.step = Math.min(4, (Number(lic.step) || 0) + passedCount)
+  lic.fails = (Number(lic.fails) || 0) + flunk
+  if (flunk) {
+    shiftAttr('anxiety', flunk * 3)
+    if (flunk >= 2) shiftAttr('mind', -1)
+  }
+  if (lic.step >= 4) {
+    lic.passed = true
+    lic.step = 4
+    addChoiceFlag('license_done')
+  }
+  state.value.license = lic
+  const fee = flunk ? Math.min(flunk * 80, Math.max(0, Number(state.value.money) || 0)) : 0
+  return { requested, actual, passedCount, flunk, fee, remaining: Math.max(0, 4 - lic.step), done: lic.passed, prob: Math.round(p * 100) }
+}
+function licenseResultNote(res) {
+  if (!res) return ''
+  if (!res.actual) return '这个假期没有练车，把时间留给了别的事。'
+  let t = ''
+  if (res.requested !== res.actual) t += '你想约 ' + res.requested + ' 科，但最多只能约 ' + res.actual + ' 科。'
+  t += '本次约 ' + res.actual + ' 科（每科通过率约 ' + res.prob + '%）：通过 ' + res.passedCount + ' 科'
+  if (res.flunk) t += '，挂 ' + res.flunk + ' 科（补考费 ¥' + res.fee + '，焦虑也会上升）'
+  t += '。'
+  if (res.done) t += ' 驾照四科全部通过，驾照到手！'
+  else t += ' 已通过 ' + (4 - res.remaining) + '/4 科，剩余 ' + res.remaining + ' 科。'
+  return t
+}
+function isLockdown(s = state.value) {
+  if (!s || !Number(s.year)) return false
+  const cd = calendarDateOf(s)
+  if (cd.year !== 2022) return false
+  if (cd.month < 3 || cd.month > 5) return false
+  return !(s.seen || []).includes('covid_2022_unlock') && !(s.flags || []).includes('covid_2022_unlocked')
+}
+function choiceBlockedReason(c) {
+  if (!c) return ''
+  if (!Number(state.value.started) && phase.value === 'startup') return ''
+  if (isLockdown() && (c.homeTrip || c.travelPicker)) return '2022 年 3–5 月校园封控，这个选项暂时回不去 / 出不了市（5 月 17 日解封后恢复）。'
+  if (c.cookPlan && !(state.value.flags || []).includes('cook_device')) return '你还没有买锅。先去触发「宿舍楼下的煮蛋器」事件。'
+  if (c.cetPack) {
+    if (Array.isArray(c.cetPack) && c.cetPack.includes('cet6')) {
+      if (!cetPassed(state.value.cet?.cet4)) return '六级报名需要先通过四级（425 分）。可以先只报四级。'
+      if (cet6Locked(state.value)) return '六级刚过，这学期不能报名；隔一个学期再回来刷分。'
+    }
+    if (Number(state.value.cet?.signupStage) === Number(state.value.stage)) return '这学期已经报过四六级了，不能重复报名。'
+  }
+  if (c.licenseBatch != null && Number(c.licenseBatch) > 0) {
+    const maxB = licenseMaxBatch(state.value)
+    if (Number(state.value.month) === 5 && Number(c.licenseBatch) > maxB) {
+      return (Number(state.value.stage) % 2 === 1 ? '寒假最多约 2 科' : '暑假最多约 4 科') + '，少约几科或者下次再考。'
+    }
+  }
+  if (c.gradFollow) {
+    const g = state.value.graduation || {}
+    const hasTicket = !!(g.drawJoin && g.won)
+    if (['attend', 'gift', 'sell'].includes(c.gradFollow) && !hasTicket) return '你手里没有中签的票，不能自己入场 / 送人 / 转让。可以考虑买票、找朋友带或看直播。'
+    if (c.gradFollow === 'buy' && hasTicket) return '你已经中签有票了，不需要再买票。'
+    if (c.gradFollow === 'friend' && hasTicket) return '你已经有票了，可以直接入场、送人或转让。'
+    if (c.gradFollow === 'buy' && (Number(state.value.money) || 0) < 350) return '买票需要 350 元，存款不够。'
+  }
+  return ''
+}
+function choiceBlocked(c) {
+  return !!choiceBlockedReason(c)
+}
+function choiceAffordable(c) {
+  if (!c) return true
+  const need = Number(c.needMoney || 0)
+  if (need > 0 && (Number(state.value.money) || 0) < need) return false
+  const money = Number(c.money || 0)
+  if (money >= 0 || c.allowNegative) return true
+  return (Number(state.value.money) || 0) + money >= 0
+}
+function previewStep(k, raw) {
+  return effectStep(k, raw, Number(state.value.attrs[k]) || 0)
+}
+function choiceHint(c) {
+  if (!c) return ''
+  const parts = []
+  for (const k of Object.keys(c.e || {})) {
+    if (k === 'money') continue
+    if (k === 'research') {
+      const n = Math.round((Number(c.e[k]) || 0) * 0.5)
+      if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
+      continue
+    }
+    const n = previewStep(k, c.e[k])
+    if (!n) continue
+    parts.push((ATTR_LABELS[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
+  }
+  if (c.homeTrip) {
+    const fare = hometownFare(state.value.hometown) * 2
+    const scale = c.homeFareScale == null ? 1 : Number(c.homeFareScale)
+    const paid = Math.round(fare * scale)
+    parts.push('回家 · 来回 ¥' + paid + (paid === 0 ? '（本地）' : ''))
+  }
+  if (c.travelPicker) parts.push('旅行图鉴 · 选一个地方（全部景点可选）')
+  if (c.cetPack) {
+    const packs = c.cetPack || []
+    parts.push('四六级报名 ' + packs.map((x) => cetLevelLabel(x)).join('+') + ' · ¥' + CET_FEE + '/科 · 抢考位只有一次机会')
+  }
+  if (c.cetReveal) parts.push('四六级查分 · 成绩按学业 / 体力 / 焦虑结算')
+  if (c.makeupPlan) parts.push('补考 ' + (c.makeupPlan === 'serious' ? '认真复习' : c.makeupPlan === 'teacher' ? '找老师划重点' : '裸考') + ' · 按方式掷通过率')
+  if (c.licenseStart) parts.push('驾校报名 ¥3200 · 只收一次 · 补考 80/科')
+  if (c.licenseBatch != null) {
+    const maxB = licenseMaxBatch(state.value)
+    const remaining = licenseRemaining(state.value)
+    if (Number(c.licenseBatch) === 0) parts.push('这个假期不练车')
+    else parts.push('本次最多约 ' + Math.max(0, Math.min(maxB, remaining)) + ' 科 · 剩余 ' + remaining + ' 科')
+  }
+  if (c.gradDraw) parts.push('毕业典礼抽签 · 中签率约 1/3')
+  if (c.gradFollow) {
+    const g = state.value.graduation || {}
+    const hasTicket = !!(g.drawJoin && g.won)
+    if (c.gradFollow === 'attend') parts.push(hasTicket ? '凭中签票入场' : '需要中签票')
+    if (c.gradFollow === 'gift') parts.push(hasTicket ? '把名额送人 · 社交 +' : '需要中签票')
+    if (c.gradFollow === 'sell') parts.push(hasTicket ? '转让名额 +300 元 · 社交低有被挂风险' : '需要中签票')
+    if (c.gradFollow === 'buy') parts.push(hasTicket ? '已有票，不用再买' : '买票 350 元 · 社交低有假票风险')
+    if (c.gradFollow === 'friend') parts.push(hasTicket ? '已有票，不需要蹭票' : '需社交 60 · 失败改看直播')
+    if (c.gradFollow === 'live') parts.push('在宿舍看直播')
+  }
+  if (c.kaoyanExamStart) parts.push('按当前学业 / 准备 / 状态结算初试 · 寒假出分')
+  if (c.kaoyanQuit) parts.push('放弃考研路线，转就业')
+  if (c.kaoyanReveal) parts.push('考研查分 · 展示各科分数与参考线')
+  if (c.kaoyanRetest) parts.push('考研复试 · 初试 60% + 复试 40%')
+  if (c.kaoyanAdjust) parts.push('调剂 / 春招 / 二战')
+  if (c.baoyanTarget) parts.push('按学业 / 综测 / 科研 / 挂科评定推免资格')
+  if (c.baoyanFallback) parts.push('推免未获得资格 · 系统转线')
+  if (c.civilMode) parts.push('省考笔试 · 按岗位竞争比结算')
+  if (c.nightRun === 'join') parts.push(currentCampus.value === '金家岭' ? '金家岭 → 浮山 · 交通 20 元' : '就在浮山 · 步行可达')
+  if (c.lottery) parts.push('刮刮乐 ' + c.lottery + ' 元 · 小概率中奖')
+  if (c.dormPlan) parts.push('本学期作息：' + (c.dormPlan === 'early' ? '早睡' : c.dormPlan === 'late' ? '晚睡' : '正常'))
+  if (c.dormMood) parts.push('宿舍氛围 ' + (c.dormMood > 0 ? '+' : '') + c.dormMood)
+  if (c.route) parts.push('锁定路线：' + routeLabel(c.route))
+  if (c.money && !c.lottery) {
+    const rateNote = c.quiz ? '按正确率，最高 ' : c.interview ? '面试定档，最高 ' : ''
+    parts.push(rateNote + (c.money > 0 ? '+' : '') + c.money + ' 元')
+  }
+  if (c.research) {
+    const n = Math.round((Number(c.research) || 0) * 0.5)
+    if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
+  }
+  if (c.needMoney) parts.push('需存款 ' + c.needMoney + ' 元')
+  if (!choiceAffordable(c)) parts.push('存款不足')
+  const br = choiceBlockedReason(c)
+  if (br) parts.push(br)
+  return parts.join(' · ')
+}
+
 function choose(i, opts = {}) {
   const e = currentEvent.value
   if (!e || state.value.resultNote) return
   let c = e.choices[i]
   if (!c) return
-  // 旅游图鉴：选完地点后，用景点数据替换原选项再结算。
+  const stage = Number(state.value.stage) || 1
+  const eventId = e.id
+
+  // 旅游：用景点数据替换原选项
   if (opts.spot) {
     const spot = opts.spot
+    const revisit = !!opts.revisit
+    const eff = revisit ? revisitEffects(spot.e) : { ...(spot.e || {}) }
     c = {
       ...c,
       travelPicker: false,
       money: -Math.abs(Number(spot.cost) || 0),
-      e: { ...(spot.e || {}) },
-      note: spot.note,
+      e: eff,
+      note: spot.note + (revisit ? '（重游：正向收益约为首次的 1/3，负向代价照付。）' : ''),
       f: 'travel_' + spot.id,
       travelSpot: spot.id
     }
   }
-  // 四六级：抢到考位后，用成绩单替换原选项再结算。
-  if (opts.cetResult) {
-    c = { ...c, cet: false, money: -(CET_FEE + (opts.cetResult.transport || 0)), note: opts.cetResult.note, f: 'cet_' + opts.cetResult.level }
-  }
-  // 封控期间不能回家 / 出市旅行；没有锅不能选煮面方案。
-  if (choiceBlocked(c)) {
-    setTip(isLockdown() ? '2022 年 3–5 月校园封控，这个假期回不去，也出不了市。' : '你还没有买锅。先去触发「宿舍楼下的煮蛋器」事件。')
-    return
-  }
-  // 法定假日回家：车费按家乡动态计算（来回）。
+  const blocked = choiceBlockedReason(c)
+  if (blocked) { setTip(blocked); return }
+  // 法定假日回家：车费按家乡动态计算（来回）
   if (c.homeTrip) {
     const fare = hometownFare(state.value.hometown) * 2
     const scale = c.homeFareScale == null ? 1 : Number(c.homeFareScale)
     const paid = Math.round(fare * scale)
-    c = { ...c, money: -paid, note: c.note + ' 来回车费 ¥' + paid + '（' + hometownById(state.value.hometown).label + '）。' }
+    c = { ...c, money: (Number(c.money) || 0) - paid, note: c.note + ' 来回车费 ¥' + paid + '（' + hometownById(state.value.hometown).label + '）。' }
   }
-  // 夜跑：金家岭去浮山西院要花 20 元交通费。
   if (c.nightRun === 'join' && currentCampus.value === '金家岭') {
-    c = { ...c, money: -20, note: c.note + ' 你从金家岭打车过去，花了 20 元。' }
+    c = { ...c, money: (Number(c.money) || 0) - 20, note: c.note + ' 你从金家岭打车过去，花了 20 元。' }
   }
-  // 旅游选择弹窗
   if (c.travelPicker && !state.value.travelPick) {
-    state.value.travelPick = {
-      eventId: e.id,
-      choiceIndex: i,
-      spots: drawTravelSpots(state.value.travelSpots, 4).map((s) => s.id)
-    }
+    state.value.travelPick = { eventId: e.id, choiceIndex: i }
     save()
     return
   }
-  // 四六级抢考位弹窗
-  if (c.cet && !state.value.cetPicker) {
+  // 四六级报名：先打开抢考位弹窗
+  if (c.cetPack && !opts.cetSignup) {
+    const packs = Array.isArray(c.cetPack) ? c.cetPack.slice() : []
     const cet = state.value.cet || {}
-    if (c.cet === 'cet6') {
-      if (!cetPassed(cet.cet4)) {
-        setTip('六级需要先通过四级（425 分）。先把四级拿下。')
-        return
-      }
-      if (cet6Locked(state.value)) {
-        setTip('六级刚过，这学期不能报名；隔一个学期再回来刷分。')
-        return
-      }
+    if (packs.includes('cet6')) {
+      if (!cetPassed(cet.cet4)) { setTip('六级报名需要先通过四级（425 分）。可以先只报四级。'); return }
+      if (cet6Locked(state.value)) { setTip('六级刚过，这学期不能报名；隔一个学期再回来刷分。'); return }
     }
-    state.value.cetPicker = { level: c.cet, eventId: e.id, choiceIndex: i }
+    if (Number(cet.signupStage) === stage) { setTip('这学期已经报过四六级了，不能重复报名。'); return }
+    state.value.cetPicker = { levels: packs, cursor: 0, results: [], choiceIndex: i, eventId: e.id, stage }
     save()
     return
   }
-  // 家教试讲 / 专业面试：先进入 4 道选择题的小游戏，答完再结算。
+  // 家教试讲 / 专业面试
   if ((c.quiz || c.interview) && !state.value.quiz) {
     const isInterview = Boolean(c.interview)
     state.value.quiz = {
       kind: isInterview ? 'interview' : 'tutor',
-      eventId: e.id,
-      choiceIndex: i,
+      eventId: e.id, choiceIndex: i,
       questions: isInterview ? drawInterviewQuiz(state.value.majorId, 4) : drawTutorQuiz(4),
-      index: 0,
-      correct: 0,
-      picked: null,
-      answered: false,
-      bonus: null
+      index: 0, correct: 0, picked: null, answered: false, bonus: null
     }
     save()
     return
@@ -1494,16 +1903,121 @@ function choose(i, opts = {}) {
     setTip('这项选择要花 ' + Math.abs(askMoney) + ' 元，你现在的存款不够。先攒钱，或选一个更稳妥的办法。')
     return
   }
-  const { delta, research } = applyEffects(c.e, 0.8)
+
+  const { delta, research } = applyEffects(c.e || {})
   const adjustAttr = (k, v) => {
     const before = Number(state.value.attrs[k]) || 0
     const after = clamp(before + v, 0, 100)
     state.value.attrs[k] = after
     delta[k] = (delta[k] || 0) + (after - before)
   }
-  let eventMoney = Number(c.money) || 0
+  const addChip = (k, icon, label, text, tone = 'up') => extraChips.push({ k: 'ex_' + k, icon, label, text, tone })
+  const extraChips = []
   let extraNote = ''
-  // 彩票：奖金、心态与「买多了就不那么在意」的钝感。
+  let totalMoney = Number(c.money) || 0
+  let totalResearch = research + Math.round((Number(c.research) || 0) * 0.5)
+  if (totalResearch) state.value.research = clamp(Number(state.value.research || 0) + totalResearch, 0, 100)
+  const compGain = Number(c.comp) || 0
+  if (compGain) state.value.comprehensive = clamp(Number(state.value.comprehensive || 0) + compGain, 0, 100)
+  const volGain = Number(c.vol) || 0
+  if (volGain) state.value.volunteerHours = (Number(state.value.volunteerHours) || 0) + volGain
+
+  if (c.f) addChoiceFlag(c.f)
+  if (c.removeFlag) {
+    const remove = Array.isArray(c.removeFlag) ? c.removeFlag : [c.removeFlag]
+    state.value.flags = state.value.flags.filter((x) => !remove.includes(x))
+  }
+  if (e.party) state.value.partyCount = (Number(state.value.partyCount) || 0) + 1
+  if (e.lotteryEvent) state.value.lotteryPointer = (Number(state.value.lotteryPointer) || 0) + 1
+  if (String(c.f || '').startsWith('dorm_raid')) state.value.dormRaids = (Number(state.value.dormRaids) || 0) + 1
+  if (c.dormPlan) state.value.dormPlan = c.dormPlan
+  if (c.dormMood) state.value.dormMood = clamp((Number(state.value.dormMood) || 70) + Number(c.dormMood), 0, 100)
+  if (c.family) state.value.familyScore = clamp((Number(state.value.familyScore) || 60) + Number(c.family), 0, 100)
+  if (c.homeTrip) state.value.familyScore = clamp((Number(state.value.familyScore) || 60) + 3, 0, 100)
+  if (c.takeoutVigilance) state.value.takeoutVigilance = Math.min(9, (Number(state.value.takeoutVigilance) || 0) + Number(c.takeoutVigilance))
+  if (c.gradPhoto) {
+    state.value.gradPhoto = { choice: c.gradPhoto, stage: state.value.stage, absMonth: state.value.absMonth }
+    const who = gradAttendance(c.gradPhoto)
+    if (c.gradPhoto === 'all' && !who.parents) { adjustAttr('mind', -2); extraNote += ' 爸妈最终没能来，你在视频里给他们看了图书馆门口的台阶。' }
+    if (c.gradPhoto === 'friends' && !who.friends) { adjustAttr('mind', -1); extraNote += ' 约的人没来齐，最后是室友陪你拍完了照。' }
+    if (c.gradPhoto === 'all' && who.parents && who.friends && who.mates) { adjustAttr('mind', 2); extraNote += ' 那天该来的人都来了，照片里没有空位。' }
+    if (c.gradPhoto === 'alone' && (who.parents || who.mates)) extraNote += ' 你以为会是一个人，结果还是有人记得这一天。'
+  }
+  if (c.cookDevice) {
+    state.value.cookMonths = 0
+    state.value.cookSaved = 0
+  }
+  if (c.cookConfiscate) {
+    state.value.flags = (state.value.flags || []).filter((x) => x !== 'cook_device')
+    addChoiceFlag('cook_caught')
+    const saved = Number(state.value.cookSaved) || 0
+    if (saved) extraNote += ' 这口锅前后帮你省了约 ' + saved + ' 元，但这次连锅带面都被收走了。'
+  }
+  if (c.nightRun === 'join') {
+    // 综测以学期重算为准，这里记一次志愿/服务经历
+    state.value.volunteerHours = (Number(state.value.volunteerHours) || 0) + 2
+  }
+  // 路线锁定（有 c.route 的事件都是明确的路线选择 / 退出）
+  if (c.route) {
+    const changed = setRoute(c.route, { force: true })
+    if (changed) extraNote += ' 去向意向已锁定为「' + routeLabel(c.route) + '」。'
+  }
+
+  // 小游戏结算
+  const quiz = state.value.quiz
+  let quizMoney = 0
+  let quizNote = ''
+  if (quiz?.bonus) {
+    const { correct, total } = quiz.bonus
+    const rate = total ? correct / total : 0
+    const baseMoney = Number(c.money) || 0
+    const isInterview = quiz.kind === 'interview'
+    const rateFactor = isInterview ? 0.3 + 0.7 * rate : 0.4 + 0.6 * rate
+    const finalMoney = Math.round((baseMoney * rateFactor) / 10) * 10
+    quizMoney = finalMoney - baseMoney
+    if (isInterview) {
+      const allRight = correct === total
+      const good = correct >= 3
+      const bad = correct <= 1
+      adjustAttr('mind', allRight ? 4 : good ? 2 : bad ? -3 : 0)
+      adjustAttr('anxiety', allRight ? -3 : good ? -1 : bad ? 5 : 0)
+      adjustAttr('skill', allRight ? 2 : good ? 1 : 0)
+      adjustAttr('experience', allRight ? 4 : good ? 2 : 1)
+      if (allRight) {
+        quizNote = baseMoney > 0
+          ? '四道专业题全部答对，面试官当场聊到了入职时间，签约金按最高档给：¥' + finalMoney + '。'
+          : '四道专业题全部答对，面试官当场说会优先推进流程。你把这家记在了名单第一行。'
+      } else if (good) {
+        quizNote = '四道专业题答对 ' + correct + ' 道，面试整体顺利' + (baseMoney > 0 ? '，签约金 ¥' + finalMoney : '，HR 说这两天给消息') + '。'
+      } else if (correct >= 2) {
+        quizNote = '答对 ' + correct + ' 道，面试官追问了几个基础概念' + (baseMoney > 0 ? '，最后按中档给了 ¥' + finalMoney : '，最后给了口头意向，让你等正式流程') + '。'
+      } else {
+        quizNote = '只答对 ' + correct + ' 道，几个基础问题卡了壳' + (baseMoney > 0 ? '，offer 降了一档，签约金只剩 ¥' + finalMoney : '，offer 虽然保住了，但被放进了备选池') + '。回去路上你把简历又改了一遍。'
+      }
+      if (correct >= 2) {
+        state.value.job = {
+          ...(state.value.job || defaultJob()),
+          offer: true,
+          company: state.value.job?.company || (state.value.majorId === 'clinical' ? '医院 / 医疗单位' : '秋招企业'),
+          source: state.value.job?.source || '秋招面试'
+        }
+      }
+    } else if (correct === total) {
+      adjustAttr('mind', 3); adjustAttr('anxiety', -1)
+      quizNote = '四道题全讲对了，家长很满意，按效果结了 ¥' + finalMoney + '。'
+    } else if (correct >= 3) {
+      adjustAttr('mind', 1)
+      quizNote = '答对 ' + correct + '/' + total + ' 题，家长按效果结了 ¥' + finalMoney + '。'
+    } else if (correct >= 2) {
+      quizNote = '答对 ' + correct + '/' + total + ' 题，家长按效果结了 ¥' + finalMoney + '。'
+    } else {
+      adjustAttr('mind', -2); adjustAttr('anxiety', 3); adjustAttr('body', -2)
+      quizNote = '只答对 ' + correct + '/' + total + ' 题，家长脸色不太好，最后只结了 ¥' + finalMoney + '。'
+    }
+  }
+  totalMoney += quizMoney
+
+  // 刮刮乐（与社交月联动）
   if (c.lottery) {
     const cost = Number(c.lottery) || 0
     const table = cost >= 50
@@ -1524,146 +2038,455 @@ function choose(i, opts = {}) {
       state.value.lotteryBest = Math.max(Number(state.value.lotteryBest) || 0, prize)
       adjustAttr('mind', prize >= 50000 ? 20 : prize >= 500 ? 8 : 3)
       adjustAttr('anxiety', prize >= 50000 ? -10 : -1)
-      extraNote = prize >= 50000
-        ? '你刮到最后一个数字，手停住了——五万元。老板凑过来看了三遍，说「你这运气，四年不用打工了」。'
-        : '中了 ¥' + prize + '。你把奖金截图发到宿舍群，室友说「见者有份」。'
-      if (prize >= 50000) state.value.flags = (state.value.flags || []).concat(['lottery_jackpot'])
+      totalMoney += prize
+      extraNote += prize >= 50000
+        ? ' 你刮到最后一个数字，手停住了——五万元。老板凑过来看了三遍，说「你这运气，四年不用打工了」。'
+        : ' 中了 ¥' + prize + '。你把奖金截图发到宿舍群，室友说「见者有份」。'
+      addChip('lottery', '🎰', '刮刮乐', '+¥' + prize, 'up')
+      if (prize >= 50000) addChoiceFlag('lottery_jackpot')
     } else {
       if (firstTimes) adjustAttr('mind', -2)
-      extraNote = firstTimes
-        ? '没中。你把刮开的纸片丢进垃圾桶，心里有点堵，但很快就算了。'
-        : '又没中。你已经没什么感觉了，老板说「下次好运」。'
-    }
-    eventMoney = -cost + prize
-  }
-  // 宿舍作息与冲突：记录本学期作息，氛围值随冲突升降。
-  if (c.dormPlan) state.value.dormPlan = c.dormPlan
-  if (c.dormMood) state.value.dormMood = clamp((Number(state.value.dormMood) || 70) + Number(c.dormMood), 0, 100)
-  // 家庭联系：回家、给家里打电话、节假日选择都会累积，毕业照那天会体现。
-  if (c.family) state.value.familyScore = clamp((Number(state.value.familyScore) || 60) + Number(c.family), 0, 100)
-  if (c.homeTrip) state.value.familyScore = clamp((Number(state.value.familyScore) || 60) + 3, 0, 100)
-  // 外卖警惕性：被偷过一次，后续概率会下降。
-  if (c.takeoutVigilance) state.value.takeoutVigilance = Math.min(9, (Number(state.value.takeoutVigilance) || 0) + Number(c.takeoutVigilance))
-  // 毕业照方案：真正谁来，要结合家庭、宿舍氛围、社交与恋爱状态。
-  if (c.gradPhoto) {
-    state.value.gradPhoto = { choice: c.gradPhoto, stage: state.value.stage, absMonth: state.value.absMonth }
-    const who = gradAttendance(c.gradPhoto)
-    if (c.gradPhoto === 'all' && !who.parents) {
-      state.value.attrs.mind = clamp(Number(state.value.attrs.mind) - 2, 0, 100)
-      extraNote += ' 爸妈最终没能来，你在视频里给他们看了图书馆门口的台阶。'
-    }
-    if (c.gradPhoto === 'friends' && !who.friends) {
-      state.value.attrs.mind = clamp(Number(state.value.attrs.mind) - 1, 0, 100)
-      extraNote += ' 约的人没来齐，最后是室友陪你拍完了照。'
-    }
-    if (c.gradPhoto === 'all' && who.parents && who.friends && who.mates) {
-      state.value.attrs.mind = clamp(Number(state.value.attrs.mind) + 2, 0, 100)
-      extraNote += ' 那天该来的人都来了，照片里没有空位。'
-    }
-    if (c.gradPhoto === 'alone' && (who.parents || who.mates)) {
-      extraNote += ' 你以为会是一个人，结果还是有人记得这一天。'
+      extraNote += firstTimes
+        ? ' 没中。你把刮开的纸片丢进垃圾桶，心里有点堵，但很快就算了。'
+        : ' 又没中。你已经没什么感觉了，老板说「下次好运」。'
     }
   }
-  if (c.cookDevice) {
-    state.value.cookMonths = 0
-    state.value.cookSaved = 0
-  }
-  if (c.cookConfiscate) {
-    state.value.flags = (state.value.flags || []).filter((x) => x !== 'cook_device')
-    addChoiceFlag('cook_caught')
-    const saved = Number(state.value.cookSaved) || 0
-    if (saved) extraNote += ' 这口锅前后帮你省了约 ' + saved + ' 元，但这次连锅带面都被收走了。'
-  }
-  // 路线选择：写入 state.route，结局与薪资都读它。
-  if (c.route) state.value.route = c.route
-  // 夜跑参与者：记一点综测，算是对「站出来」的微小认可。
-  if (c.nightRun === 'join') state.value.comprehensive = clamp((Number(state.value.comprehensive) || 30) + 1, 0, 100)
-  // 小游戏结算：家教看正确率发工资，专业面看正确率定签约金与面试评价。
-  const quiz = state.value.quiz
-  let quizMoney = 0
-  let quizNote = ''
-  if (quiz?.bonus) {
-    const { correct, total } = quiz.bonus
-    const rate = total ? correct / total : 0
-    const baseMoney = Number(c.money) || 0
-    const isInterview = quiz.kind === 'interview'
-    const rateFactor = isInterview ? 0.3 + 0.7 * rate : 0.4 + 0.6 * rate
-    const finalMoney = Math.round((baseMoney * rateFactor) / 10) * 10
-    quizMoney = finalMoney - baseMoney
-    const adjust = adjustAttr
-    if (isInterview) {
-      const allRight = correct === total
-      const good = correct >= 3
-      const bad = correct <= 1
-      adjust('mind', allRight ? 4 : good ? 2 : bad ? -3 : 0)
-      adjust('anxiety', allRight ? -3 : good ? -1 : bad ? 5 : 0)
-      adjust('skill', allRight ? 2 : good ? 1 : 0)
-      adjust('experience', allRight ? 4 : good ? 2 : 1)
-      if (allRight) {
-        quizNote = baseMoney > 0
-          ? '四道专业题全部答对，面试官当场聊到了入职时间，签约金按最高档给：¥' + finalMoney + '。'
-          : '四道专业题全部答对，面试官当场说会优先推进流程。你把这家记在了名单第一行。'
-      } else if (good) {
-        quizNote = '四道专业题答对 ' + correct + ' 道，面试整体顺利' + (baseMoney > 0 ? '，签约金 ¥' + finalMoney : '，HR 说这两天给消息') + '。'
-      } else if (correct >= 2) {
-        quizNote = '答对 ' + correct + ' 道，面试官追问了几个基础概念' + (baseMoney > 0 ? '，最后按中档给了 ¥' + finalMoney : '，最后给了口头意向，让你等正式流程') + '。'
-      } else {
-        quizNote = '只答对 ' + correct + ' 道，几个基础问题卡了壳' + (baseMoney > 0 ? '，offer 降了一档，签约金只剩 ¥' + finalMoney : '，offer 虽然保住了，但被放进了备选池') + '。回去路上你把简历又改了一遍。'
-      }
-    } else if (correct === total) {
-      adjust('mind', 3)
-      adjust('anxiety', -1)
-      quizNote = '四道题全讲对了，家长很满意，按效果结了 ¥' + finalMoney + '。'
-    } else if (correct >= 3) {
-      adjust('mind', 1)
-      quizNote = '答对 ' + correct + '/' + total + ' 题，家长按效果结了 ¥' + finalMoney + '。'
-    } else if (correct >= 2) {
-      quizNote = '答对 ' + correct + '/' + total + ' 题，家长按效果结了 ¥' + finalMoney + '。'
-    } else {
-      adjust('mind', -2)
-      adjust('anxiety', 3)
-      adjust('body', -2)
-      quizNote = '只答对 ' + correct + '/' + total + ' 题，家长脸色不太好，最后只结了 ¥' + finalMoney + '。'
+
+  // 大厂转正 / 就业 offer
+  if ((state.value.flags || []).includes('bigco_offer')) {
+    state.value.job = {
+      ...(state.value.job || defaultJob()),
+      offer: true,
+      company: state.value.job?.company || '大厂',
+      source: state.value.job?.source || '大厂转正'
     }
   }
-  let totalResearch = research + Math.round((Number(c.research) || 0) * 0.5)
-  if (totalResearch) state.value.research = clamp(Number(state.value.research || 0) + totalResearch, 0, 100)
-  const compGain = Number(c.comp) || 0
-  if (compGain) state.value.comprehensive = clamp(Number(state.value.comprehensive || 30) + compGain, 0, 100)
-  const volGain = Number(c.vol) || 0
-  if (volGain) state.value.volunteerHours = (Number(state.value.volunteerHours) || 0) + volGain
-  const money = eventMoney
-  const totalMoney = money + quizMoney
-  if (totalMoney) state.value.money = Math.max(0, Number(state.value.money) + totalMoney)
-  if (c.f) addChoiceFlag(c.f)
-  if (String(c.f || '').startsWith('dorm_raid')) state.value.dormRaids = (Number(state.value.dormRaids) || 0) + 1
-  if (c.removeFlag) {
-    const remove = Array.isArray(c.removeFlag) ? c.removeFlag : [c.removeFlag]
-    state.value.flags = state.value.flags.filter((x) => !remove.includes(x))
-  }
-  let licensePass = false
-  let licenseFail = false
-  let moneyDelta = totalMoney
-  if (c.licenseStep) {
-    const lic = { step: 0, passed: false, fails: 0, ...(state.value.license || {}) }
-    const need = c.licenseNeed || {}
-    const pass = Object.keys(need).every((k) => Number(state.value.attrs[k]) >= Number(need[k]))
-    if (pass) {
-      lic.step = Math.max(Number(lic.step) || 0, Number(c.licenseStep) || 0)
-      licensePass = true
-      if (lic.step >= 4) {
-        lic.passed = true
-        addChoiceFlag('license_done')
-      }
-    } else {
-      lic.fails = (Number(lic.fails) || 0) + 1
-      licenseFail = true
-      state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) + 5, 0, 100)
-      state.value.money = Math.max(0, Number(state.value.money) - 80)
-      moneyDelta -= 80
-    }
+
+  // 驾照报名
+  if (c.licenseStart) {
+    const lic = { ...(state.value.license || {}), enrolled: true, fundedBy: c.licenseStart }
     state.value.license = lic
+    if (c.licenseStart === 'family') {
+      extraNote += ' 爸妈垫付了 3200 元报名费；补考费要你自己出。'
+    } else {
+      extraNote += ' 3200 元报名费已从存款扣除；接下来每个寒暑假都可以选考几科。'
+    }
+    addChip('license_enroll', '🚗', '驾校报名', c.licenseStart === 'family' ? '家里垫付 3200' : '已付 3200', 'neutral')
   }
+  // 驾照练车 / 考试
+  if (c.licenseBatch != null) {
+    const maxB = licenseMaxBatch(state.value)
+    const res = applyLicenseBatch(c.licenseBatch, maxB)
+    totalMoney -= res.fee
+    if (res.passedCount) addChip('license_pass', '🚗', '驾照通过', res.passedCount + ' 科', 'up')
+    if (res.flunk) addChip('license_fail', '🚗', '挂科补考', res.flunk + ' 科 · ¥' + res.fee, 'down')
+    extraNote += ' ' + licenseResultNote(res) + (res.done ? '' : '')
+  }
+
+  // 补考
+  if (c.makeupPlan) {
+    const due = (state.value.makeupPending || []).filter((x) => !x.done && Number(x.dueStage) <= stage)
+    if (!due.length) {
+      extraNote += ' 这学期开学没有需要补考的科目。'
+    } else {
+      const a = state.value.attrs
+      const baseP = c.makeupPlan === 'serious' ? 0.84 : c.makeupPlan === 'teacher' ? 0.72 : 0.36
+      const planBonus = c.makeupPlan === 'teacher' ? ((Number(a.social) || 0) - 50) * 0.003 : 0
+      const p = clamp(baseP + ((Number(a.study) || 0) - 50) * 0.004 + ((Number(a.body) || 0) - 50) * 0.002 + planBonus - Math.max(0, (Number(a.anxiety) || 0) - 50) * 0.004, 0.08, 0.97)
+      let passedCount = 0
+      let failedCount = 0
+      const failedNames = []
+      const pending = (state.value.makeupPending || []).map((x) => {
+        if (x.done || Number(x.dueStage) > stage) return x
+        const pass = Math.random() < p
+        if (pass) passedCount++
+        else { failedCount++; failedNames.push(x.name || '挂科科目') }
+        return { ...x, done: true, passed: pass, makeupStage: stage }
+      })
+      state.value.makeupPending = pending
+      if (passedCount) {
+        state.value.unresolvedFailed = Math.max(0, (Number(state.value.unresolvedFailed) || 0) - passedCount)
+        addChoiceFlag('makeup_pass')
+        adjustAttr('mind', 2)
+        adjustAttr('anxiety', -2)
+      }
+      if (failedCount) {
+        addChoiceFlag('retake_course')
+        state.value.retakeCount = (Number(state.value.retakeCount) || 0) + failedCount
+        const fee = Math.min(failedCount * 200, Math.max(0, Number(state.value.money) || 0) + 50)
+        totalMoney -= fee
+        adjustAttr('mind', -3)
+        adjustAttr('anxiety', 4)
+        extraNote += ' 补考未通过：' + failedNames.join('、') + '，按重修处理，重修费共 ¥' + fee + '（已计入本月收支），并记入延毕风险。'
+      }
+      if (!failedCount) state.value.flags = (state.value.flags || []).filter((x) => x !== 'failed_course')
+      extraNote += ' 补考结果：' + due.length + ' 门中通过 ' + passedCount + ' 门（本次通过率约 ' + Math.round(p * 100) + '%）。' + (failedCount ? '' : ' 挂科记录已清除。')
+      if (passedCount) addChip('makeup', '📚', '补考通过', passedCount + ' 门', 'up')
+      if (failedCount) addChip('retake', '📚', '补考未过', failedCount + ' 门 · 重修', 'down')
+    }
+  }
+
+  // 推免
+  if (c.baoyanTarget) {
+    const ev = evaluateBaoyan(state.value)
+    let tier = c.baoyanTarget
+    let qualNote = ''
+    if (ev.qualified && tier === 'phd_self' && !phdEligible(major.value)) {
+      tier = 'self'
+      qualNote = '（本校没有对口博士点，按推免硕士处理）'
+    }
+    state.value.baoyan = {
+      ...(state.value.baoyan || defaultBaoyan()),
+      done: true,
+      qualified: ev.qualified,
+      target: tier,
+      tier: ev.qualified ? tier : '',
+      reasons: ev.reasons || [],
+      score: ev.score,
+      fallbackDone: false,
+      fallback: ''
+    }
+    if (ev.qualified) {
+      adjustAttr('mind', 4); adjustAttr('anxiety', -3)
+      extraNote += ' 推免结果：获得推免资格（综合分 ' + ev.score + '）。目标：' + (tier === 'phd_self' ? '本校直博' : tier === 'out' ? '外校 / 中科院' : '本校硕士') + '。' + qualNote
+      addChip('baoyan', '🏅', '推免资格', '已获得', 'up')
+    } else {
+      adjustAttr('mind', -4); adjustAttr('anxiety', 3)
+      extraNote += ' 推免结果：未获得推免资格（综合分 ' + ev.score + '）。原因：' + (ev.reasons || []).join('；') + '。'
+      addChip('baoyan_fail', '📉', '推免未获资格', ev.reasons[0] || '未达标', 'down')
+    }
+  }
+  if (c.baoyanFallback) {
+    const fb = c.baoyanFallback
+    const by = state.value.baoyan || defaultBaoyan()
+    state.value.baoyan = { ...by, fallbackDone: true, fallback: fb }
+    if (fb === 'kaoyan') {
+      setRoute('kaoyan_self', { force: true })
+      state.value.kaoyan = { ...(state.value.kaoyan || defaultKaoyan()), examTaken: false, scoreReady: false, result: null, retestDone: false, admitted: false, quit: false }
+      extraNote += ' 你临时改走考研本校路线，接下来只能靠最后两个月硬拼。'
+    } else if (fb === 'job') {
+      setRoute('job', { force: true })
+      state.value.job = { ...(state.value.job || defaultJob()), offer: true, company: state.value.job?.company || '青岛 · 本地企业', source: '秋招补投' }
+      extraNote += ' 你转投秋招补录，拿到了一份本地企业的 offer。'
+    } else {
+      setRoute('chill', { force: true })
+      extraNote += ' 你接受了结果，把重心放回课程和毕业设计。'
+    }
+  }
+
+  // 考研
+  if (c.kaoyanExamStart) {
+    const route = state.value.route
+    if (route === 'kaoyan_self' || route === 'kaoyan_out') {
+      const result = rollKaoyanResult(state.value)
+      state.value.kaoyan = {
+        ...(state.value.kaoyan || defaultKaoyan()),
+        examTaken: true, scoreReady: false, result, quit: false, retestDone: false, admitted: false, adjusted: false, adjustDone: false, second: false, fallback: '', adjustNote: ''
+      }
+      extraNote += ' 初试已结束，成绩将在寒假查询（初试总分 500，参考线 ' + result.line + '）。'
+      addChip('kaoyan_exam', '📝', '考研初试', '已考完', 'neutral')
+    }
+  }
+  if (c.kaoyanQuit) {
+    state.value.kaoyan = { ...(state.value.kaoyan || defaultKaoyan()), quit: true }
+    if (state.value.route === 'kaoyan_self' || state.value.route === 'kaoyan_out') setRoute('job', { force: true })
+    extraNote += ' 你走出考场 / 报名页面，给家里打了个电话，决定先工作。路线转为就业。'
+  }
+  if (c.kaoyanReveal) {
+    const ky = { ...(state.value.kaoyan || defaultKaoyan()) }
+    if (ky.examTaken && !ky.scoreReady) {
+      const result = ky.result || rollKaoyanResult(state.value)
+      ky.result = result
+      ky.scoreReady = true
+      ky.admitDecision = result.passed ? '待复试' : '待调剂 / 春招'
+      state.value.kaoyan = ky
+      if (result.passed) {
+        adjustAttr('mind', 3); adjustAttr('anxiety', -3)
+        extraNote += ' 初试成绩：政治 ' + result.politics + ' · 英语 ' + result.english + ' · 数学/专业课一 ' + result.math + ' · 专业课二 ' + result.majorPaper + '，总分 ' + result.total + '（参考线 ' + result.line + '）。总分和单科均过线，可以准备复试。'
+        addChip('kaoyan', '📖', '初试过线', result.total + ' 分', 'up')
+      } else {
+        adjustAttr('mind', -4); adjustAttr('anxiety', 4)
+        const why = (!result.singlePass && result.totalPass) ? '总分过线但单科未过线' : '总分未过线'
+        extraNote += ' 初试成绩：政治 ' + result.politics + ' · 英语 ' + result.english + ' · 数学/专业课一 ' + result.math + ' · 专业课二 ' + result.majorPaper + '，总分 ' + result.total + '（参考线 ' + result.line + '）。' + why + '，接下来只能准备调剂或春招。'
+        addChip('kaoyan_fail', '📖', '初试未过线', result.total + ' 分', 'down')
+      }
+    } else if (ky.scoreReady && ky.result) {
+      extraNote += ' 初试成绩已经查过了：总分 ' + ky.result.total + ' / 500（参考线 ' + ky.result.line + '）。'
+    }
+  }
+  if (c.kaoyanRetest) {
+    const ky = { ...(state.value.kaoyan || defaultKaoyan()) }
+    const res = rollKaoyanRetest(state.value, c.kaoyanRetest)
+    ky.retestDone = true
+    ky.retest = res
+    if (res.admitted) {
+      ky.admitted = true
+      adjustAttr('mind', 4); adjustAttr('anxiety', -3)
+      extraNote += ' 复试成绩 ' + res.retest + '，综合成绩 ' + res.totalPct + '（录取线 ' + res.cutoff + '）→ 拟录取！'
+      addChip('kaoyan_admit', '🎉', '复试拟录取', res.totalPct + ' 分', 'up')
+    } else {
+      adjustAttr('mind', -2); adjustAttr('anxiety', 3)
+      extraNote += ' 复试成绩 ' + res.retest + '，综合成绩 ' + res.totalPct + '（录取线 ' + res.cutoff + '）→ 未进入拟录取名单。接下来可以调剂或转春招。'
+      addChip('kaoyan_retest_fail', '📉', '复试未录取', res.totalPct + ' 分', 'down')
+    }
+    state.value.kaoyan = ky
+  }
+  if (c.kaoyanAdjust) {
+    const ky = { ...(state.value.kaoyan || defaultKaoyan()), adjustDone: true }
+    if (c.kaoyanAdjust === 'adjust') {
+      const r = ky.result || { total: 0, line: kaoyanLineFor(state.value) }
+      const gap = Math.max(0, Number(r.line || 0) - Number(r.total || 0))
+      const chance = clamp(0.22 + ((Number(state.value.attrs.study) || 0) - 60) * 0.005 + ((Number(state.value.attrs.mind) || 0) - 50) * 0.004 + (Number(r.total) >= Number(r.line) ? 0.15 : 0) - gap * 0.01, 0.08, 0.8)
+      if (Math.random() < chance) {
+        ky.admitted = true
+        ky.adjusted = true
+        ky.adjustNote = '调剂录取（B 区 / 冷门方向）'
+        adjustAttr('mind', 3); adjustAttr('anxiety', -2)
+        extraNote += ' 调剂系统里终于有一所学校发来了复试通知，你最终被调剂录取（概率约 ' + Math.round(chance * 100) + '%）。'
+        addChip('kaoyan_adjust', '🎓', '调剂录取', ky.adjustNote, 'up')
+      } else {
+        ky.adjustNote = '调剂未成功'
+        adjustAttr('mind', -3); adjustAttr('anxiety', 3)
+        extraNote += ' 调剂系统安静得像没开过，你填的几所学校都没有回音（概率约 ' + Math.round(chance * 100) + '%）。或许只能看春招或二战了。'
+        addChip('kaoyan_adjust_fail', '📉', '调剂未成功', '可以看春招', 'down')
+      }
+    } else if (c.kaoyanAdjust === 'spring') {
+      ky.fallback = 'spring'
+      state.value.job = { ...(state.value.job || defaultJob()), offer: true, company: state.value.job?.company || '青岛 / 济南 · 中型企业', source: '春招' }
+      extraNote += ' 你转投春招，拿到了一份本地企业的 offer。考研这条路先告一段落。'
+      addChip('spring_job', '💼', '春招 offer', '已获得', 'up')
+    } else {
+      ky.second = true
+      extraNote += ' 你把书重新摊开，决定二战。接下来的一年会很辛苦，但这是你自己选的路。'
+    }
+    state.value.kaoyan = ky
+  }
+
+  // 考公
+  if (c.civilMode) {
+    const res = rollCivilExam(state.value, c.civilMode)
+    state.value.civil = { ...res, done: true }
+    if (c.civilMode === 'qingdao') addChoiceFlag('gongkao_qingdao')
+    if (c.civilMode === 'home') addChoiceFlag('gongkao_home')
+    if (res.skipped) {
+      adjustAttr('mind', 1)
+      extraNote += ' 你放弃了省考，决定去企业。'
+    } else if (res.passed) {
+      addChoiceFlag('civil_pass')
+      adjustAttr('mind', 3); adjustAttr('anxiety', -2)
+      extraNote += ' 省考结果：' + res.note + '（笔试通过概率约 ' + res.chance + '%）'
+      addChip('civil', '🏛️', '省考笔试', '通过', 'up')
+    } else {
+      adjustAttr('mind', -2); adjustAttr('anxiety', 2)
+      extraNote += ' 省考结果：' + res.note + '（笔试通过概率约 ' + res.chance + '%）'
+      addChip('civil_fail', '📉', '省考未进面', '继续春招', 'down')
+    }
+  }
+
+  // 毕业典礼抽票
+  if (c.gradDraw) {
+    const g = { ...(state.value.graduation || defaultGraduation()), active: true, drawDone: true }
+    if (c.gradDraw === 'join') {
+      const won = Math.random() < 1 / 3
+      g.drawJoin = true
+      g.won = won
+      g.ticket = won ? 'won' : 'lost'
+      g.stage = won ? 'won' : 'lost'
+      g.title = won ? '🎉 中签了' : '😮‍💨 没中签'
+      g.detail = won
+        ? '你抽中了毕业典礼的门票。典礼前还要决定：自己去、送人，还是转给同学。'
+        : '1/3 的概率没有落在你头上。典礼前还可以买票、找朋友带，或者在宿舍看直播。'
+      g.result = ''
+      extraNote += won ? ' 抽签结果：中签了。毕业典礼前还需要决定这张票怎么用。' : ' 抽签结果：没中签。毕业典礼前还有别的进场办法。'
+      addChip('grad_ticket', won ? '🎉' : '😮‍💨', '毕业典礼抽签', won ? '中签' : '没中签', won ? 'up' : 'neutral')
+    } else {
+      g.drawJoin = false
+      g.won = false
+      g.ticket = 'skip'
+      g.stage = 'skipped'
+      g.title = '📺 没参加抽签'
+      g.detail = '你决定不凑抽签的热闹，典礼的事到时候再安排。'
+      g.result = ''
+      extraNote += ' 你没有参加抽签。典礼前仍可以买票、找朋友带，或在宿舍看直播。'
+    }
+    state.value.graduation = g
+  }
+  if (c.gradFollow) {
+    const g = { ...(state.value.graduation || defaultGraduation()), active: true }
+    const social = Number(state.value.attrs.social) || 0
+    let risk = false
+    let title = ''
+    let detail = ''
+    let result = c.gradFollow
+    let chipTone = 'good'
+    if (c.gradFollow === 'attend') {
+      addChoiceFlag('grad_ceremony')
+      title = '🎓 毕业典礼见证者'
+      detail = '你穿着学位服走进体育馆，和全场一起唱校歌。学位帽抛起来的那一刻，你忽然想起四年前拖着行李箱站在校门口的自己。'
+    } else if (c.gradFollow === 'gift') {
+      addChoiceFlag('grad_ticket_gift')
+      title = '🎁 把名额送给了重要的人'
+      detail = '你把票给了爸妈 / 朋友。对方在朋友圈发了九宫格，配文「谢谢我的神仙同学」。你点了个赞，觉得这张票比自己去还值。'
+    } else if (c.gradFollow === 'sell') {
+      addChoiceFlag('grad_ticket_seller')
+      risk = Math.random() < (social >= 75 ? 0 : social >= 60 ? 0.15 : 0.4)
+      if (risk) {
+        adjustAttr('social', -6)
+        addChoiceFlag('grad_exposed')
+        result = 'sell_risk'
+        title = '😅 卖票被挂上了校园墙'
+        detail = '票转了 300 元，但聊天记录被截了图。校园墙那条投稿下面，有人说「吃相难看」。你退了群，决定以后这种事只找熟人。'
+        chipTone = 'down'
+      } else {
+        title = '🤝 把名额转给了同学'
+        detail = '票转了 300 元，同学连说谢谢。你拿着这笔钱请室友吃了顿烧烤，算是给毕业季加了个菜。'
+      }
+    } else if (c.gradFollow === 'buy') {
+      risk = Math.random() < (social >= 75 ? 0.05 : social >= 60 ? 0.15 : 0.35)
+      if (risk) {
+        addChoiceFlag('grad_fake_ticket')
+        result = 'fake'
+        title = '😅 买到假票'
+        detail = '你把 350 元转过去，对方发来一张截图就再也没回消息。检票口刷不出信息，你站在体育馆外听完了一首校歌。'
+        chipTone = 'down'
+      } else {
+        addChoiceFlag('grad_ceremony')
+        addChoiceFlag('grad_ticket_buyer')
+        title = '🎓 花钱进了场'
+        detail = '你从同学的同学手里买到一张票，位置不算好，但能看清台上。毕业典礼结束时，你跟着人群慢慢往外走，觉得这 350 元花得挺值。'
+      }
+    } else if (c.gradFollow === 'friend') {
+      if (social >= 60) {
+        addChoiceFlag('grad_ceremony')
+        addChoiceFlag('grad_friend_bring')
+        title = '🎉 蹭到了朋友的票'
+        detail = '朋友把你带进了场，还分了你一半荧光棒。你坐在他旁边，听台上念到一个又一个名字，觉得人缘这东西，关键时候真有用。'
+      } else {
+        addChoiceFlag('grad_live')
+        result = 'friend_fail'
+        risk = true
+        title = '😅 没找到能带人的朋友'
+        detail = '你在群里问了一圈，大家都说票不够。最后你回到宿舍，和室友挤在电脑前看直播，顺便把学士服拍照发给了爸妈。'
+        chipTone = 'down'
+      }
+    } else {
+      addChoiceFlag('grad_live')
+      title = '📺 宿舍直播毕业典礼'
+      detail = '你买了炸鸡和可乐，和室友围在电脑前看直播。镜头扫过观众席时，你们一起找认识的人。虽然没有入场，但这场毕业典礼你也没缺席。'
+    }
+    state.value.graduation = {
+      ...g, followDone: true, follow: c.gradFollow, stage: 'done', result, title, detail, risk
+    }
+    extraNote += ' ' + detail
+    addChip('grad_follow', risk ? '😅' : '🎓', '毕业典礼', title.replace(/^[^\s]+\s/, ''), chipTone)
+  }
+
+  // 四六级报名结算
+  if (c.cetPack && opts.cetSignup && state.value.cetPicker) {
+    const picker = state.value.cetPicker
+    const cet = { ...(state.value.cet || defaultCet()) }
+    cet.signupStage = stage
+    cet.pending = Array.isArray(cet.pending) ? cet.pending.slice() : []
+    let feeTotal = 0
+    let failCount = 0
+    let okCount = 0
+    const parts = []
+    for (const r of picker.results || []) {
+      const label = cetLevelLabel(r.level)
+      if (r.success) {
+        okCount++
+        feeTotal += Number(r.fee) || 0
+        cet.pending = cet.pending.concat([{
+          level: r.level, dueStage: stage, campus: r.campus, transport: Number(r.transport) || 0,
+          fee: Number(r.fee) || 0, retake: !!r.retake, signupStage: stage, done: false
+        }])
+        parts.push(label + '·' + r.campus + '报名成功（¥' + r.fee + '，' + (r.retake ? '刷分' : '首考') + '，成绩在查分月出）')
+      } else {
+        failCount++
+        parts.push(label + '·' + r.campus + '考位没抢到')
+      }
+    }
+    if (failCount) {
+      const pen = applyEffects({ mind: -2 * failCount, anxiety: 5 * failCount, study: -1 * failCount })
+      for (const k of Object.keys(pen.delta || {})) {
+        if (pen.delta[k]) delta[k] = (delta[k] || 0) + pen.delta[k]
+      }
+    }
+    cet.attempts = (Number(cet.attempts) || 0) + okCount
+    totalMoney -= feeTotal
+    state.value.cet = cet
+    state.value.cetPicker = null
+    extraNote += ' 报名结果：' + parts.join('；') + '。'
+    if (failCount) extraNote += ' 没抢到考位的科目这学期不能再重试，心态和焦虑也受了影响。'
+    if (failCount) addChip('cet_fail', '📉', '抢考位失败', failCount + ' 科 · 不可重试', 'down')
+    if (okCount) addChip('cet_ok', '📝', '四六级报名', okCount + ' 科 · ¥' + feeTotal, 'neutral')
+    if (!picker.results?.length) extraNote += ' 你没有选择任何科目。'
+  }
+  // 四六级查分
+  if (c.cetReveal) {
+    const cet = { ...(state.value.cet || defaultCet()) }
+    const pending = Array.isArray(cet.pending) ? cet.pending.slice() : []
+    const due = pending.filter((p) => !p.done && Number(p.dueStage) <= stage)
+    const target = due.length ? due : []
+    if (!target.length) {
+      extraNote += ' 这学期没有到期的四六级成绩。'
+    } else {
+      const results = []
+      let passNew = 0
+      let failCount = 0
+      let improved = 0
+      for (const p of target) {
+        const old = Number(cet[p.level]) || 0
+        let score = rollCetScore(state.value, p.level)
+        const pass = cetPassed(score)
+        let best = old
+        if (p.level === 'cet4') {
+          best = Math.max(old, score)
+          if (pass) {
+            passNew++
+            if (old < CET_PASS || score >= old) cet.cet4PassStage = stage
+            addChoiceFlag('cet4_pass')
+          } else failCount++
+          if (old > 0 && score > old) improved++
+          cet.cet4 = best
+        } else {
+          best = Math.max(old, score)
+          if (pass) {
+            passNew++
+            if (old < CET_PASS || score >= old) cet.cet6PassStage = stage
+            addChoiceFlag('cet6_pass')
+            if (old < 500 && score >= 500) addChoiceFlag('cet6_500')
+          } else failCount++
+          if (old > 0 && score > old) improved++
+          cet.cet6 = best
+        }
+        results.push({ level: p.level, score, best, old, passed: pass, retake: !!p.retake, campus: p.campus, dueStage: p.dueStage })
+        p.done = true
+        p.doc = true
+      }
+      cet.pending = pending
+      cet.lastReveal = { stage, results }
+      state.value.cet = cet
+      if (c.cetReveal === 'calm') { adjustAttr('mind', 1); adjustAttr('anxiety', 1) }
+      else if (c.cetReveal === 'roommate') adjustAttr('social', 1)
+      else adjustAttr('family', 0)
+      if (passNew > 0) { adjustAttr('mind', 2 * passNew); adjustAttr('anxiety', -2 * passNew) }
+      if (failCount > 0) { adjustAttr('mind', -3 * failCount); adjustAttr('anxiety', 4 * failCount) }
+      const lines = results.map((r) => {
+        const label = cetLevelLabel(r.level)
+        if (r.retake && r.old > 0) {
+          return label + '刷分：' + r.score + '（原 ' + r.old + ' → 取最高 ' + r.best + '，' + (r.passed ? '通过' : '未过 425') + '）'
+        }
+        return label + '：' + r.score + ' / 710（' + (r.passed ? '通过' : '未过 425') + '）'
+      })
+      extraNote += ' 查分结果：' + lines.join('；') + '。'
+      if (passNew) addChip('cet_pass', '✅', '四六级通过', passNew + ' 科', 'up')
+      if (failCount) addChip('cet_fail', '📉', '四六级未过', failCount + ' 科', 'down')
+      if (improved) addChip('cet_up', '📈', '刷分提高', improved + ' 科', 'up')
+    }
+  }
+
+  // 挑战 / 传说目击 / 结局
   if ((e.tags || []).includes('legend')) {
     const legends = meta.value.legends || []
     if (!legends.includes(e.id)) {
@@ -1672,11 +2495,9 @@ function choose(i, opts = {}) {
     }
   }
   if (c.badEnd && Number(state.value.stage) !== 1) {
-    // 用户口径：错误结局集中在大一上，后面的类似失误改成通报 / 扣心态，
-    // 不让玩家玩了很久之后被一个随机选项直接送走。
-    state.value.attrs.mind = clamp(Number(state.value.attrs.mind) - 6, 0, 100)
-    state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) + 8, 0, 100)
-    state.value.comprehensive = clamp(Number(state.value.comprehensive || 30) - 4, 0, 100)
+    adjustAttr('mind', -6)
+    adjustAttr('anxiety', 8)
+    state.value.comprehensive = clamp(Number(state.value.comprehensive || 0) - 4, 0, 100)
     addChoiceFlag('close_call')
     extraNote += ' 这次没有走到最坏的那一步：学院给了通报批评，扣了综测，也让你后怕了很久。'
   }
@@ -1684,24 +2505,15 @@ function choose(i, opts = {}) {
     state.value.endingId = c.badEnd
     recordEnding(c.badEnd)
   }
-  if (!e.repeatable && !state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
-  const note = licenseFail
-    ? (c.failNote || '考试没通过。你在考场外站了一会儿，教练说下次再约。')
-    : ((c.note || '') + (extraNote ? ' ' + extraNote : '') + (quizNote ? ' ' + quizNote : ''))
-  state.value.log = state.value.log.concat([{
-    stage: state.value.stage,
-    month: state.value.month,
-    absMonth: state.value.absMonth,
-    eventId: e.id,
-    title: e.title,
-    choice: c.t,
-    note,
-    delta,
-    money: moneyDelta,
-    research: totalResearch
+  if (!e.mechanic && !(state.value.seen || []).includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
+  if (totalMoney) state.value.money = Math.max(0, (Number(state.value.money) || 0) + totalMoney)
+  const note = ((c.note || '') + (extraNote ? (c.note ? ' ' : '') + extraNote : '') + (quizNote ? ' ' + quizNote : '')).trim()
+  state.value.log = (state.value.log || []).concat([{
+    stage: state.value.stage, month: state.value.month, absMonth: state.value.absMonth,
+    eventId: e.id, title: e.title, choice: c.t, note, delta, money: totalMoney, research: totalResearch
   }])
   state.value.resultNote = note
-  state.value.pending = { delta, money: moneyDelta, research: totalResearch, comp: compGain, vol: volGain, licensePass, licenseFail }
+  state.value.pending = { delta, money: totalMoney, research: totalResearch, comp: compGain, vol: volGain, extra: extraChips }
   if (c.badEnd && Number(state.value.stage) === 1) state.value.pending.badEnd = c.badEnd
   state.value.quiz = null
   state.value.cetPicker = null
@@ -1717,14 +2529,11 @@ function answerQuiz(optIndex) {
   if (optIndex === q.questions[q.index].answer) q.correct = (Number(q.correct) || 0) + 1
   save()
 }
-
 function quizNext() {
   const q = state.value.quiz
   if (!q) return
   if (q.index + 1 < q.questions.length) {
-    q.index += 1
-    q.picked = null
-    q.answered = false
+    q.index += 1; q.picked = null; q.answered = false
     save()
     return
   }
@@ -1745,14 +2554,19 @@ function chooseTravelSpot(spotId) {
   if (!p) return
   const spot = travelSpotById(spotId)
   if (!spot) return
-  const owned = Array.isArray(state.value.travelSpots) ? state.value.travelSpots : []
-  const first = !owned.includes(spot.id)
-  if (first) state.value.travelSpots = owned.concat([spot.id])
+  if ((Number(state.value.money) || 0) < (Number(spot.cost) || 0)) {
+    setTip('这个景点需要 ¥' + spot.cost + '，存款不够，换一个或先攒钱。')
+    return
+  }
+  const ownedBefore = Array.isArray(state.value.travelSpots) && state.value.travelSpots.includes(spot.id)
+  const owned = Array.isArray(state.value.travelSpots) ? state.value.travelSpots.slice() : []
+  if (!ownedBefore) owned.push(spot.id)
+  state.value.travelSpots = owned
   const pick = { ...p }
   state.value.travelPick = null
-  choose(pick.choiceIndex, { spot })
-  if (first) {
-    state.value.resultNote = (state.value.resultNote || '') + ' 图鉴收录：' + spot.name + '（' + (new Set(state.value.travelSpots).size) + '/' + TRAVEL_SPOTS.length + '）'
+  choose(pick.choiceIndex, { spot, revisit: ownedBefore })
+  if (!ownedBefore) {
+    state.value.resultNote = (state.value.resultNote || '') + ' 图鉴收录：' + spot.name + '（' + owned.length + '/' + TRAVEL_SPOTS.length + '，还差 ' + Math.max(0, TRAVEL_SPOTS.length - owned.length) + ' 个）。'
     save()
   }
 }
@@ -1763,43 +2577,31 @@ function cancelTravelPick() {
 function pickCetCampus(campus) {
   const p = state.value.cetPicker
   if (!p) return
-  const level = p.level
+  const level = p.levels[p.cursor]
+  if (!level) return
   const rate = CET_SEAT_RATE[level]?.[campus] ?? 0.5
   const got = Math.random() < rate
-  if (!got) {
-    state.value.cetPicker = null
-    const who = level === 'cet6' ? '六级' : '四级'
-    setTip(campus + '的' + who + '名额没抢到。换一个校区，或者下次再试。')
-    save()
-    return
-  }
   const transport = campus === currentCampus.value ? 0 : CET_TRANSPORT
   const fee = CET_FEE + transport
-  if ((Number(state.value.money) || 0) < fee) {
-    setTip('报名费 ' + CET_FEE + ' 元' + (transport ? ' + 跨校区交通 ' + transport + ' 元' : '') + '，你的存款不够。')
+  const result = { level, campus, success: got, rate, transport, fee }
+  if (got) result.retake = cetIsRetake(state.value, level)
+  state.value.cetPicker = {
+    ...p,
+    results: (p.results || []).concat([result]),
+    cursor: p.cursor + 1
+  }
+  if (state.value.cetPicker.cursor >= p.levels.length) {
+    choose(p.choiceIndex, { cetSignup: true })
     return
   }
-  const score = rollCetScore(state.value, level)
-  const passed = cetPassed(score)
-  const cet = { ...(state.value.cet || {}) }
-  cet.attempts = (Number(cet.attempts) || 0) + 1
-  if (level === 'cet4') {
-    cet.cet4 = Math.max(Number(cet.cet4) || 0, score)
-    if (passed) cet.cet4PassStage = state.value.stage
-  } else {
-    cet.cet6 = Math.max(Number(cet.cet6) || 0, score)
-    if (passed) cet.cet6PassStage = state.value.stage
-  }
-  state.value.cet = cet
-  const label = cetLevelLabel(level)
-  const note = label + '成绩 ' + score + ' / 710，' + (passed ? '通过。' : '未过 425。')
-    + (level === 'cet6' && passed ? '按规定，下学期不能再报名，隔一个学期才能回来刷分。' : '')
-    + (transport ? ' 考点在' + campus + '，你从' + currentCampus.value + '过去，多花了 ' + transport + ' 元交通费。' : '')
-  const pick = { ...p }
-  state.value.cetPicker = null
-  choose(pick.choiceIndex, { cetResult: { level, score, passed, transport, note } })
+  save()
 }
 function cancelCetPicker() {
+  if (!state.value.cetPicker) return
+  if (state.value.cetPicker.cursor > 0 || (state.value.cetPicker.results || []).length) {
+    setTip('已经点过抢考位了，这次机会不能重来。')
+    return
+  }
   state.value.cetPicker = null
   save()
 }
@@ -1815,63 +2617,163 @@ function nextEvent() {
     state.value.pending = null
     save()
   } else {
+    settleMonthEnd()
     setPhase('month')
   }
 }
 
-/** 学期末评定：综测增长 + 优秀学生奖学金；春季学期再加国家奖学金/励志/助学金。 */
+/* ---------------- 月末 / 学期末结算 ---------------- */
+function settleMonthEnd() {
+  const s = state.value
+  const key = Number(s.stage) * 100 + Number(s.month)
+  if (s.monthSettledFor === key) return
+  const notes = []
+  const money = Number(s.money) || 0
+  if (money < 800) {
+    shiftAttr('anxiety', 3)
+    shiftAttr('mind', -1)
+    notes.push('存款低于 800：焦虑 +3、心态 -1')
+  } else if (money >= 12000) {
+    shiftAttr('anxiety', -2)
+    const cut = Math.min(100, Math.max(0, Math.floor(Number(s.money) || 0)))
+    if (cut > 0) {
+      s.money = Math.max(0, Number(s.money) - cut)
+      const idx = (s.ledger || []).findIndex((l) => l.stage === s.stage && l.month === s.month)
+      if (idx >= 0) {
+        const l = s.ledger[idx]
+        s.ledger[idx] = { ...l, misc: (Number(l.misc) || 0) + cut, net: (Number(l.net) || 0) - cut }
+      }
+      notes.push('存款 ≥ 12000：焦虑 -2，人情往来支出 -' + cut + ' 元')
+    } else {
+      notes.push('存款 ≥ 12000：焦虑 -2')
+    }
+  } else if (money >= 6000) {
+    shiftAttr('anxiety', -1)
+    notes.push('存款 ≥ 6000：焦虑 -1')
+  }
+  const decay = {}
+  for (const k of ['study', 'social', 'skill', 'experience', 'mind']) {
+    const v = Number(s.attrs[k]) || 0
+    const d = v >= 70 ? -2 : v >= 60 ? -1 : 0
+    if (d) {
+      s.attrs[k] = clamp(v + d, 0, 100)
+      decay[k] = d
+    }
+  }
+  const body = Number(s.attrs.body) || 0
+  const noBodyDecay = ['fitness', 'home'].includes(s.lastBudget)
+  const bd = noBodyDecay ? 0 : (body >= 70 ? -2 : body >= 60 ? -1 : 0)
+  if (bd) {
+    s.attrs.body = clamp(body + bd, 0, 100)
+    decay.body = bd
+  }
+  const animParts = Object.keys(decay).map((k) => (ATTR_LABELS[k] || k) + ' ' + decay[k])
+  if (animParts.length) notes.push('月末自然回落：' + animParts.join(' · '))
+  const anx = Number(s.attrs.anxiety) || 0
+  if (anx >= 80) {
+    s.attrs.mind = clamp((Number(s.attrs.mind) || 0) - 2, 0, 100)
+    notes.push('高焦虑侵蚀心态 -2')
+  } else if (anx >= 70) {
+    s.attrs.mind = clamp((Number(s.attrs.mind) || 0) - 1, 0, 100)
+    notes.push('焦虑偏高，心态 -1')
+  }
+  s.monthSettleNotes = notes
+  s.monthSettledFor = key
+  save()
+}
+
 function settleSemesterRewards() {
-  const study = Number(state.value.attrs.study) || 0
-  const exam = examScoreFor(state.value)
+  const s = state.value
+  const stage = Number(s.stage) || 1
+  const noise = Math.round((Math.random() * 2 - 1) * 6)
+  s.examNoise = noise
+  const exam = examScoreFor(s)
   const rank = examRankFor(exam)
-  state.value.termExam = { score: exam, rank: rank.label, tone: rank.tone, note: rank.note }
-  const checkVolunteer = Number(state.value.stage) % 2 === 0
-  const comp = semesterCompAfter(state.value, checkVolunteer, exam)
-  state.value.compBreakdown = compBreakdown(state.value, checkVolunteer, exam)
-  state.value.comprehensive = comp
-  state.value.lastVolunteer = Number(state.value.volunteerHours) || 0
-  const term = TERM_SCHOLARSHIPS.find((s) => exam >= s.minScore && comp >= s.minComp) || null
-  state.value.termScholarship = term
-    ? { id: term.id, name: term.name, amount: term.amount, study, exam, comp }
-    : null
+  const failedCourses = exam < 60 ? (exam < 50 ? 2 : 1) : 0
+  const gpa = exam >= 60 ? Math.max(0, Math.min(5, (exam - 50) / 10)) : 0
+  s.termFailed = failedCourses
+  s.termExam = {
+    score: exam, gpa: gpa.toFixed(1), rank: rank.label, tone: rank.tone,
+    note: rank.note + (failedCourses ? ' 本学期挂科 ' + failedCourses + ' 门，下学期开学要补考。' : ''),
+    noise, failedCourses, formula: '学业58% + 出勤14% + 体力10% + 心态8% + 低焦虑10% ± 波动'
+  }
+  if (failedCourses > 0) {
+    addChoiceFlag('failed_course')
+    s.unresolvedFailed = (Number(s.unresolvedFailed) || 0) + failedCourses
+    const names = COURSE_NAMES[s.majorId] || ['专业基础课', '专业必修课']
+    const pending = Array.isArray(s.makeupPending) ? s.makeupPending.slice() : []
+    for (let i = 0; i < failedCourses; i++) {
+      pending.push({
+        id: 'mk_' + stage + '_' + i + '_' + Math.floor(Math.random() * 1e6),
+        name: names[Math.min(names.length - 1, i)],
+        dueStage: stage + 1, term: stage, passed: false, done: false
+      })
+    }
+    s.makeupPending = pending
+  }
+  const checkVolunteer = stage % 2 === 0
+  const comp = semesterCompAfter(s, checkVolunteer, exam)
+  s.compBreakdown = compBreakdown(s, checkVolunteer, exam)
+  s.comprehensive = comp
+  s.compHistory = (Array.isArray(s.compHistory) ? s.compHistory : []).concat([comp])
+  s.lastVolunteer = Number(s.volunteerHours) || 0
+  // 学期优秀学生奖学金
+  let term = null
+  let termReason = ''
+  if (failedCourses > 0) {
+    termReason = '本学期有 ' + failedCourses + ' 门挂科，不符合优秀学生奖学金评选条件。'
+  } else {
+    term = TERM_SCHOLARSHIPS.find((x) => exam >= x.minScore && comp >= x.minComp) || null
+    if (!term) {
+      const third = TERM_SCHOLARSHIPS[TERM_SCHOLARSHIPS.length - 1]
+      const reasons = []
+      if (exam < third.minScore) reasons.push('期末 ' + exam + ' 未到三等线 ' + third.minScore)
+      if (comp < third.minComp) reasons.push('综测 ' + comp + ' 未到三等线 ' + third.minComp)
+      if (!reasons.length) reasons.push('排名未进入奖学金名额')
+      termReason = '未达到优秀学生奖学金线：' + reasons.join('；') + '。'
+    }
+  }
+  s.termScholarship = term ? { id: term.id, name: term.name, amount: term.amount, exam, comp } : null
+  s.scholarshipReason = termReason
   if (term) {
-    state.value.money += term.amount
-    state.value.scholarships = (state.value.scholarships || []).concat([{
-      stage: state.value.stage, kind: '学期', id: term.id, name: term.name, amount: term.amount
-    }])
+    s.money = (Number(s.money) || 0) + term.amount
+    s.scholarships = (s.scholarships || []).concat([{ stage, kind: '学期', id: term.id, name: term.name, amount: term.amount }])
   }
+  // 学年奖学金 / 助学金
   let year = null
-  if (Number(state.value.stage) % 2 === 0) {
-    year = YEAR_SCHOLARSHIPS.find((s) => {
-      if (s.needLoan && !state.value.loan) return false
-      if (s.minScore != null && exam < s.minScore) return false
-      if (s.minComp != null && comp < s.minComp) return false
-      return true
-    }) || null
+  let yearReason = ''
+  if (stage % 2 === 0) {
+    const national = YEAR_SCHOLARSHIPS.find((x) => x.id === 'national')
+    const inspire = YEAR_SCHOLARSHIPS.find((x) => x.id === 'inspire')
+    const grant = YEAR_SCHOLARSHIPS.find((x) => x.id === 'grant')
+    const unresolved = Number(s.unresolvedFailed) || 0
+    if (s.loan) {
+      if (exam >= national.minScore && comp >= national.minComp && failedCourses === 0 && unresolved === 0) year = national
+      else if (exam >= inspire.minScore && comp >= inspire.minComp && unresolved === 0) year = inspire
+      else {
+        year = grant
+        yearReason = '国家奖学金 / 励志奖学金未达到成绩或综合条件，按家庭经济困难认定发放国家助学金。'
+      }
+    } else if (exam >= national.minScore && comp >= national.minComp && failedCourses === 0 && unresolved === 0) {
+      year = national
+    } else {
+      yearReason = '国家奖学金要求学年期末 ≥' + national.minScore + '、综测 ≥' + national.minComp + ' 且无挂科；未申请家庭经济困难认定，不能参评励志 / 助学金。'
+    }
   }
-  state.value.yearScholarship = year
-    ? { id: year.id, name: year.name, amount: year.amount, study, exam, comp }
-    : null
+  s.yearScholarship = year ? { id: year.id, name: year.name, amount: year.amount, exam, comp } : null
+  s.yearScholarshipReason = yearReason
   if (year) {
-    state.value.money += year.amount
-    state.value.scholarships = (state.value.scholarships || []).concat([{
-      stage: state.value.stage, kind: '学年', id: year.id, name: year.name, amount: year.amount
-    }])
+    s.money = (Number(s.money) || 0) + year.amount
+    s.scholarships = (s.scholarships || []).concat([{ stage, kind: '学年', id: year.id, name: year.name, amount: year.amount }])
   }
-  if (Number(state.value.stage) % 2 === 0) state.value.volunteerHours = 0
+  if (stage % 2 === 0) s.volunteerHours = 0
+  save()
 }
 
 function finishMonth() {
-  // 月末经济结算：存款过少有压力，存款宽裕带来一点心态。
-  const money = Number(state.value.money) || 0
-  if (money < 800) {
-    state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) + 3, 0, 100)
-    state.value.attrs.mind = clamp(Number(state.value.attrs.mind) - 1, 0, 100)
-  } else if (money >= 8000) {
-    state.value.attrs.anxiety = clamp(Number(state.value.attrs.anxiety) - 1, 0, 100)
-  }
-  if ((Number(state.value.month) || 1) < MONTHS_PER_TERM) {
-    state.value.month = (Number(state.value.month) || 1) + 1
+  settleMonthEnd()
+  if (Number(state.value.month) < maxMonth.value) {
+    state.value.month = Number(state.value.month) + 1
     beginMonth()
     return
   }
@@ -1886,8 +2788,6 @@ function finishSemester() {
   const attrs = state.value.attrs
   const lastStage = state.value.stage >= totalStages.value
   if (!lastStage && Number(attrs.anxiety) >= 85 && Number(attrs.mind) < 30) {
-    // 错误结局只在大一上出现；之后再撑不住，改成强制休整与惩罚，
-    // 不让玩家玩了几个学期后被一句话送走。
     if (Number(state.value.stage) === 1) {
       state.value.endingId = 'end_suspension'
       recordEnding('end_suspension')
@@ -1896,24 +2796,20 @@ function finishSemester() {
     }
     attrs.mind = clamp(Number(attrs.mind) - 8, 0, 100)
     attrs.anxiety = clamp(Number(attrs.anxiety) - 18, 0, 100)
-    state.value.comprehensive = clamp(Number(state.value.comprehensive || 30) - 3, 0, 100)
+    state.value.comprehensive = clamp(Number(state.value.comprehensive || 0) - 3, 0, 100)
     state.value.restNote = '这学期你几乎撑不住了。辅导员替你申请了两周休整，课程顺延，状态勉强拉了回来；如果再这样下去，毕业会变得很难。'
     addChoiceFlag('forced_rest')
   }
   if (lastStage) {
-    // 最后学期保留焦虑原值参与退学 / 延毕判定，只结算高焦虑的心态惩罚。
-    if (Number(attrs.anxiety) >= 80) {
-      attrs.mind = clamp(Number(attrs.mind) - 6, 0, 100)
-    }
+    if (Number(attrs.anxiety) >= 80) attrs.mind = clamp(Number(attrs.mind) - 6, 0, 100)
     const id = resolveDetailEnding(state.value)
     state.value.endingId = id
     recordEnding(id)
     setPhase('ending')
+    save()
     return
   }
-  if (Number(attrs.mind) >= 75 && Number(attrs.anxiety) > 0) {
-    attrs.anxiety = clamp(Number(attrs.anxiety) - 4, 0, 100)
-  }
+  if (Number(attrs.mind) >= 75 && Number(attrs.anxiety) > 0) attrs.anxiety = clamp(Number(attrs.anxiety) - 4, 0, 100)
   if (Number(attrs.anxiety) >= 80) {
     attrs.mind = clamp(Number(attrs.mind) - 6, 0, 100)
     attrs.anxiety = clamp(Number(attrs.anxiety) - 8, 0, 100)
@@ -1921,14 +2817,21 @@ function finishSemester() {
   state.value.stage++
   state.value.month = 1
   state.value.absMonth = (state.value.stage - 1) * MONTHS_PER_TERM + 1
+  state.value.termFailed = 0
+  state.value.termExam = null
+  state.value.compBreakdown = null
+  state.value.termScholarship = null
+  state.value.yearScholarship = null
+  state.value.scholarshipReason = ''
+  state.value.yearScholarshipReason = ''
   beginMonth()
 }
 
+/* ---------------- 延长路线 ---------------- */
 function startExtended() {
   if (!canExtend.value) return
   showExtendConfirm.value = true
 }
-
 function confirmExtended() {
   if (!canExtend.value) return
   state.value.extendedRoute = extendRoute.value
@@ -1937,7 +2840,6 @@ function confirmExtended() {
   showExtendConfirm.value = false
   setPhase('extend')
 }
-
 function chooseExtend(i) {
   const stage = extendStageData.value
   if (!stage) return
@@ -1947,10 +2849,7 @@ function chooseExtend(i) {
   const delta = {}
   let research = Number(c.research) || 0
   for (const k of Object.keys(c.e || {})) {
-    if (k === 'research') {
-      research += Number(c.e[k]) || 0
-      continue
-    }
+    if (k === 'research') { research += Number(c.e[k]) || 0; continue }
     if (k === 'money') continue
     const before = Number(attrs[k]) || 0
     attrs[k] = clamp(before + Number(c.e[k]), 0, 100)
@@ -1962,12 +2861,7 @@ function chooseExtend(i) {
   const flags = state.value.flags.slice()
   if (c.f && !flags.includes(c.f)) flags.push(c.f)
   state.value.flags = flags
-  state.value.extendedLog = state.value.extendedLog.concat([{
-    title: stage.title,
-    choice: c.t,
-    note: c.note,
-    delta
-  }])
+  state.value.extendedLog = state.value.extendedLog.concat([{ title: stage.title, choice: c.t, note: c.note, delta }])
   state.value.extendedStage++
   if (state.value.extendedStage >= extendData.value.stages.length) {
     const id = resolveExtendedEnding(state.value.extendedRoute, state.value)
@@ -1978,7 +2872,6 @@ function chooseExtend(i) {
     setPhase('extendBreak')
   }
 }
-
 function continueExtended() {
   if (!extendStageData.value) {
     const id = resolveExtendedEnding(state.value.extendedRoute, state.value)
@@ -1989,7 +2882,6 @@ function continueExtended() {
   }
   setPhase('extend')
 }
-
 function settleExtendedEarly() {
   if (!state.value.extendedStage) return
   const id = resolveExtendedEarly(state.value.extendedRoute, state.value)
@@ -1997,28 +2889,23 @@ function settleExtendedEarly() {
   recordEnding(id)
   setPhase('extendEnding')
 }
-
 function openBook(from) {
   bookReturn.value = from || 'play'
   setPhase('book')
 }
 function closeBook() {
-  setPhase(bookReturn.value)
+  setPhase(bookReturn.value || 'play')
 }
-
 function restart() {
-  const m = state.value.majorId
-  const y = state.value.year
-  const g = state.value.gender || 'male'
-  state.value = { ...defaultState(), majorId: m, year: y, gender: g }
-  selectedMajor.value = m
-  selectedYear.value = y
-  selectedGender.value = g
+  const y = selectedYear.value
+  const g = selectedGender.value
+  const h = selectedHometown.value
+  state.value = { ...defaultState(), year: Number(y), gender: g, hometown: h }
+  selectedMajor.value = 'cs'
   phase.value = 'config'
   showRestart.value = false
   save()
 }
-
 function manualSave() {
   setJson(SLOT_KEY, state.value)
   slotExists.value = true
@@ -2027,33 +2914,16 @@ function manualSave() {
 function loadSlot() {
   const saved = getJson(SLOT_KEY, null)
   if (!saved || !saved.majorId) { setTip('没有可读取的存档'); return }
-  state.value = Object.assign(defaultState(), saved, {
-    attrs: { ...defaultState().attrs, ...(saved.attrs || {}) },
-    flags: Array.isArray(saved.flags) ? saved.flags : [],
-    seen: Array.isArray(saved.seen) ? saved.seen : [],
-    log: Array.isArray(saved.log) ? saved.log : [],
-    queue: Array.isArray(saved.queue) ? saved.queue : [],
-    graduation: { ...defaultGraduation(), ...(saved.graduation || {}) },
-    license: { step: 0, passed: false, fails: 0, ...(saved.license || {}) },
-    cet: { ...defaultState().cet, ...(saved.cet || {}) },
-    travelSpots: Array.isArray(saved.travelSpots) ? saved.travelSpots.filter((x) => travelSpotById(x)) : [],
-    dormMood: saved.dormMood == null ? 70 : Math.max(0, Math.min(100, Number(saved.dormMood) || 0)),
-    ledger: Array.isArray(saved.ledger) ? saved.ledger : [],
-    month: Math.min(MONTHS_PER_TERM, Math.max(1, Number(saved.month) || 1)),
-    absMonth: Number(saved.absMonth) || ((Number(saved.stage) || 1) - 1) * MONTHS_PER_TERM + (Number(saved.month) || 1),
-    extendedLog: Array.isArray(saved.extendedLog) ? saved.extendedLog : []
-  })
+  state.value = normalizeState(saved)
   selectedMajor.value = state.value.majorId || 'cs'
   selectedYear.value = state.value.year == null ? 0 : state.value.year
   selectedGender.value = state.value.gender || 'male'
   selectedHometown.value = state.value.hometown || 'default'
-  selectedLoan.value = !!state.value.loan
   phase.value = state.value.phase || 'play'
   if (phase.value === 'play' && !state.value.queue.length) beginMonth()
   else save()
   setTip('已读取存档')
 }
-
 function modAttr(k, d) {
   markMod()
   state.value.attrs[k] = clamp((state.value.attrs[k] || 0) + d, 0, 100)
@@ -2061,7 +2931,7 @@ function modAttr(k, d) {
 }
 function modMoney(d) {
   markMod()
-  state.value.money = Math.max(0, state.value.money + d)
+  state.value.money = Math.max(0, (Number(state.value.money) || 0) + d)
   save()
 }
 function modLottery() {
@@ -2075,26 +2945,37 @@ function modLottery() {
 }
 function modResearch(d) {
   markMod()
-  state.value.research = clamp(state.value.research + d, 0, 100)
+  state.value.research = clamp(Number(state.value.research || 0) + d, 0, 100)
   save()
 }
 function addFlag(flag) {
   markMod()
-  if (flag === 'research') {
-    modResearch(5)
-    setTip('科研 +5')
+  if (flag === 'research') { modResearch(5); setTip('科研 +5'); return }
+  const routeMap = { route_baoyan: 'baoyan', route_kaoyan_self: 'kaoyan_self', route_kaoyan_out: 'kaoyan_out', route_job: 'job', route_chill: 'chill' }
+  if (routeMap[flag]) {
+    setRoute(routeMap[flag], { force: true })
+    save()
+    setTip('已锁定路线：' + routeLabel(routeMap[flag]))
     return
   }
   if (!state.value.flags.includes(flag)) state.value.flags = state.value.flags.concat([flag])
+  if (flag === 'bigco_offer') {
+    state.value.job = { ...(state.value.job || defaultJob()), offer: true, company: '大厂', source: '大厂转正' }
+  }
+  if (flag === 'license_done') {
+    state.value.license = { ...(state.value.license || {}), step: 4, passed: true, enrolled: true }
+  }
   save()
   setTip('已添加：' + flag)
 }
 function skipEvent() {
-  markMod()
   const e = currentEvent.value
-  if (e && !state.value.seen.includes(e.id)) {
-    state.value.seen = state.value.seen.concat([e.id])
+  if (e?.mechanic) {
+    setTip('机制事件不能跳过，请选择一个选项。')
+    return
   }
+  markMod()
+  if (e && !state.value.seen.includes(e.id)) state.value.seen = state.value.seen.concat([e.id])
   nextEvent()
   showModifier.value = false
 }
@@ -2126,6 +3007,7 @@ function jumpStage() {
     state.value.stage++
     state.value.month = 1
     state.value.absMonth = (state.value.stage - 1) * MONTHS_PER_TERM + 1
+    state.value.termFailed = 0
     beginMonth()
   }
   showModifier.value = false
@@ -2145,13 +3027,9 @@ function unlockAll() {
   setJson(META_KEY, meta.value)
   setTip('已解锁全部结局')
 }
-
 function deltaText(delta) {
   const labels = { study: '📚 学业', social: '🤝 社交', body: '🏃 体力', mind: '🌤️ 心态', skill: '🛠️ 技能', experience: '🧭 阅历', anxiety: '😰 焦虑' }
-  return Object.keys(delta || {})
-    .filter((k) => delta[k])
-    .map((k) => labels[k] + (delta[k] > 0 ? ' +' : ' ') + delta[k])
-    .join(' · ')
+  return Object.keys(delta || {}).filter((k) => delta[k]).map((k) => labels[k] + (delta[k] > 0 ? ' +' : ' ') + delta[k]).join(' · ')
 }
 function pendingText(p) {
   if (!p) return ''
@@ -2160,122 +3038,36 @@ function pendingText(p) {
   if (d) parts.push(d)
   if (p.money) parts.push('💰 生活费 ' + (p.money > 0 ? '+' : '') + p.money)
   if (p.research) parts.push('🔬 科研 ' + (p.research > 0 ? '+' : '') + p.research)
-  if (p.licensePass) parts.push('🚗 驾照通过')
-  if (p.licenseFail) parts.push('🚗 驾照挂科')
   return parts.join(' · ')
 }
-
-function isLockdown(s = state.value) {
-  if (!s) return false
-  const year = Number(s.year) + Math.floor(Number(s.stage) / 2)
-  const month = Number(s.stage) % 2 === 1 ? 8 + Number(s.month || 1) : Number(s.month || 1) + 2
-  return year === 2022 && month >= 3 && month <= 5
-}
-
-function choiceBlocked(c) {
-  if (!c) return false
-  if (isLockdown() && (c.homeTrip || c.travelPicker)) return true
-  if (c.cookPlan && !(state.value.flags || []).includes('cook_device')) return true
-  return false
-}
-
-function choiceAffordable(c) {
-  if (!c) return true
-  const need = Number(c.needMoney || 0)
-  if (need > 0 && (Number(state.value.money) || 0) < need) return false
-  const money = Number(c.money || 0)
-  if (money >= 0 || c.allowNegative) return true
-  return (Number(state.value.money) || 0) + money >= 0
-}
-
-/** 选项下方的轻量预览：让玩家在点之前知道大概会发生什么。 */
-function choiceHint(c) {
-  if (!c) return ''
-  const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能', experience: '阅历', anxiety: '焦虑' }
-  const parts = []
-  for (const k of Object.keys(c.e || {})) {
-    if (k === 'money') continue
-    if (k === 'research') {
-      const n = Math.round((Number(c.e[k]) || 0) * 0.5)
-      if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
-      continue
-    }
-    const raw = (Number(c.e[k]) || 0) * 0.8
-    const n = raw > 0 ? Math.max(1, Math.round(raw)) : raw < 0 ? Math.min(-1, Math.round(raw)) : 0
-    if (!n) continue
-    parts.push((labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
-  }
-  if (c.homeTrip) {
-    const fare = hometownFare(state.value.hometown) * 2
-    const scale = c.homeFareScale == null ? 1 : Number(c.homeFareScale)
-    const paid = Math.round(fare * scale)
-    parts.push('回家 · 来回 ¥' + paid + (paid === 0 ? '（本地）' : ''))
-  }
-  if (c.travelPicker) parts.push('旅行图鉴 · 选一个地方')
-  if (choiceBlocked(c)) parts.push(isLockdown() ? '封控期间无法离校' : '需要先有煮面锅')
-  if (c.cet) parts.push('报名 ' + CET_FEE + ' 元 · 抢考位')
-  if (c.lottery) parts.push('刮刮乐 ' + c.lottery + ' 元 · 小概率中奖')
-  if (c.nightRun === 'join') {
-    parts.push(currentCampus.value === '金家岭' ? '金家岭 → 浮山 · 交通 20 元' : '就在浮山 · 步行可达')
-  }
-  if (c.dormPlan) {
-    parts.push('本学期作息：' + (c.dormPlan === 'early' ? '早睡' : c.dormPlan === 'late' ? '晚睡' : '正常'))
-  }
-  if (c.dormMood) parts.push('宿舍氛围 ' + (c.dormMood > 0 ? '+' : '') + c.dormMood)
-  if (c.route) parts.push('锁定路线：' + routeLabel(c.route))
-  if (c.money && !c.lottery) {
-    const rateNote = c.quiz ? '按正确率，最高 ' : c.interview ? '面试定档，最高 ' : ''
-    parts.push(rateNote + (c.money > 0 ? '+' : '') + c.money + ' 元')
-  }
-  if (c.research) {
-    const n = Math.round((Number(c.research) || 0) * 0.5)
-    if (n) parts.push('科研 ' + (n > 0 ? '+' : '') + n)
-  }
-  if (c.needMoney) parts.push('需存款 ' + c.needMoney + ' 元')
-  if (!choiceAffordable(c)) parts.push('存款不足')
-  if (c.licenseStep) parts.push('驾照科目 ' + c.licenseStep)
-  return parts.join(' · ')
-}
-
-/** 预算卡上的收益预览（拆成小标签，数值一眼可见）。 */
 function planEffectChips(plan) {
   if (!plan) return []
-  const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能', experience: '阅历', anxiety: '焦虑' }
   const out = []
   for (const k of Object.keys(plan.e || {})) {
     const n = Number(plan.e[k]) || 0
     if (!n) continue
-    out.push({
-      k,
-      label: (labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n,
-      tone: k === 'anxiety' ? (n > 0 ? 'down' : 'up') : n > 0 ? 'up' : 'down'
-    })
+    out.push({ k, label: (ATTR_LABELS[k] || k) + ' ' + (n > 0 ? '+' : '') + n, tone: k === 'anxiety' ? (n > 0 ? 'down' : 'up') : n > 0 ? 'up' : 'down' })
   }
   return out
 }
-
-/** 小锅煮面：用越久，被查到的概率越高。 */
 function planRisk(plan) {
   if (!plan?.risk) return 0
   if (plan.cook) return Math.min(0.55, Number(plan.risk) + Math.max(0, Number(state.value.cookMonths) || 0) * 0.04)
   return Number(plan.risk)
 }
-
-/** 预算卡上的收益预览。 */
 function planHint(plan) {
   if (!plan) return ''
   const parts = []
   for (const k of Object.keys(plan.e || {})) {
-    const labels = { study: '学业', social: '社交', body: '体力', mind: '心态', skill: '技能', experience: '阅历', anxiety: '焦虑' }
     const n = Number(plan.e[k]) || 0
-    if (n) parts.push((labels[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
+    if (n) parts.push((ATTR_LABELS[k] || k) + ' ' + (n > 0 ? '+' : '') + n)
   }
   if (plan.income) parts.push('+' + plan.income + ' 元')
   return parts.join(' · ')
 }
-
 function eventCategory(e) {
   const tags = e?.tags || []
+  if (tags.includes('mechanic')) return '机制'
   if (tags.includes('flavor')) return '校园快讯'
   if (tags.includes('legend')) return '校园传说'
   if (tags.includes('license')) return '驾照'
@@ -2287,28 +3079,26 @@ function eventCategory(e) {
   if (tags.includes('tourism')) return '城市'
   if (tags.includes('nostalgia')) return '怀旧'
   if (tags.includes('egg')) return '彩蛋'
+  if (tags.includes('party')) return '聚餐'
+  if (tags.includes('lottery')) return '刮刮乐'
+  if (tags.includes('home')) return '居家'
+  if (tags.includes('study') || tags.includes('exam') || tags.includes('cet') || tags.includes('kaoyan') || tags.includes('baoyan') || tags.includes('makeup')) return '机制'
   if (tags.includes('money')) return '生活'
   return '校园'
 }
-
 function eventMark(e) {
   const t = e?.tags || []
   if (t.includes('legend')) return '传说'
-  if (t.includes('gala') || t.includes('license')) return '重要'
+  if (t.includes('gala') || t.includes('license') || t.includes('mechanic')) return '重要'
   if (t.includes('story')) return '主线'
   return ''
 }
-
 function monthLabelOf(m, stage) {
-  const st = Number(stage) || Number(state.value.stage) || 1
-  const labels = st % 2 === 1 ? MONTH_LABELS.fall : MONTH_LABELS.spring
-  return labels[Number(m || 1) - 1] || (Number(m || 1) + ' 月')
+  return monthLabelFor(stage || state.value.stage, m)
 }
-
 function stageLabelOf(stage) {
   return stages.value[Number(stage) - 1]?.label || ('第 ' + stage + ' 学期')
 }
-
 function eventEmoji(e) {
   const tags = e?.tags || []
   if (tags.includes('flavor')) return '📰'
@@ -2318,56 +3108,43 @@ function eventEmoji(e) {
   if (tags.includes('gala')) return '🎉'
   if (tags.includes('tieba')) return '📣'
   if (tags.includes('family')) return '🏠'
-  if (tags.includes('love')) return '💞'
   if (tags.includes('work')) return '💼'
   if (tags.includes('food')) return '🍜'
-  if (tags.includes('study')) return '📚'
+  if (tags.includes('study') || tags.includes('exam')) return '📚'
   if (tags.includes('body')) return '🏃'
   if (tags.includes('social')) return '🍻'
   if (tags.includes('tourism')) return '🌊'
   if (tags.includes('money')) return '💰'
   if (tags.includes('calendar')) return '📅'
+  if (tags.includes('cet')) return '📝'
+  if (tags.includes('kaoyan') || tags.includes('baoyan')) return '🎓'
+  if (tags.includes('party')) return '🍻'
+  if (tags.includes('lottery')) return '🎰'
   return '🎓'
 }
-
-const feedbackReady = computed(() =>
-  typeof window !== 'undefined' && typeof window.__QDU_ADV_FEEDBACK__ === 'function'
-)
-
+const feedbackReady = computed(() => typeof window !== 'undefined' && typeof window.__QDU_ADV_FEEDBACK__ === 'function')
 function openFeedback() {
   if (!feedbackReady.value) return
   try {
-    window.__QDU_ADV_FEEDBACK__({
-      source: 'ending',
-      endingId: state.value.endingId,
-      endingTitle: endingData.value.title
-    })
+    window.__QDU_ADV_FEEDBACK__({ source: 'ending', endingId: state.value.endingId, endingTitle: endingData.value.title })
   } catch { /* 宿主未接住时忽略 */ }
 }
-
 async function shareEnding() {
   const e = endingData.value
-  const gradLine = gradState.value.active && gradState.value.title
-    ? '毕业典礼：' + gradState.value.title + '\n'
-    : ''
-  const kwLine = endingKeywords.value.length
-    ? '四年关键词：' + endingKeywords.value.join(' · ') + '\n'
-    : ''
+  const gradLine = gradState.value.active && gradState.value.title ? '毕业典礼：' + gradState.value.title + '\n' : ''
+  const kwLine = endingKeywords.value.length ? '四年关键词：' + endingKeywords.value.join(' · ') + '\n' : ''
   const photoLine = phase.value === 'ending' && endingData.value.group !== 'bad' && graduationCompanions.value.length
-    ? '毕业照：' + graduationCompanions.value.map((p) => p.label).join('、') + '\n'
-    : ''
+    ? '毕业照：' + graduationCompanions.value.map((p) => p.label).join('、') + '\n' : ''
   const text = '我在《青大模拟器》解锁了「' + e.title + '」\n' +
     major.value.name + ' · ' + year.value.label + ' · ' + endingBadge.value + '\n' +
-    kwLine +
-    photoLine +
+    kwLine + photoLine +
     '学业 ' + state.value.attrs.study + ' · 社交 ' + state.value.attrs.social +
     ' · 体力 ' + state.value.attrs.body + ' · 心态 ' + state.value.attrs.mind +
     ' · 技能 ' + state.value.attrs.skill + ' · 阅历 ' + state.value.attrs.experience +
     ' · 焦虑 ' + state.value.attrs.anxiety + '\n' +
     '生活费 ' + state.value.money + ' · 科研 ' + state.value.research + '\n' +
     (state.value.modUsed ? '本局使用过修改器，不计入排行榜\n' : '') +
-    gradLine +
-    '来青大导航游戏角，把四年读得更细一点。'
+    gradLine + '来青大导航游戏角，把四年读得更细一点。'
   if (typeof window !== 'undefined' && typeof window.__QDU_ADV_SHARE__ === 'function') {
     try {
       window.__QDU_ADV_SHARE__({ title: '青大模拟器 · ' + e.title, text })
@@ -2375,19 +3152,12 @@ async function shareEnding() {
     } catch { /* 宿主不支持时回退到系统分享 */ }
   }
   try {
-    if (navigator.share) {
-      await navigator.share({ title: '青大模拟器 · ' + e.title, text })
-      return
-    }
-  } catch {
-    return
-  }
+    if (navigator.share) { await navigator.share({ title: '青大模拟器 · ' + e.title, text }); return }
+  } catch { return }
   try {
     await navigator.clipboard.writeText(text)
     setTip('已复制，去分享吧')
-  } catch {
-    setTip('复制失败，请手动截图')
-  }
+  } catch { setTip('复制失败，请手动截图') }
 }
 
 onMounted(() => {
@@ -2396,6 +3166,10 @@ onMounted(() => {
   if (typeof window !== 'undefined') window.scrollTo(0, 0)
   if (phase.value === 'play' && !state.value.queue.length && state.value.stage <= totalStages.value) {
     beginMonth()
+  }
+  if (phase.value === 'graduation') {
+    phase.value = 'ending'
+    state.value.phase = 'ending'
   }
 })
 onBeforeUnmount(() => {
@@ -2429,48 +3203,24 @@ onBeforeUnmount(() => {
         <div class="dh-title">四十个月，从金家岭到浮山</div>
         <div class="dh-sub">{{ DETAIL_ENDINGS.length }} 个完整版结局 + 简单版 {{ ADV_ENDINGS.length }} 个 = 共 {{ TOTAL_ENDINGS }} 个 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 8 学期（临床 10 学期）</div>
         <div class="dh-chips">
+          <span>开局暑假</span>
           <span>早八</span>
           <span>封校</span>
           <span>四六级</span>
+          <span>考研 / 推免</span>
           <span>毕业照</span>
         </div>
-        <div class="dh-note">每个月先算生活费：食堂、外卖还是自己煮；再决定把时间花在教室、实验室、球场还是宿舍。疫情、海军节、外卖商战、黑神话和校园跑恢复会按真实年份找上你；四年后的去向，和毕业照上站着的人，都由这些选择一点点累积而成。</div>
+        <div class="dh-note">这里只选性别、入学年级和家乡。开局先过「高考后的暑假」：查分、填志愿、等录取、定生活费、考虑助学贷款、水新生群、安排暑假、决定要不要报驾校、置办开学用品。真正的四年从 9 月开始：每个月先算生活费，再决定把时间花在教室、实验室、球场还是宿舍；疫情、海军节、外卖商战和校园跑恢复会按真实年份找上你；去向在大三下（6 月）锁定，毕业后的路和前期积累、简历、实习与科研强联动。</div>
       </div>
 
       <button class="guide-cta" @click="openGuide('intro')">
         <b>🧭 第一次玩？先看 30 秒导览</b>
-        <span>属性范围 / 结局条件 / 校园传说 / 毕业典礼抽票 →</span>
+        <span>属性范围 / 结局条件 / 校园传说 / 四六级与考研推免 →</span>
       </button>
       <div class="config-meta">
         🏆 已解锁 {{ totalUnlocked }} / {{ TOTAL_ENDINGS }} 个结局 · 👀 目击 {{ (meta.legends || []).length }} / {{ DETAIL_LEGENDS.length }} 条校园传说
       </div>
       <div class="config-progress"><i :style="{ width: Math.min(100, totalUnlocked / TOTAL_ENDINGS * 100) + '%' }"></i></div>
-
-      <div class="detail-sec">选择专业</div>
-      <div class="major-grid">
-        <button
-          v-for="m in DETAIL_MAJORS"
-          :key="m.id"
-          class="major-card"
-          :class="{ active: selectedMajor === m.id }"
-          @click="selectedMajor = m.id"
-        >
-          <b>{{ m.name }}</b>
-          <span>{{ m.college }}</span>
-          <small>{{ m.campus }}</small>
-          <em>{{ phdLabel(m) }}</em>
-        </button>
-      </div>
-      <div class="major-detail">
-        <div class="md-head">
-          <b>{{ selectedMajorData.name }}</b>
-          <span class="tag">{{ selectedMajorData.tags.join(' · ') }}</span>
-        </div>
-        <p>{{ selectedMajorData.desc }}</p>
-        <p class="muted">🏫 {{ selectedMajorData.campus }} · {{ phdLabel(selectedMajorData) }}</p>
-        <p class="muted">🎓 {{ masterLabel(selectedMajorData) }}</p>
-        <p class="muted">{{ selectedMajorData.phdNote }}</p>
-      </div>
 
       <div class="detail-sec">
         选择入学年级
@@ -2521,25 +3271,15 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="detail-sec">
-        助学贷款
-        <span class="tag">{{ selectedLoan ? '每年 16000 · 毕业时计负债' : '家里承担学费' }}</span>
+        专业与钱怎么定
+        <span class="tag">都在开局暑假里</span>
       </div>
-      <div class="loan-row">
-        <button class="loan-card" :class="{ active: !selectedLoan }" @click="selectedLoan = false">
-          <b>🏠 不申请</b>
-          <span>家里承担学费 5500/年与住宿费，每月生活费 1550 起；毕业无负债。</span>
-          <em>手头紧一点，但一身轻</em>
-        </button>
-        <button class="loan-card" :class="{ active: selectedLoan }" @click="selectedLoan = true">
-          <b>🏦 申请助学贷款</b>
-          <span>生源地贷款 16000/年，先扣学费与住宿费，余额进生活费；每月家里少给 300。</span>
-          <em>大学手头宽裕，毕业慢慢还</em>
-        </button>
+      <div class="gender-note">
+        开局固定考上青岛大学，但专业不是直接挑的：先看高考分，填最多 3 个专业倾向（平行志愿），按分数与各专业参考线投档；都没够线会在青大校内调剂，还配一段招生办风格的调侃。生活费档位、助学贷款、新生群、暑假安排、驾照和开学准备，也都在这个暑假一步步选。
       </div>
-      <div class="gender-note">贷款按国家生源地信用助学贷款上限 16000/年计算；毕业账单会显示待还本金。</div>
 
       <div class="detail-actions">
-        <button class="btn accent" @click="startNew">开始新的一局</button>
+        <button class="btn accent" @click="startNew">开始新的一局 · 进入开局暑假</button>
         <button v-if="hasProgress" class="btn" @click="continueGame">继续上次进度</button>
         <button v-if="slotExists" class="btn ghost" @click="loadSlot">读取手动存档</button>
         <button class="btn ghost" @click="openGuide('intro')">玩法导览</button>
@@ -2549,11 +3289,253 @@ onBeforeUnmount(() => {
       <div class="detail-foot">进度保存在本机；结局册解锁进度合并计算。</div>
     </template>
 
+    <!-- 开局暑假 -->
+    <template v-else-if="phase === 'startup'">
+      <div class="month-top">
+        <div>
+          <span class="mt-kicker">{{ year.label }} · {{ startupDateLabel }} · 高考结束，暑假开始</span>
+          <b class="mt-title">{{ startupStepInfo.emoji }} {{ startupStepInfo.label }}</b>
+        </div>
+        <span class="mt-count">第 {{ startupStepIndex + 1 }} / {{ STARTUP_STEPS.length }} 步 · 存款 ¥{{ state.money }}</span>
+      </div>
+      <div class="detail-progress"><i :style="{ width: ((startupStepIndex + 1) / STARTUP_STEPS.length * 100) + '%' }"></i></div>
+      <div class="startup-steps">
+        <span
+          v-for="(s, i) in STARTUP_STEPS"
+          :key="s.id"
+          class="ss-item"
+          :class="{ done: i < startupStepIndex, active: i === startupStepIndex }"
+        >
+          <i>{{ i < startupStepIndex ? '✓' : (i + 1) }}</i>
+          <em>{{ s.label }}</em>
+        </span>
+      </div>
+
+      <div class="startup-profile">
+        <span>👤 {{ selectedGender === 'female' ? '女生' : '男生' }}</span>
+        <span>🏫 {{ hometownData?.label || '家乡' }} · 单程 ¥{{ hometownData?.fare ?? 0 }}</span>
+        <span>💼 初始资金 ¥{{ state.money }}</span>
+      </div>
+
+      <div v-if="startup.flash" class="startup-flash">{{ startup.flash }}</div>
+
+      <!-- 1. 查分 -->
+      <div v-if="startup.step === 'score'" class="startup-card">
+        <div class="sc-title">📝 查分</div>
+        <p class="sc-text">高考结束后的第 1 步。你坐在家里那台旧电脑前，输入准考证号，准备看那串决定接下来四年的数字。开局固定会被青岛大学录取，但专业要看分数、志愿和调剂。</p>
+        <div v-if="!startup.scoreRolled" class="startup-actions">
+          <button class="btn accent" @click="startupRollScore">输入准考证号，查分</button>
+        </div>
+        <template v-else>
+          <div class="startup-score">
+            <span>你的高考总分</span>
+            <b>{{ startupScore }}</b>
+            <em>/ 750</em>
+          </div>
+          <p class="sc-text">{{ startup.scoreReaction }}</p>
+          <div class="sc-hint">分数越高，第一志愿越稳；分数不够热门专业，就会被调剂到别处。填志愿前先看清各专业的参考线。</div>
+          <div class="startup-actions">
+            <button class="btn accent" @click="startupStepTo('prefs')">去填专业志愿 →</button>
+          </div>
+        </template>
+      </div>
+
+      <!-- 2. 填志愿 -->
+      <div v-else-if="startup.step === 'prefs'" class="startup-card">
+        <div class="sc-title">🎓 填专业志愿</div>
+        <p class="sc-text">你的分数是 <b>{{ startupScore }}</b> 分。最多填 3 个平行志愿，按你选择的顺序投档：够线就录，不够就往下看。<b>服从校内调剂</b>——都没够线时，招生办会把你安排到青大其他专业。</p>
+        <div class="pref-progress">已选 {{ (startup.prefs || []).length }} / 3 个倾向<span v-if="(startup.prefs || []).length">：{{ (startup.prefs || []).map((id) => majorById(id)?.name).join(' → ') }}</span></div>
+        <div class="pref-grid">
+          <button
+            v-for="m in DETAIL_MAJORS"
+            :key="m.id"
+            class="pref-card"
+            :class="{ active: startupPrefRank(m.id) > 0 }"
+            @click="startupTogglePref(m.id)"
+          >
+            <span v-if="startupPrefRank(m.id)" class="pref-rank">{{ startupPrefRank(m.id) }}</span>
+            <b>{{ m.name }}</b>
+            <span>{{ m.college }} · {{ m.campus }}</span>
+            <em>
+              参考线 {{ startupLineOf(m.id) }}
+              <i class="pref-bucket" :class="startupPrefBucket(m.id).tone">{{ startupPrefBucket(m.id).label }}</i>
+            </em>
+          </button>
+        </div>
+        <div class="startup-actions">
+          <button class="btn accent" :disabled="!(startup.prefs || []).length" @click="startupSubmitPrefs">提交志愿表，等投档 →</button>
+        </div>
+        <p class="sc-hint">参考线是游戏内的叙事数值，不是真实录取线。第一志愿冲高的代价，可能是被调剂到冷门专业。</p>
+      </div>
+
+      <!-- 3. 录取 -->
+      <div v-else-if="startup.step === 'admission'" class="startup-card">
+        <div class="sc-title">📨 录取结果</div>
+        <template v-if="startupAdmission">
+          <div class="admit-badge" :class="{ adjusted: startupAdmission.adjusted }">
+            {{ startupAdmission.adjusted ? '校内调剂录取' : ('第 ' + (startupAdmission.rank || 1) + ' 志愿录取') }}
+          </div>
+          <div class="admit-major">
+            <b>{{ startupAdmission.majorName }}</b>
+            <span>{{ startupAdmission.college }} · {{ startupAdmission.campus }}</span>
+          </div>
+          <p class="sc-text">{{ startupAdmission.desc }}</p>
+          <p class="sc-text muted">志愿顺序：{{ (startupAdmission.prefNames || []).join(' → ') || '未填' }} · 专业参考线 {{ startupAdmission.line }}</p>
+          <div class="admit-joke">「{{ startupAdmission.joke }}」</div>
+          <div class="sc-hint">{{ startupAdmission.phdNote }}</div>
+          <div class="startup-actions">
+            <button class="btn accent" @click="startupStepTo('allowance')">收下录取通知，算算生活费 →</button>
+          </div>
+        </template>
+        <p v-else class="sc-text">还没有录取结果，请先回到上一步检查志愿。</p>
+      </div>
+
+      <!-- 4. 生活费 -->
+      <div v-else-if="startup.step === 'allowance'" class="startup-card">
+        <div class="sc-title">💰 每月生活费</div>
+        <p class="sc-text">爸妈把选择权交给了你：每个月给多少生活费，你说了算。档位越高手头越宽，但家里也会觉得你该过得精打细算一点；档位越低越要算着花。</p>
+        <div class="tier-grid">
+          <button
+            v-for="t in ALLOWANCE_TIERS"
+            :key="t.id"
+            class="tier-card"
+            :class="{ active: startup.allowanceTier === t.id }"
+            @click="startupChooseTier(t.id)"
+          >
+            <b>{{ t.emoji }} {{ t.label }}</b>
+            <em>¥{{ t.amount }} / 月</em>
+            <span>{{ t.desc }}</span>
+          </button>
+        </div>
+        <div class="sc-hint">当前已选：<b>{{ startupTier.label }} · ¥{{ startupTier.amount }}/月</b>。固定开销（水电、话费、日用品）约 ¥450–510/月，剩下的才是吃饭和社交。</div>
+        <div class="startup-actions">
+          <button class="btn accent" @click="startupStepTo('loan')">下一步：助学贷款 →</button>
+        </div>
+      </div>
+
+      <!-- 5. 助学贷款 -->
+      <div v-else-if="startup.step === 'loan'" class="startup-card">
+        <div class="sc-title">🏦 助学贷款</div>
+        <p class="sc-text">生源地信用助学贷款每年最多 16000 元，先代扣学费（5500）和住宿费（1000），余额进你的生活费。代价是：家里每月少给 300 元，毕业时贷款本金要你自己慢慢还。</p>
+        <div class="loan-row">
+          <button class="loan-card" :class="{ active: !startupLoan }" @click="startupChooseLoan(false)">
+            <b>🏠 不申请</b>
+            <span>学费 5500/年与住宿费 1000/年由家里直接承担，不扣你的每月现金；毕业无贷款负债。</span>
+            <em>手头紧一点，但一身轻</em>
+          </button>
+          <button class="loan-card" :class="{ active: startupLoan }" @click="startupChooseLoan(true)">
+            <b>🏦 申请助学贷款</b>
+            <span>每年 16000 到账，先扣学费与住宿费，余额进生活费；每月家里少给 300 元；可参评励志奖学金与助学金。</span>
+            <em>大学手头宽裕，毕业慢慢还</em>
+          </button>
+        </div>
+        <div class="sc-hint">当前已选：<b>{{ startupLoan ? '申请助学贷款' : '不申请' }}</b>。贷款本金会在毕业账单里单独列出。</div>
+        <div class="startup-actions">
+          <button class="btn accent" @click="startupStepTo('group')">下一步：新生群 →</button>
+        </div>
+      </div>
+
+      <!-- 6. 新生群 -->
+      <div v-else-if="startup.step === 'group'" class="startup-card">
+        <div class="sc-title">💬 新生群</div>
+        <p class="sc-text">录取通知书里夹着新生群二维码。五百人的群里，学长在卖电话卡，学姐在发宿舍照片，有人已经在问「高数难不难」。你决定怎么水群？</p>
+        <div class="startup-option-list">
+          <button v-for="o in NEWBIE_GROUP_OPTIONS" :key="o.id" class="startup-option" @click="startupChooseGroup(o.id)">
+            <b>{{ o.label }}</b>
+            <span>{{ effectTextFor(o.e) }}</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 7. 暑假安排 -->
+      <div v-else-if="startup.step === 'summer'" class="startup-card">
+        <div class="sc-title">🏖️ 暑假安排</div>
+        <p class="sc-text">距离开学还有两个多月。这是你人生里最没有作业的一个暑假——打算怎么花？</p>
+        <div class="startup-option-list">
+          <button v-for="o in SUMMER_PLANS" :key="o.id" class="startup-option" @click="startupChooseSummer(o.id)">
+            <b>{{ o.label }}</b>
+            <span>
+              {{ effectTextFor(o.e) }}
+              <template v-if="o.money > 0"> · 收入 +{{ o.money }} 元</template>
+              <template v-else-if="o.money < 0"> · 花费 ¥{{ Math.abs(o.money) }}</template>
+              <template v-else> · 不花钱</template>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 8. 驾照 -->
+      <div v-else-if="startup.step === 'license'" class="startup-card">
+        <div class="sc-title">🚗 驾照：要不要现在报名？</div>
+        <template v-if="startup.license && startup.license.enrolled">
+          <div class="license-enrolled">
+            <b>已报名驾校</b>
+            <span>{{ startup.license.fundedBy === 'family' ? '爸妈垫付了 3200 元报名费；补考费要你自己出。' : '你从存款里付了 3200 元报名费；补考费另算。' }}</span>
+          </div>
+          <p class="sc-text">这个暑假还剩一个多月。你打算考几科？（寒假最多 2 科，暑假最多 4 科；每科都要花体力和精力，挂科还要交补考费重新排队。）</p>
+          <div class="license-batches">
+            <button v-for="b in [0, 1, 2, 3, 4]" :key="b" class="license-batch" @click="startupLicenseBatch(b)">
+              <b>{{ b === 0 ? '先不考，只练车' : '考 ' + b + ' 科' }}</b>
+              <span>
+                {{ b === 0 ? '体力 +2 · 心态 +2' : b <= 1 ? '体力 -1 · 技能 +1 · 焦虑 +1' : b === 2 ? '体力 -2 · 学业 +1 · 技能 +1 · 焦虑 +2' : b === 3 ? '体力 -4 · 学业 +2 · 技能 +2 · 焦虑 +3' : '体力 -6 · 心态 -1 · 学业 +3 · 技能 +2 · 焦虑 +4' }}
+              </span>
+            </button>
+          </div>
+          <div class="startup-actions">
+            <button class="btn ghost" @click="startupStepTo('prep')">这个暑假先不考，去开学准备 →</button>
+          </div>
+        </template>
+        <template v-else>
+          <p class="sc-text">驾校报名费 3200 元，一次交清。寒假每期最多考 2 科，暑假最多考 4 科，四个科目可以分散在多个假期里完成；也可以等寒假或以后再说。</p>
+          <div class="startup-option-list">
+            <button class="startup-option" @click="startupLicenseEnroll('family')">
+              <b>🏠 让爸妈先垫 3200 元报名</b>
+              <span>不动你的存款；补考费要自己出。</span>
+            </button>
+            <button class="startup-option" :class="{ disabled: state.money < 3200 }" @click="startupLicenseEnroll('self')">
+              <b>💳 用自己的存款报名（¥3200）</b>
+              <span>{{ state.money >= 3200 ? '存款会直接少 3200 元。' : '存款不足 3200 元（当前 ¥' + state.money + '），先选家里垫付或等以后。' }}</span>
+            </button>
+            <button class="startup-option" @click="startupLicenseSkip()">
+              <b>⏭️ 暂时不报名，等寒假再说</b>
+              <span>到寒假后会再收到驾校报名的机制事件，学费不变。</span>
+            </button>
+          </div>
+        </template>
+      </div>
+
+      <!-- 9. 开学准备 -->
+      <div v-else-if="startup.step === 'prep'" class="startup-card">
+        <div class="sc-title">🎒 开学准备</div>
+        <p class="sc-text">九月的军训和开学就在眼前。被褥、盆、插排、笔记本、教材……你打算怎么置办？</p>
+        <div class="startup-option-list">
+          <button v-for="o in PREP_OPTIONS" :key="o.id" class="startup-option" @click="startupChoosePrep(o.id)">
+            <b>{{ o.label }}</b>
+            <span>
+              {{ effectTextFor(o.e) }}
+              <template v-if="o.money < 0"> · 花费 ¥{{ Math.abs(o.money) }}</template>
+              <template v-else> · 不花钱</template>
+            </span>
+          </button>
+        </div>
+        <p class="sc-hint">点选任意一项即完成开局，进入 9 月的第一个月。之后每个月先选生活费方案，再处理当月事件。</p>
+      </div>
+
+      <div class="detail-toolbar">
+        <button v-if="startup.step === 'prefs'" class="btn ghost" @click="startupStepTo('score')">← 回看分数</button>
+        <button v-else-if="startup.step === 'allowance'" class="btn ghost" @click="startupStepTo('admission')">← 回看录取</button>
+        <button v-else-if="startup.step === 'loan'" class="btn ghost" @click="startupStepTo('allowance')">← 改生活费</button>
+        <button class="btn ghost" @click="openBook('startup')">结局册</button>
+        <button class="btn ghost" @click="openGuide('intro')">导览</button>
+        <button class="btn ghost" @click="startupRestart">重选年级 / 性别 / 家乡</button>
+      </div>
+    </template>
+
     <!-- 月度预算 -->
     <template v-else-if="phase === 'budget'">
       <div class="month-top">
         <div>
-          <span class="mt-kicker">{{ stageCfg.label }} · {{ monthInfo.label }} · 本学期第 {{ state.month }} / 5 月</span>
+          <span class="mt-kicker">{{ stageCfg.label }} · {{ monthInfo.label }} · 本学期第 {{ state.month }} / {{ maxMonth }} 月</span>
           <b class="mt-title">{{ monthInfo.hint }}</b>
         </div>
         <span class="mt-count">第 {{ monthInfo.absMonth }} / {{ totalMonthCount }} 月 · 距毕业 {{ monthsLeft }} 月</span>
@@ -2578,15 +3560,15 @@ onBeforeUnmount(() => {
         </div>
         <div v-if="budgetExtra.startup || budgetExtra.loanIn" class="bh-extras">
           <span v-if="budgetExtra.startup">🎒 开学启动金 <em class="up">+{{ budgetExtra.startup }}</em></span>
-          <span v-if="budgetExtra.loanIn">🏦 助学贷款 <em class="up">+{{ budgetExtra.loanIn }}</em></span>
+          <span v-if="budgetExtra.loanIn">🏦 助学贷款到账 <em class="up">+{{ budgetExtra.loanIn }}</em></span>
           <span v-if="budgetExtra.tuition">🎓 学费（贷款代扣） <em class="down">-{{ budgetExtra.tuition }}</em></span>
         </div>
         <div v-if="budgetExtra.dorm" class="bh-extras">
           <span>🏠 住宿费 <em class="down">-{{ budgetExtra.dorm }}</em></span>
         </div>
         <p>{{ monthInfo.isVacation ? '假期没有早八，但钱还是要算着花。' : '先安排吃住，再决定这个月怎么过。' }}</p>
-        <div class="bh-goal">🎯 {{ monthInfo.isVacation ? '假期目标：休息好，也别忘了推进驾照 / 兼职' : '本月目标：把吃饭、社交和存款安排明白' }}</div>
-        <div v-if="!monthInfo.isVacation && state.month === 4" class="bh-goal exam">📚 期末月：期末成绩 = 学业 72% + 体力 14% + 心态 14%，直接决定本学期奖学金档位。</div>
+        <div class="bh-goal">🎯 {{ monthInfo.isVacation ? '假期目标：休息好，也别忘了推进驾照 / 兼职 / 旅行' : '本月目标：把吃饭、社交和存款安排明白' }}</div>
+        <div v-if="!monthInfo.isVacation && state.month === maxMonth" class="bh-goal exam">📚 期末月：期末成绩 = 学业 58% + 出勤 14% + 体力 10% + 心态 8% + 低焦虑 10%（±6 波动），并重算综测决定本学期奖学金档位。</div>
       </div>
 
       <div class="budget-grid">
@@ -2622,7 +3604,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="month-tip">💡 钱要花在刀刃上：食堂一天约 28 元，外卖一顿 20–25 元；每月还有水电、话费、日用品。月末存款低于 800 会焦虑，高于 8000 会缓解焦虑；奖学金按学业和综测评定。</div>
+      <div class="month-tip">💡 钱要花在刀刃上：食堂一天约 28 元，外卖一顿 20–25 元；每月还有水电、话费、日用品。月末存款低于 800 会焦虑 +3、心态 -1；满 6000 焦虑 -1；满 12000 焦虑 -2，但人情往来会自动花掉 100 元。存款再多，也别忘了学业、社交、技能和阅历从 60 起每月会自然回落。</div>
 
       <div class="detail-toolbar">
         <button class="btn ghost" @click="manualSave">存档</button>
@@ -2670,7 +3652,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="play-hud">
-        <div><span>本学期</span><b>{{ stageCfg.label }}</b><small>{{ state.month }}/5 月</small></div>
+        <div><span>本学期</span><b>{{ stageCfg.label }}</b><small>{{ state.month }}/{{ maxMonth }} 月</small></div>
         <div><span>生活费</span><b>¥{{ state.money }}</b><small>{{ statNote('money', state.money) }}</small></div>
         <div><span>驾照</span><b>{{ licenseLabel }}</b><small>{{ state.license?.passed ? '可申报创新学分' : '假期可推进' }}</small></div>
       </div>
@@ -2840,6 +3822,7 @@ onBeforeUnmount(() => {
           <div><span>固定开销（水电/话费/交通）</span><b class="down">-{{ currentLedger.fixed }}</b></div>
           <div v-if="currentLedger.spend"><span>{{ currentLedger.title }}</span><b class="down">-{{ currentLedger.spend }}</b></div>
           <div v-if="currentLedger.income"><span>兼职收入</span><b class="up">+{{ currentLedger.income }}</b></div>
+          <div v-if="currentLedger.misc && !monthEventMoney"><span>其他支出</span><b class="down">-{{ currentLedger.misc }}</b></div>
           <div v-if="monthEventMoney"><span>事件收支</span><b :class="monthEventMoney >= 0 ? 'up' : 'down'">{{ monthEventMoney >= 0 ? '+' : '' }}{{ monthEventMoney }}</b></div>
           <div class="net">
             <span>本月净变化</span>
@@ -2862,6 +3845,9 @@ onBeforeUnmount(() => {
             {{ a.e }} {{ a.n }} {{ a.diff > 0 ? '+' : '' }}{{ a.diff }}
           </span>
           <span v-if="!monthDelta.length" class="delta-chip">本月属性没有变化</span>
+        </div>
+        <div v-if="(state.monthSettleNotes || []).length" class="ms-settle neutral">
+          <span v-for="(n, i) in state.monthSettleNotes" :key="i">· {{ n }}</span>
         </div>
 
         <div class="ms-log">
@@ -2905,7 +3891,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="rh-line">
           <span>🧮 综测 <b>{{ state.comprehensive }}</b></span>
-          <span>🕒 本学年志愿 <b>{{ state.lastVolunteer }}</b> / 20 小时</span>
+          <span>🕒 本学年志愿 <b>{{ state.lastVolunteer }}</b> / 10 小时</span>
         </div>
       </div>
       <div v-if="state.termExam" class="exam-card" :class="'tone-' + state.termExam.tone">
@@ -2913,15 +3899,20 @@ onBeforeUnmount(() => {
           <div>
             <span>本学期期末成绩</span>
             <b>{{ state.termExam.score }}</b>
-            <em>{{ state.termExam.rank }}</em>
+            <em>{{ state.termExam.rank }} · 绩点 {{ state.termExam.gpa }}</em>
           </div>
-          <div class="exam-formula">学业 72% + 体力 14% + 心态 14%</div>
+          <div class="exam-formula">学业 58% + 出勤 14% + 体力 10% + 心态 8% + 低焦虑 10%</div>
         </div>
         <p>{{ state.termExam.note }}</p>
         <div class="exam-meta">
           <span>综测 {{ state.comprehensive }}</span>
           <span>志愿 {{ state.lastVolunteer }} h</span>
-          <span>评优线：三等 65 / 60 · 二等 75 / 70 · 一等 85 / 80</span>
+          <span>评优线：三等 74 / 70 · 二等 79 / 75 · 一等 86 / 82</span>
+        </div>
+        <div class="exam-meta">
+          <span>本学期波动 {{ state.termExam.noise > 0 ? '+' : '' }}{{ state.termExam.noise }}</span>
+          <span v-if="state.termFailed">挂科 {{ state.termFailed }} 门 · 下学期开学补考</span>
+          <span v-if="state.makeupPending?.some((x) => !x.done)">📉 有 {{ state.makeupPending.filter((x) => !x.done).length }} 门待补考 / 重修</span>
         </div>
       </div>
       <div v-if="compB" class="comp-panel">
@@ -2943,19 +3934,19 @@ onBeforeUnmount(() => {
           <span v-if="compB.penaltyParts.length" class="down">{{ compB.penaltyParts.join(' / ') }}</span>
         </div>
         <p v-if="compB.penalty" class="cp-penalty">总扣分 -{{ compB.penalty }}：{{ compB.penaltyParts.join('；') }}</p>
-        <p>综测 = 本学期表现 80% + 以往积累 20%。智育看期末成绩，德育看志愿与服务，体育看体力，美育劳动看社交和宿舍氛围。</p>
+        <p>综测每学期按本学期表现重新计算：智育 60（期末 ÷ 90 × 60，期末 90 分拿满）+ 德育 15（基础 6 + 志愿时长 ×0.8，约 11 小时拿满）+ 体育 8（基础 4 + 体力 ×5%）+ 美育劳动 7（社交 ×4% + 宿舍氛围）+ 加分 10（竞赛 3 / 论文 2 / 学生工作 1 / 体育 1 / 志愿满 10 小时 +3 / 综测材料齐全 +2），再扣挂科 / 违纪 / 考勤 / 学年志愿不足 10 小时的分数。推免时取前几学期综测的平均值（需 ≥72）。</p>
       </div>
       <div class="review-scholarship" :class="{ none: !state.termScholarship }">
         <template v-if="state.termScholarship">
           🏅 本学期 {{ state.termScholarship.name }} · +{{ state.termScholarship.amount }} 元已入账
         </template>
-        <template v-else>本学期未达到优秀学生奖学金线（期末 {{ state.termExam?.score ?? '—' }} / 综测 {{ state.comprehensive }}；三等线 65 / 60）</template>
+        <template v-else>{{ state.scholarshipReason || '本学期未达到优秀学生奖学金线（期末 ≥74 且综测 ≥70 才有三等）' }}</template>
       </div>
       <div v-if="state.yearScholarship" class="review-scholarship year">
         🏆 本学年 {{ state.yearScholarship.name }} · +{{ state.yearScholarship.amount }} 元已入账
       </div>
-      <div v-else-if="state.stage % 2 === 0 && state.loan" class="review-scholarship none">
-        本学年未获得国家奖学金 / 励志奖学金，国家助学金按困难认定另行发放。
+      <div v-else-if="state.stage % 2 === 0" class="review-scholarship none">
+        {{ state.yearScholarshipReason || '本学年未获得国家奖学金 / 励志奖学金。' }}
       </div>
       <div v-if="semesterLedger.length" class="review-ledger">
         <div v-for="(l, i) in semesterLedger" :key="'sl' + i" class="rl-item">
@@ -3023,14 +4014,34 @@ onBeforeUnmount(() => {
 
       <div v-if="phase === 'ending' && endingData.group !== 'bad'" class="ending-panel career-panel">
         <div class="ep-head">
-          <div><b>💼 毕业去向</b><span>按路线、专业、学业、技能、实习与四六级综合估算</span></div>
+          <div><b>💼 毕业去向</b><span>按锁定路线、考研 / 推免 / 考公 / 签约结果与四年积累结算</span></div>
           <span class="ep-tag" :style="{ color: careerOutcome.tier.color }">{{ careerOutcome.tier.label }}</span>
         </div>
         <div class="career-grid">
-          <div><span>路线</span><b>{{ routeText }}</b><small>{{ state.route ? '分流时选定的方向' : '按四年选择推断' }}</small></div>
+          <div><span>路线</span><b>{{ routeText }}</b><small>{{ state.route ? '锁定方向，不可随意切换' : '按四年选择推断' }}</small></div>
           <div><span>去向</span><b>{{ careerOutcome.path }}</b><small>{{ careerOutcome.city }}</small></div>
-          <div><span>起薪</span><b>¥{{ careerOutcome.salary }}</b><small>税前月薪 · {{ careerOutcome.company }}</small></div>
+          <div><span>起薪</span><b>{{ careerOutcome.salary ? '¥' + careerOutcome.salary : '—' }}</b><small>税前月薪 · {{ careerOutcome.company }}</small></div>
           <div><span>四六级</span><b>{{ cetText }}</b><small>{{ cetLockText || '425 分通过' }}</small></div>
+        </div>
+        <div v-if="state.route === 'kaoyan_self' || state.route === 'kaoyan_out'" class="career-result-line">
+          <span>📖 考研初试 <b>{{ state.kaoyan?.result?.total ?? '—' }}</b> / 500</span>
+          <span v-if="state.kaoyan?.result">政治 {{ state.kaoyan.result.politics }} · 英语 {{ state.kaoyan.result.english }} · 数一/专一 {{ state.kaoyan.result.math }} · 专二 {{ state.kaoyan.result.majorPaper }}</span>
+          <span v-if="state.kaoyan?.retest">复试 {{ state.kaoyan.retest.retest }} · 综合 {{ state.kaoyan.retest.totalPct }}</span>
+          <span v-if="state.kaoyan?.admitted">✅ {{ state.kaoyan.adjusted ? (state.kaoyan.adjustNote || '调剂录取') : '拟录取' }}</span>
+          <span v-else-if="state.kaoyan?.second">🔁 二战</span>
+          <span v-else-if="state.job?.offer">💼 春招签约：{{ state.job.company }}</span>
+          <span v-else>❌ 未上岸</span>
+        </div>
+        <div v-else-if="state.route === 'baoyan'" class="career-result-line">
+          <span>🏅 推免综合分 <b>{{ state.baoyan?.score ?? '—' }}</b></span>
+          <span v-if="state.baoyan?.qualified">✅ 推免资格 · {{ state.baoyan.target === 'phd_self' ? '本校直博' : state.baoyan.target === 'out' ? '外校 / 中科院' : '本校硕士' }}</span>
+          <span v-else>❌ 未获资格：{{ (state.baoyan?.reasons || []).join('；') || '未达标' }}</span>
+          <span v-if="state.job?.offer">💼 秋招 / 春招签约：{{ state.job.company }}</span>
+        </div>
+        <div v-else-if="state.route === 'job' || state.route === 'chill' || state.route === 'give_up'" class="career-result-line">
+          <span v-if="state.job?.offer">💼 已签约：{{ state.job.company }}（{{ state.job.source || '校招' }}）</span>
+          <span v-else>📭 未签约，按兜底去向结算</span>
+          <span v-if="state.civil?.done">🏛️ 省考：{{ state.civil.skipped ? '放弃' : state.civil.passed ? '笔试通过' : '未进面' }}</span>
         </div>
         <p class="career-desc">{{ careerOutcome.desc }}</p>
         <div class="career-note">{{ careerOutcome.tier.note }} 参考：青岛大学本科毕业生平均起薪约 6007 元/月，榜单只看你这一局。</div>
@@ -3056,7 +4067,10 @@ onBeforeUnmount(() => {
           <span class="ep-tag">{{ travelPercent }}%</span>
         </div>
         <div class="travel-bar"><i :style="{ width: travelPercent + '%' }"></i></div>
-        <p class="travel-collect-note">同一地点可以反复去，但图鉴只收录第一次。集齐 {{ TRAVEL_SPOTS.length }} 个地点，会触发一张只属于这一局的青岛地图结局。</p>
+        <p class="travel-collect-note">
+          还差 {{ travelProgressInfo.remaining }} 个集齐全部 {{ travelProgressInfo.total }} 个地点；集齐会触发一张只属于这一局的青岛地图结局。
+          <span v-if="travelProgressInfo.remaining > 0">已收录的景点按等级看：{{ travelTierStats.map((t) => t.tier + ' ' + t.done + '/' + t.total).join(' · ') }}。</span>
+        </p>
         <button class="btn ghost" style="width:100%;" @click="showTravel = true">翻开旅行图鉴</button>
       </div>
 
@@ -3156,8 +4170,6 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="ending-actions">
-        <button v-if="canHoldGraduation && !gradState.active" class="btn accent" @click="openGraduation">🎟️ 毕业典礼抽票</button>
-        <button v-else-if="canHoldGraduation" class="btn" @click="openGraduation">🎟️ 毕业典礼回顾</button>
         <button v-if="feedbackReady" class="btn" @click="openFeedback">💡 提建议</button>
         <button class="btn" @click="shareEnding">分享结局</button>
         <button class="btn ghost" @click="openBook('ending')">结局册</button>
@@ -3167,54 +4179,6 @@ onBeforeUnmount(() => {
         <button class="btn ghost" @click="emit('back')">{{ backLabel }}</button>
       </div>
       <div class="detail-foot">已解锁 {{ totalUnlocked }} / {{ TOTAL_ENDINGS }} 个结局</div>
-    </template>
-
-    <!-- 毕业典礼抽票 -->
-    <template v-else-if="phase === 'graduation'">
-      <div class="grad-hero tone-grad">
-        <div class="gh-emoji">{{ graduationView.emoji }}</div>
-        <div class="gh-label">毕业典礼</div>
-        <div class="gh-title">{{ graduationView.title }}</div>
-        <div class="gh-desc">{{ graduationView.desc }}</div>
-      </div>
-
-      <div v-if="gradState.stage === 'draw'" class="grad-card">
-        <p>体育馆座位有限，抽签中签概率固定为 <b>1/3</b>。中签可以自己看、送朋友或卖票；没中签可以买票、找朋友带，或回宿舍看直播。</p>
-        <p class="muted">你现在的社交是 <b>{{ state.attrs.social }}</b>：买票遇到假票的概率约 {{ gradBuyRisk }}%，卖票被挂校园墙的概率约 {{ gradSellRisk }}%。</p>
-        <button class="btn accent" style="width:100%;" @click="drawGraduationTicket">开始抽签</button>
-      </div>
-
-      <div v-else-if="gradState.stage === 'won'" class="grad-card">
-        <p>🎉 你中签了。票在你手里，怎么处理都行。</p>
-        <div class="grad-actions">
-          <button class="btn accent" @click="gradAttend">自己入场</button>
-          <button class="btn" @click="gradGift">送给朋友</button>
-          <button class="btn ghost" @click="gradSell">卖票（约 {{ gradTicketPrice }} 元）</button>
-        </div>
-        <p class="muted">卖票的钱和社交有关；社交低于 60 时，被挂上校园墙的概率约 {{ gradSellRisk }}%。</p>
-      </div>
-
-      <div v-else-if="gradState.stage === 'lost'" class="grad-card">
-        <p>😮‍💨 没中签。1/3 的概率这次没有落在你头上，但毕业典礼还有别的进场方式。</p>
-        <div class="grad-actions">
-          <button class="btn accent" @click="gradBuy">花 200 元买票（假票风险 {{ gradBuyRisk }}%）</button>
-          <button class="btn" @click="gradFriend">找朋友带（需社交 60）</button>
-          <button class="btn ghost" @click="gradLive">回宿舍看直播</button>
-        </div>
-        <p class="muted">买票和卖票都可能出小状况，但不会影响你的毕业去向，也不会出现错误结局。</p>
-      </div>
-
-      <div v-else class="grad-card">
-        <div class="grad-result" :class="{ risk: gradState.risk }">
-          <b>{{ gradState.risk ? '😅' : '🎓' }} {{ gradState.title }}</b>
-          <p>{{ gradState.detail }}</p>
-        </div>
-        <div class="grad-actions">
-          <button class="btn accent" @click="leaveGraduation">回到结局页</button>
-        </div>
-        <p class="muted">毕业典礼只是尾声，不会改变已经结算的毕业去向。</p>
-      </div>
-      <div class="detail-foot">🎟️ 抽签 1/3 · 买票 200 元 · 卖票 300–600 元 · 社交影响假票与校园墙风险</div>
     </template>
 
     <!-- 延长路线 -->
@@ -3336,7 +4300,7 @@ onBeforeUnmount(() => {
       <div class="book-note">
         <b>收集提示</b>
         <span>结局按毕业去向 / 校园彩蛋 / 错误结局 / 延长路线 / 校园传说分组；修改器累计 6 个解锁，20 个解锁普通结局，30 个解锁全部结局。</span>
-        <span>「校园传说」按目击事件收录，不要求走到毕业。</span>
+        <span>「校园传说」按目击事件收录，不要求走到毕业。毕业去向由大三下锁定的路线与考研 / 推免 / 考公 / 签约结果共同决定。</span>
       </div>
     </template>
 
@@ -3372,7 +4336,8 @@ onBeforeUnmount(() => {
           <template v-else-if="guideTab === 'attrs'">
             <div class="guide-block">
               <b>📊 数值怎么用</b>
-              <p>七项属性范围都是 0–100，开局约 40–50 并按专业加成；科研 0–100，生活费起始 1500 且不为负。选择后马上结算，左上角会显示变化。</p>
+              <p>七项属性范围都是 0–100，开局约 40–50 并按专业加成；科研 0–100，开局存款 1500。选择后按边际递减结算：正向增益在属性达到 55 / 70 / 85 后分别只按 75% / 50% / 25% 折算（85+ 小数舍去），负面效果不打折。</p>
+              <p>每个月结束时：学业、社交、技能、阅历、心态从 60 起自然回落（60–69 减 1、70+ 减 2），体力在非健身 / 居家月也会回落；焦虑 70+ 会侵蚀心态（70+ 心态 -1，80+ 心态 -2）；存款低于 800 焦虑 +3、心态 -1，达到 6000 焦虑 -1，达到 12000 焦虑 -2 并自动产生 100 元人情往来支出。同一随机事件在同一个存档里默认只出现一次；机制事件（四六级、补考、驾照、推免、考研、考公、毕业抽签、社交月聚餐和刮刮乐）由存档状态触发，各自也有防重复条件。</p>
             </div>
             <div v-for="a in DETAIL_ATTR_GUIDE.concat(DETAIL_STAT_GUIDE)" :key="a.k" class="guide-block guide-attr">
               <div class="ga-head">
@@ -3412,8 +4377,9 @@ onBeforeUnmount(() => {
               <p>{{ g.text }}</p>
             </div>
             <div class="guide-block">
-              <b>🎟️ 当前概率</b>
-              <p>中签概率 1/3；买票假票风险 {{ gradBuyRisk }}%；卖票被挂校园墙风险 {{ gradSellRisk }}%；社交越高，两个风险越低。毕业典礼不会触发错误结局。</p>
+              <b>🎟️ 毕业典礼怎么发生</b>
+              <p>毕业典礼抽票不是结局后的额外小游戏，而是大四下（临床大五下）5 月的流程事件：先收到抽签邀请，中签率约 1/3；中签后自己入场、送人还是卖票，没中签就买票、找朋友带或在宿舍看直播。6 月还会收到毕业照与典礼回访，这些结果会记在结局页的「毕业典礼」里。社交越高，假票和校园墙风险越低。</p>
+              <p>当前进度：{{ graduationView.emoji }} {{ graduationView.title }} · {{ graduationView.desc }}</p>
             </div>
           </template>
         </div>
@@ -3490,18 +4456,25 @@ onBeforeUnmount(() => {
     <!-- 旅行图鉴 -->
     <div v-if="showTravel" class="overlay" @click.self="showTravel = false">
       <div class="mod-card travel-modal">
-        <div class="mod-head"><b>🗺️ 青岛旅行图鉴</b><span>{{ travelDoneCount }} / {{ TRAVEL_SPOTS.length }} · {{ travelPercent }}%</span></div>
-        <p class="mod-note">每个存档独立收录。法定假日、暑假选择“留在青岛走走”，会从没去过的地方里抽 4 个；同一地点可以反复去，只收录第一次。</p>
+        <div class="mod-head"><b>🗺️ 青岛旅行图鉴</b><span>{{ travelProgressInfo.done }} / {{ travelProgressInfo.total }} · {{ travelProgressInfo.percent }}%</span></div>
+        <p class="mod-note">每个存档独立收录。法定假日、暑假选择「留在青岛走走」时会展示全部可选景点，由你挑一个：没去过的排在前面（S→A→B→C），去过的置底。同一地点可以反复去，但只收录第一次，重复去的正向收益只剩约 35%，负向代价照付。</p>
         <div class="travel-bar"><i :style="{ width: travelPercent + '%' }"></i></div>
+        <p class="travel-remind">{{ travelProgressInfo.remaining > 0 ? '还差 ' + travelProgressInfo.remaining + ' 个集齐全部 ' + travelProgressInfo.total + ' 个地点；集齐后触发青岛地图彩蛋结局。' : '🎉 全部收录完成！青岛地图的最后一块已经收入图鉴。' }}</p>
+        <div class="travel-tiers">
+          <span v-for="t in travelTierStats" :key="t.tier" class="travel-tier-chip" :style="{ color: t.color, borderColor: t.color }">{{ t.tier }} 级 {{ t.label.replace(/^[SABC] 级 · /, '') }} · {{ t.done }}/{{ t.total }}</span>
+        </div>
         <div class="travel-groups">
           <div v-for="g in travelGroupsView" :key="g.id" class="travel-group">
             <div class="tg-title"><b>{{ g.emoji }} {{ g.label }}</b><span>{{ g.done }} / {{ g.total }}</span></div>
             <div class="tg-grid">
-              <div v-for="s in g.spots" :key="s.id" class="tg-card" :class="{ locked: !s.owned }">
-                <b>{{ s.owned ? s.name : '？？？' }}</b>
-                <span>{{ s.owned ? s.desc : '还没去过。去海边、老城、山里或夜市转转，也许下一个抽到的就是它。' }}</span>
-                <em v-if="s.owned && s.cost">门票 / 车费 ¥{{ s.cost }}</em>
-                <em v-else-if="!s.owned">未收录</em>
+              <div v-for="s in g.spots" :key="s.id" class="tg-card" :class="{ locked: !s.owned }" :style="s.owned ? { borderColor: s.tierInfo.color } : null">
+                <div class="tg-top">
+                  <span class="tg-tier" :style="{ color: s.tierInfo.color, background: s.tierInfo.bg }">{{ s.tier }} 级 · {{ s.tierInfo.label.replace(/^[SABC] 级 · /, '') }}</span>
+                  <span v-if="s.owned" class="tg-owned">✓ 去过</span>
+                </div>
+                <b>{{ s.name }}</b>
+                <span>{{ s.owned ? s.desc : (s.tierInfo.desc + '。还没去过，下方选景点时会排在前面。') }}</span>
+                <em>{{ s.owned ? ('图鉴已收录 · 重游收益约 35%' + (s.cost ? ' · 门票 ¥' + s.cost : ' · 免费')) : '未收录 · ' + (s.cost ? '门票 ¥' + s.cost : '免费') }}</em>
               </div>
             </div>
           </div>
@@ -3510,38 +4483,58 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- 旅行地点四选一 -->
+    <!-- 旅行地点选择 -->
     <div v-if="state.travelPick" class="overlay">
       <div class="mod-card travel-pick-modal">
-        <div class="mod-head"><b>今天去哪儿？</b><span>四选一 · 去了就收录</span></div>
-        <p class="mod-note">同一地点可以重复去，但图鉴只记录第一次。没去过的地方会优先出现。</p>
+        <div class="mod-head"><b>今天去哪儿？</b><span>共 {{ travelPickSpots.length }} 个可选 · 未去过在前</span></div>
+        <p class="mod-note">每次出行都会列出全部景点：没去过的排前面（S→A→B→C），去过的置底并标「已去过」。第一次去计入图鉴；重复去正向收益只剩约 35%，门票和体力照算。</p>
         <div class="tp-grid">
           <button
             v-for="s in travelPickSpots"
             :key="s.id"
             class="tp-card"
+            :class="{ owned: s.owned, unaffordable: (Number(state.money) || 0) < (Number(s.cost) || 0) }"
+            :style="{ borderColor: s.tierInfo.color }"
             :disabled="(Number(state.money) || 0) < (Number(s.cost) || 0)"
             @click="chooseTravelSpot(s.id)"
           >
+            <span class="tp-badges">
+              <em class="tp-tier" :style="{ color: s.tierInfo.color, background: s.tierInfo.bg }">{{ s.tier }} 级 · {{ s.tierInfo.label.replace(/^[SABC] 级 · /, '') }}</em>
+              <em v-if="s.owned" class="tp-owned">✓ 已去过 · 重复收益</em>
+            </span>
             <b>{{ s.name }}</b>
             <span>{{ s.desc }}</span>
-            <em>{{ s.cost ? '¥' + s.cost : '免费' }} · {{ travelGroupById(s.group)?.label || '青岛' }}</em>
+            <em>{{ s.cost ? '¥' + s.cost : '免费' }} · {{ travelGroupById(s.group)?.label || '青岛' }} · 预计 {{ s.fxText || '心情变化' }}</em>
           </button>
         </div>
         <button class="btn ghost" style="width:100%;margin-top:10px;" @click="cancelTravelPick">这次不去了</button>
       </div>
     </div>
 
-    <!-- 四六级抢考位 -->
+    <!-- 四六级抢考位（多科逐科选择） -->
     <div v-if="state.cetPicker" class="overlay">
       <div class="mod-card cet-modal">
-        <div class="mod-head"><b>{{ state.cetPicker.level === 'cet6' ? '六级' : '四级' }}抢考位</b><span>报名费 ¥{{ CET_FEE }}</span></div>
-        <p class="mod-note">四级浮山好抢、金家岭难抢；六级反过来。你目前在 <b>{{ currentCampus }}</b>，跨校区要另付交通费。</p>
-        <button v-for="o in cetCampusOptions" :key="o.campus" class="cet-campus" @click="pickCetCampus(o.campus)">
-          <b>{{ o.campus }}</b>
-          <span>预计成功率 {{ Math.round(o.rate * 100) }}% · {{ o.transport ? '跨校区交通 ¥' + o.transport : '就在本校区，无交通费' }}</span>
-        </button>
-        <button class="btn ghost" style="width:100%;margin-top:8px;" @click="cancelCetPicker">不报了，下次再说</button>
+        <div class="mod-head"><b>四六级抢考位</b><span>{{ state.cetPicker.levels.length }} 科 · 报名费 ¥{{ CET_FEE }}/科</span></div>
+        <div v-if="(state.cetPicker.results || []).length" class="cet-res-list">
+          <span v-for="(r, ri) in state.cetPicker.results" :key="ri" class="cet-res" :class="r.success ? 'ok' : 'fail'">
+            {{ cetLevelLabel(r.level) }} · {{ r.campus }} · {{ r.success ? '抢到' : '失败' }}
+          </span>
+        </div>
+        <template v-if="state.cetPicker.cursor < state.cetPicker.levels.length">
+          <p class="mod-note">
+            第 {{ state.cetPicker.cursor + 1 }} / {{ state.cetPicker.levels.length }} 科：<b>{{ cetLevelLabel(cetPickerLevel) }}</b>
+            <span v-if="cetPickerIsRetake" class="cet-retake-tag">刷分 · 取最高分</span>
+            <span v-else class="cet-first-tag">首考</span>
+          </p>
+          <p class="mod-note">当前状态预估：<b>{{ cetPickerEstimate.low }}–{{ cetPickerEstimate.high }}</b> 分（期望 {{ cetPickerEstimate.expected }}），过 425 线概率约 <b>{{ cetPickerEstimate.chance }}%</b>。成绩与学业、体力、焦虑相关，报名后要到查分月才出结果。</p>
+          <p class="mod-note">四级浮山好抢、金家岭难抢；六级反过来。你目前在 <b>{{ currentCampus }}</b>，跨校区要另付交通费 ¥{{ CET_TRANSPORT }}。考位没抢到会降心态、涨焦虑，且这学期不能重试。</p>
+          <button v-for="o in cetCampusOptions" :key="o.campus" class="cet-campus" @click="pickCetCampus(o.campus)">
+            <b>{{ o.campus }}考位</b>
+            <span>预计成功率 {{ Math.round(o.rate * 100) }}% · {{ o.transport ? '跨校区交通 ¥' + o.transport : '就在本校区，无交通费' }} · {{ o.here ? '熟悉的环境' : '要早起赶车' }}</span>
+          </button>
+          <p v-if="state.cetPicker.cursor > 0" class="mod-note danger">已经点过抢考位了，这次机会不能重来；至少要把剩下的科目点完。</p>
+          <button v-else class="btn ghost" style="width:100%;margin-top:8px;" @click="cancelCetPicker">不报了，下次再说</button>
+        </template>
       </div>
     </div>
 
@@ -4782,5 +5775,96 @@ onBeforeUnmount(() => {
   .ending-readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gender-row { grid-template-columns: 1fr; }
   .loan-row { grid-template-columns: 1fr; }
+}
+/* ---------- v3: 开局暑假 / 路线结果 / 旅行图鉴分级 / 四六级多科 ---------- */
+.startup-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 4px; }
+.ss-item { display: flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 999px; background: var(--soft-fg); border: 1px solid var(--border); font-size: 10px; color: var(--text-light); }
+.ss-item i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: var(--bar); font-size: 9px; font-style: normal; }
+.ss-item.active { border-color: var(--primary); color: var(--primary); font-weight: 800; background: var(--primary-soft); }
+.ss-item.active i { background: var(--primary); color: #fff; }
+.ss-item.done i { background: #22c55e; color: #fff; }
+.ss-item em { font-style: normal; }
+.startup-profile { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 10px; color: var(--text-sub); }
+.startup-profile span { padding: 4px 8px; border-radius: 8px; background: var(--soft-fg); border: 1px solid var(--border); }
+.startup-flash { margin-top: 10px; padding: 10px 12px; border-radius: 11px; background: #fffbeb; border: 1px solid #fde68a; font-size: 11px; line-height: 1.75; color: #92400e; }
+.startup-card { margin-top: 12px; padding: 16px 15px; border-radius: 16px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 6px 18px rgba(27, 102, 201, 0.06); }
+.sc-title { font-size: 15px; font-weight: 900; margin-bottom: 8px; }
+.sc-text { margin: 8px 0 0; font-size: 12px; line-height: 1.85; color: var(--text-sub); }
+.sc-hint { margin-top: 9px; padding: 8px 10px; border-radius: 9px; background: var(--soft-fg); font-size: 10px; line-height: 1.7; color: var(--text-light); }
+.startup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.startup-actions .btn { flex: 1; min-width: 140px; }
+.startup-score { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin: 12px 0 2px; padding: 14px 10px; border-radius: 14px; background: linear-gradient(150deg, var(--primary-soft), var(--card)); border: 1px solid var(--border); }
+.startup-score span { font-size: 11px; color: var(--text-sub); }
+.startup-score b { font-size: 38px; font-weight: 900; color: var(--primary); line-height: 1; }
+.startup-score em { font-style: normal; font-size: 11px; color: var(--text-light); }
+.pref-progress { margin-top: 8px; font-size: 11px; line-height: 1.7; color: var(--primary); font-weight: 700; }
+.pref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 10px; }
+.pref-card { position: relative; display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 9px 10px; border-radius: 11px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: inherit; cursor: pointer; }
+.pref-card b { font-size: 12.5px; }
+.pref-card span { font-size: 9px; color: var(--text-light); }
+.pref-card em { margin-top: 3px; font-style: normal; font-size: 9px; color: var(--text-sub); display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.pref-card.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
+.pref-rank { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 10px; font-weight: 900; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
+.pref-bucket { font-style: normal; padding: 1px 6px; border-radius: 999px; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.pref-bucket.stable { background: #dcfce7; color: #166534; }
+.pref-bucket.reach { background: #dbeafe; color: #1d4ed8; }
+.pref-bucket.risk { background: #fef3c7; color: #92400e; }
+.pref-bucket.far { background: #fee2e2; color: #991b1b; }
+.admit-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 10px; font-weight: 800; }
+.admit-badge.adjusted { background: #fef3c7; color: #92400e; }
+.admit-major { margin-top: 10px; }
+.admit-major b { display: block; font-size: 20px; font-weight: 900; }
+.admit-major span { display: block; margin-top: 3px; font-size: 11px; color: var(--text-sub); }
+.admit-joke { margin-top: 10px; padding: 10px 12px; border-radius: 11px; background: var(--soft-fg); border-left: 3px solid var(--accent); font-size: 12px; line-height: 1.85; color: var(--text); }
+.tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.tier-card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 11px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); color: var(--text); font-family: inherit; text-align: left; cursor: pointer; }
+.tier-card b { font-size: 12.5px; }
+.tier-card em { font-style: normal; font-size: 12px; font-weight: 900; color: var(--primary); }
+.tier-card span { font-size: 9.5px; line-height: 1.65; color: var(--text-sub); }
+.tier-card.active { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
+.startup-option-list { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+.startup-option { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--soft-fg); color: var(--text); font-family: inherit; cursor: pointer; }
+.startup-option:hover { border-color: var(--primary); }
+.startup-option b { font-size: 12.5px; }
+.startup-option span { font-size: 10px; line-height: 1.65; color: var(--text-sub); }
+.startup-option.disabled { opacity: .6; }
+.license-enrolled { margin-top: 10px; padding: 10px 12px; border-radius: 11px; background: var(--primary-soft); border: 1px solid var(--border); }
+.license-enrolled b { display: block; font-size: 12.5px; color: var(--primary); }
+.license-enrolled span { display: block; margin-top: 3px; font-size: 10.5px; line-height: 1.7; color: var(--text-sub); }
+.license-batches { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 7px; margin-top: 10px; }
+.license-batch { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 9px 10px; border-radius: 11px; border: 1px solid var(--border); background: var(--soft-fg); color: var(--text); font-family: inherit; cursor: pointer; }
+.license-batch:hover { border-color: var(--primary); }
+.license-batch b { font-size: 12px; }
+.license-batch span { font-size: 9px; line-height: 1.55; color: var(--text-sub); }
+
+.travel-remind { margin: 8px 0 0; font-size: 10.5px; line-height: 1.7; color: var(--text-sub); }
+.travel-tiers { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.travel-tier-chip { padding: 2px 8px; border-radius: 999px; border: 1px solid; font-size: 9.5px; font-weight: 700; background: var(--card); }
+.tg-top { display: flex !important; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 4px; }
+.tg-top .tg-tier { display: inline-block !important; margin: 0 !important; padding: 1px 6px; border-radius: 999px; font-size: 9px !important; font-weight: 800; line-height: 1.6 !important; }
+.tg-top .tg-owned { display: inline-block !important; margin: 0 !important; padding: 1px 6px; border-radius: 999px; background: #dcfce7; color: #166534 !important; font-size: 9px !important; font-weight: 800; line-height: 1.6 !important; }
+.tp-badges { display: flex !important; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 5px; }
+.tp-badges .tp-tier { display: inline-block !important; margin: 0 !important; padding: 1px 6px; border-radius: 999px; font-size: 9px !important; font-weight: 800; line-height: 1.6 !important; }
+.tp-badges .tp-owned { display: inline-block !important; margin: 0 !important; padding: 1px 6px; border-radius: 999px; background: #e5e7eb; color: #374151 !important; font-size: 9px !important; font-weight: 700; line-height: 1.6 !important; }
+.tp-card.owned { opacity: .82; background: var(--card); }
+.tp-card.owned b::after { content: ' · 已去过'; font-size: 9px; color: var(--text-light); font-weight: 500; }
+.cet-res-list { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.cet-res { padding: 2px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 700; }
+.cet-res.ok { background: #dcfce7; color: #166534; }
+.cet-res.fail { background: #fee2e2; color: #991b1b; }
+.cet-retake-tag { margin-left: 5px; padding: 1px 6px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 9px; font-weight: 800; }
+.cet-first-tag { margin-left: 5px; padding: 1px 6px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 9px; font-weight: 800; }
+.cet-modal .mod-note.danger { color: #b91c1c; }
+.career-result-line { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.career-result-line span { padding: 4px 9px; border-radius: 8px; background: var(--soft-fg); border: 1px solid var(--border); font-size: 10px; line-height: 1.6; color: var(--text-sub); }
+.career-result-line b { color: var(--text); }
+.ms-settle.neutral { background: var(--soft-fg); color: var(--text-sub); border-color: var(--border); }
+.ms-settle.neutral span { display: block; }
+.detail-root button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .tier-grid { grid-template-columns: 1fr; }
+  .startup-steps { gap: 4px; }
+  .ss-item em { font-size: 9px; }
+  .startup-card { padding: 14px 12px; }
 }
 </style>

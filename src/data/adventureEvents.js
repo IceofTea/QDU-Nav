@@ -1,8 +1,14 @@
 /**
- * 青大模拟器 · 完整版事件索引与抽取
+ * 青大模拟器 · 完整版事件索引与抽取（v2 重构）
  * ---------------------------------------------------------------------------
- * 学期固定主线按月份铺开；每月再从通用/专业池补 1 个随机生活事件。
- * 条件：stage / 月份 / 专业 / 年级 / flag / 属性下限；彩蛋事件权重低。
+ * 规则：
+ * 1. 同一存档里，普通事件 / 校园快讯 / 假期事件 / 时代事件默认只触发一次；
+ *    已触发事件记录在 state.seen，eventEligible 统一拦截。
+ * 2. 机制事件（四六级、补考、驾照、聚餐/刮刮乐、毕业抽票、考研/推免/考公）
+ *    由状态驱动注入，带 mechanic: true，不受 seen 拦截，但各自有状态字段防重复。
+ * 3. 同月事件按 order 排序（如 5 月 1 日封校在前、5 月 17 日解封在后）。
+ * 4. 2018 级大二下 / 2019 级大一下（2020 春）居家学期只抽居家白名单事件。
+ * 5. 池子抽干时不重复旧事件，宁可少发一条。
  */
 import { DETAIL_FIXED_EVENTS as CORE_FIXED_EVENTS, DETAIL_RANDOM_EVENTS } from './adventureEventsCore.js'
 import { DETAIL_MAJOR_EVENTS, DETAIL_NOSTALGIA_EVENTS, DETAIL_EGG_EVENTS } from './adventureEventsExtra.js'
@@ -13,29 +19,68 @@ import { DETAIL_TOURISM_EVENTS } from './adventureEventsTourism.js'
 import { DETAIL_PROFESSIONAL_EVENTS } from './adventureEventsProfessional.js'
 import { DETAIL_CAMPUS_EVENTS, MILITARY_2022_EVENT } from './adventureEventsCampus.js'
 import { DETAIL_FLAVOR_EVENTS, PARTNER_EVENT } from './adventureEventsFlavor.js'
+import { DETAIL_FLAVOR_MORE } from './adventureEventsFlavorMore.js'
+import {
+  MECHANISM_EVENTS, DETAIL_HOME_EVENTS, DETAIL_PARTY_EVENTS, DETAIL_LOTTERY_EVENTS
+} from './adventureMechanisms.js'
 import {
   DETAIL_MONTHLY_EVENTS,
   DETAIL_VACATION_EVENTS,
   DETAIL_LICENSE_EVENTS,
   DETAIL_TERM_STORY_EVENTS,
   MONTH_SPECIAL_FIXED,
-  monthMatches,
-  licenseEventIdFor
+  monthMatches
 } from './adventureMonths.js'
-import { DETAIL_STAGES, DETAIL_YEARS } from './adventureMajors.js'
-import { campusOf } from './adventureCareer.js'
+import { DETAIL_STAGES, DETAIL_YEARS, totalStagesFor } from './adventureMajors.js'
+import { campusOf, inferRoute, cetPassed, cet6Locked } from './adventureCareer.js'
 
-const FIXED_EVENTS = { ...CORE_FIXED_EVENTS }
-for (const e of DETAIL_LEGEND_EVENTS) FIXED_EVENTS[e.id] = e
-for (const e of DETAIL_CALENDAR_EVENTS) FIXED_EVENTS[e.id] = e
-// 专业线里少数事件按学期固定出现（如临床大五轮转、首学期贴吧入口）
-for (const e of DETAIL_PROFESSIONAL_EVENTS) FIXED_EVENTS[e.id] = e
-// 学期主线：每个学期 4 个学术月各一个固定事件
-for (const e of DETAIL_TERM_STORY_EVENTS) FIXED_EVENTS[e.id] = e
-// 校园生活扩展：延期军训等条件事件
-FIXED_EVENTS[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
-// 100% 触发一次的心动事件，按存档时间注入
-FIXED_EVENTS[PARTNER_EVENT.id] = PARTNER_EVENT
+/** 旧版本里已经被新机制取代 / 与设定冲突的事件：不再进入任何池子。 */
+const REMOVED_IDS = new Set([
+  's2_love',
+  'cal_love_anniversary',
+  'r_exam',
+  'r_makeup',
+  'cal_cet4',
+  'cet_signup',
+  'lottery_scratch',
+  'vac_license_start',
+  'vac_license_1',
+  'vac_license_2',
+  'vac_license_3',
+  'vac_license_4',
+  'vac_clinical_away'
+])
+
+function keep(e) {
+  return e && e.id && !REMOVED_IDS.has(e.id)
+}
+
+/** 心动彩蛋：不再是「找对象系统」，只作为低权重的第四面墙彩蛋出现一次。 */
+const PARTNER_EGG = {
+  ...PARTNER_EVENT,
+  random: true,
+  weight: 1,
+  mechanic: false,
+  title: '一面之缘（彩蛋）',
+  tags: Array.from(new Set([...(PARTNER_EVENT.tags || []).filter((t) => t !== 'flavor'), 'egg']))
+}
+
+/* ============================================================
+   固定事件表 / 事件总索引
+   ============================================================ */
+const FIXED_EVENTS = {}
+for (const e of Object.values(CORE_FIXED_EVENTS)) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_LEGEND_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_CALENDAR_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_PROFESSIONAL_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_TERM_STORY_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of MECHANISM_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_PARTY_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_LOTTERY_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_HOME_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+for (const e of DETAIL_LICENSE_EVENTS) if (keep(e)) FIXED_EVENTS[e.id] = e
+if (keep(MILITARY_2022_EVENT)) FIXED_EVENTS[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
+FIXED_EVENTS[PARTNER_EGG.id] = PARTNER_EGG
 
 export { FIXED_EVENTS as DETAIL_FIXED_EVENTS }
 
@@ -50,24 +95,40 @@ export const DETAIL_RANDOM_POOL = [
   ...DETAIL_PROFESSIONAL_EVENTS,
   ...DETAIL_CAMPUS_EVENTS,
   ...DETAIL_FLAVOR_EVENTS,
+  ...DETAIL_FLAVOR_MORE,
   ...DETAIL_MONTHLY_EVENTS,
-  ...DETAIL_TERM_STORY_EVENTS
-]
+  ...DETAIL_TERM_STORY_EVENTS,
+  PARTNER_EGG
+].filter(keep)
 
-export const DETAIL_VACATION_POOL = [...DETAIL_VACATION_EVENTS]
-for (const e of DETAIL_LICENSE_EVENTS) e.repeatable = true
+export const DETAIL_VACATION_POOL = DETAIL_VACATION_EVENTS.filter(keep)
+
+export const DETAIL_FLAVOR_POOL = [
+  ...DETAIL_FLAVOR_EVENTS,
+  ...DETAIL_FLAVOR_MORE,
+  ...DETAIL_HOME_EVENTS
+].filter((e) => keep(e) && e.flavor === true)
+
+export const DETAIL_HOME_POOL = [
+  ...DETAIL_HOME_EVENTS,
+  ...DETAIL_CALENDAR_EVENTS.filter((e) => /^covid_2020_(online|home|return|final)$/.test(e.id)),
+  ...DETAIL_NOSTALGIA_EVENTS.filter((e) => e.id === 'nostalgia_online')
+].filter(keep)
 
 const BY_ID = {}
 for (const e of Object.values(FIXED_EVENTS)) BY_ID[e.id] = e
-for (const e of DETAIL_RANDOM_POOL) BY_ID[e.id] = e
-for (const e of DETAIL_VACATION_POOL) BY_ID[e.id] = e
+for (const e of DETAIL_RANDOM_POOL) if (!BY_ID[e.id]) BY_ID[e.id] = e
+for (const e of DETAIL_VACATION_POOL) if (!BY_ID[e.id]) BY_ID[e.id] = e
 for (const e of DETAIL_LICENSE_EVENTS) BY_ID[e.id] = e
-BY_ID[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
-BY_ID[PARTNER_EVENT.id] = PARTNER_EVENT
+if (!BY_ID[MILITARY_2022_EVENT.id]) BY_ID[MILITARY_2022_EVENT.id] = MILITARY_2022_EVENT
 
 export function eventById(id) {
   return BY_ID[id] || null
 }
+
+/* ============================================================
+   日期与居家学期
+   ============================================================ */
 
 /** 学期换算成公历年份：大一上=入学年，大一下=入学年+1，以此类推。 */
 export function calendarYearOf(state) {
@@ -88,6 +149,23 @@ export function calendarDateOf(state) {
   }
 }
 
+/** 居家学期（2020 春）：2019 级大一下、2018 级大二下。 */
+export function isHomeTerm(state) {
+  const y = Number(state?.year) || 0
+  const s = Number(state?.stage) || 1
+  return (y === 2019 && s === 2) || (y === 2018 && s === 4)
+}
+
+/** 居家学期的上课月份（寒假/暑假不按居家课堂处理）。 */
+export function isHomeClassMonth(state) {
+  return isHomeTerm(state) && (Number(state?.month) || 1) < 5
+}
+
+const HOME_ALLOWED = new Set([
+  ...DETAIL_HOME_POOL.map((e) => e.id),
+  'fl_campus_muster'
+])
+
 function dateNotBefore(date, target) {
   const [y, m] = target
   return date.year > y || (date.year === y && date.month >= m)
@@ -98,15 +176,16 @@ function dateBefore(date, target) {
   return date.year < y || (date.year === y && date.month < m)
 }
 
+/* ============================================================
+   事件资格判断
+   ============================================================ */
 export function eventEligible(e, state) {
   if (!e || !state) return false
-  if (Array.isArray(e.stage) && !e.stage.includes(state.stage)) return false
+  if (isHomeClassMonth(state) && !HOME_ALLOWED.has(e.id)) return false
+  // 一次性事件：触发过就不再出现（机制事件除外）
+  if (!e.mechanic && Array.isArray(state.seen) && state.seen.includes(e.id)) return false
+  if (Array.isArray(e.stage) && !e.stage.includes(Number(state.stage))) return false
   if (!monthMatches(e, state.month || 1)) return false
-  // 2019 级大一下（2020 春）全程在家：寝室、运动会、旅游类事件不触发。
-  if (Number(state.year) === 2019 && Number(state.stage) === 2) {
-    const homeTags = e.tags || []
-    if (homeTags.includes('dorm') || homeTags.includes('sports') || homeTags.includes('tourism')) return false
-  }
   if (e.season === 'winter' || e.season === 'summer') {
     const month = Number(state.month) || 1
     const stage = Number(state.stage) || 1
@@ -120,6 +199,7 @@ export function eventEligible(e, state) {
   if (req.term === 'fall' && Number(state.stage) % 2 === 0) return false
   if (req.term === 'spring' && Number(state.stage) % 2 === 1) return false
   if (req.major && !req.major.includes(state.majorId)) return false
+  if (req.notMajor && req.notMajor.includes(state.majorId)) return false
   if (req.yearMin != null && Number(state.year) < req.yearMin) return false
   if (req.yearMax != null && Number(state.year) > req.yearMax) return false
   if (req.intake != null) {
@@ -134,8 +214,6 @@ export function eventEligible(e, state) {
     const allowed = Array.isArray(req.dormPlan) ? req.dormPlan : [req.dormPlan]
     if (!allowed.includes(state.dormPlan)) return false
   }
-  // 指定「入学年级 + 学期」排除：用于 2019 级大一下（2020 春）全程在家，
-  // 不让需要到校的事件（寝室、运动会、春游、四六级）误触发。
   if (Array.isArray(req.notSemester)) {
     const y = Number(state.year)
     const s = Number(state.stage)
@@ -160,6 +238,16 @@ export function eventEligible(e, state) {
     const campus = campusOf(state)
     const allowed = Array.isArray(req.campus) ? req.campus : [req.campus]
     if (!allowed.includes(campus)) return false
+  }
+  if (req.route != null) {
+    const route = state.route || inferRoute(flags)
+    const allowed = Array.isArray(req.route) ? req.route : [req.route]
+    if (!allowed.includes(route)) return false
+  }
+  if (req.notRoute != null) {
+    const route = state.route || inferRoute(flags)
+    const blocked = Array.isArray(req.notRoute) ? req.notRoute : [req.notRoute]
+    if (blocked.includes(route)) return false
   }
   if (req.flag && !flags.includes(req.flag)) return false
   if (req.notFlag && flags.includes(req.notFlag)) return false
@@ -192,29 +280,68 @@ function pickWeighted(list) {
   return list[list.length - 1]
 }
 
+/** 同月排序：数字小的在前。5.1 封校（501）必须早于 5.17 解封（517）。 */
+export function eventOrder(e) {
+  if (Number.isFinite(Number(e?.order))) return Number(e.order)
+  const id = e?.id || ''
+  if (e?.mechanic) {
+    if (id === 'm_makeup_exam') return 2
+    if (id === 'm_cet_signup') return 12
+    if (id === 'm_baoyan_result') return 14
+    if (id === 'm_civil_exam') return 18
+    if (id === 'm_grad_ticket_draw') return 22
+    if (id === 'm_grad_ticket_follow') return 24
+    if (id === 'm_kaoyan_retest') return 26
+    if (id === 'm_kaoyan_adjust') return 28
+    if (id === 'm_license_start') return 20
+    if (id === 'm_license_practice') return 22
+    if (id === 'm_cet_score') return 30
+    if (id === 'm_kaoyan_score') return 32
+    if (e?.party) return 60
+    if (e?.lotteryEvent) return 64
+    return 50
+  }
+  if (id.startsWith('covid_2022_')) {
+    if (id === 'covid_2022_spring') return 460
+    if (id === 'covid_2022_lockdown') return 1
+    if (id === 'covid_2022_unlock') return 999
+    if (id === 'covid_2022_final') return 1000
+  }
+  if (id === 'fl_mayday_lockdown') return 2
+  if (id === 'fl_mayday_normal') return 3
+  if (id === 'fl_navy_day' || id === 'tour_navy_day') return 423
+  if (id === 'fl_edg_2021') return 507
+  if (id === 'fl_sewer_haoyuan') return 506
+  if (id === 'night_run_2022') return 504
+  if (e?.tags?.includes('party') || e?.party) return 60
+  if (e?.lotteryEvent) return 64
+  return 50
+}
+
+function sortQueue(list) {
+  return list
+    .map((e, idx) => ({ e, idx }))
+    .sort((a, b) => eventOrder(a.e) - eventOrder(b.e) || a.idx - b.idx)
+    .map((x) => x.e)
+}
+
 function ownYearEventIds(year) {
   const row = DETAIL_YEARS.find((y) => y.id === Number(year))
   return new Set(row?.events || [])
 }
 
-/** 从候选池里抽 count 个：优先本年级专属事件，再补通用随机 */
+/** 从候选池里抽 count 个（全部未触发过）：优先本年级专属事件，再补通用随机。 */
 function pickRandomEvents(pool, state, count) {
   const picked = []
   const exclude = new Set()
-
   const ownIds = ownYearEventIds(state.year)
-  const ownPool = pool.filter((e) => ownIds.has(e.id) && !exclude.has(e.id))
-  // 本年级专属事件优先，但只给一半概率：否则通用随机事件（翘课、点名、
-  // 期末作弊等）会被专属事件长期挤掉，玩家很难遇到。
+  const ownPool = pool.filter((e) => ownIds.has(e.id) && !exclude.has(e.id) && !e.tags.includes('nostalgia') && !e.tags.includes('now'))
   if (ownPool.length && picked.length < count && (count - picked.length > 1 || Math.random() < 0.5)) {
     const e = pickWeighted(ownPool)
     picked.push(e)
     exclude.add(e.id)
   }
-
-  const generalPool = pool.filter(
-    (e) => !exclude.has(e.id) && !e.tags.includes('nostalgia') && !e.tags.includes('now')
-  )
+  const generalPool = pool.filter((e) => !exclude.has(e.id) && !e.tags.includes('nostalgia') && !e.tags.includes('now'))
   while (picked.length < count && generalPool.length) {
     const e = pickWeighted(generalPool)
     picked.push(e)
@@ -222,8 +349,6 @@ function pickRandomEvents(pool, state, count) {
     const i = generalPool.indexOf(e)
     if (i >= 0) generalPool.splice(i, 1)
   }
-
-  // 通用池不够时，用其他怀旧/当下事件兜底
   if (picked.length < count) {
     const rest = pool.filter((e) => !exclude.has(e.id))
     while (picked.length < count && rest.length) {
@@ -237,7 +362,9 @@ function pickRandomEvents(pool, state, count) {
   return picked
 }
 
-/** 固定事件里可能包含条件性校园传说，剩余名额用随机事件补足到 4 个 */
+/* ============================================================
+   固定事件抽取
+   ============================================================ */
 function fixedForStage(state) {
   const stageCfg = DETAIL_STAGES[state.stage - 1] || DETAIL_STAGES[0]
   return (stageCfg.fixed || []).filter((id) => {
@@ -245,36 +372,6 @@ function fixedForStage(state) {
     return e && eventEligible(e, state)
   })
 }
-
-/**
- * 随机池被 seen 抽干时的兜底：优先补未经历过的事件，仍不够才允许重复
- * 通用事件；传说 / 错误结局事件永不重复，避免二次误触。
- */
-function fallbackRandom(state, fixed, excludeIds, count) {
-  if (count <= 0) return []
-  const seen = new Set(state.seen || [])
-  const exclude = new Set(excludeIds || [])
-  const eligible = DETAIL_RANDOM_POOL.filter((e) =>
-    eventEligible(e, state) &&
-    e.random !== false &&
-    !(e.tags || []).includes('legend') &&
-    !(e.tags || []).includes('flavor') &&
-    !(e.tags || []).includes('vacation') &&
-    !(e.tags || []).includes('license') &&
-    !fixed.includes(e.id) &&
-    !exclude.has(e.id)
-  )
-  const picked = pickRandomEvents(eligible.filter((e) => !seen.has(e.id)), state, count)
-  if (picked.length < count) {
-    const used = new Set(picked.map((e) => e.id))
-    picked.push(...pickRandomEvents(eligible.filter((e) => !used.has(e.id)), state, count - picked.length))
-  }
-  return picked
-}
-
-/* ============================================================
-   月度抽取：固定主线按月份铺开，每月再补 1 个随机生活事件
-   ============================================================ */
 
 const FIXED_MONTH = {
   s1_start: 1,
@@ -292,7 +389,6 @@ const FIXED_MONTH = {
   s2_final: 4,
   s2b_return: 1,
   s2_contest: 2,
-  s2_love: 3,
   s2b_final: 4,
   s3_intern: 1,
   s3_future: 2,
@@ -303,6 +399,7 @@ const FIXED_MONTH = {
   s3_pressure: 3,
   s3_choice: 4,
   s4_thesis: 1,
+  s4_kaoyan_apply: 2,
   s4_job: 2,
   s4_kaoyan: 3,
   s4_exam: 4,
@@ -330,131 +427,266 @@ function monthOfFixed(e, idx) {
 
 function fixedForMonth(state) {
   const month = Number(state.month) || 1
-  const seen = new Set(state.seen || [])
   const out = []
+  const push = (e) => {
+    if (!e) return
+    if (out.some((x) => x.id === e.id)) return
+    if (!eventEligible(e, state)) return
+    out.push(e)
+  }
+  // 1) 学期主线固定事件（按月份）
   fixedForStage(state).forEach((id, i) => {
     const e = BY_ID[id]
-    if (!e) return
-    if (monthOfFixed(e, i) === month && (e.repeatable || !seen.has(e.id))) out.push(e)
+    if (e && monthOfFixed(e, i) === month) push(e)
   })
+  // 2) 手工登记的月份固定事件
   const special = MONTH_SPECIAL_FIXED[state.stage + '-' + month] || []
-  for (const id of special) {
-    const e = BY_ID[id]
-    if (!e || (!e.repeatable && seen.has(e.id))) continue
-    if (!eventEligible(e, state)) continue
-    if (!out.some((x) => x.id === e.id)) out.push(e)
-  }
-  // 真实时间线事件：带 month 的按入学年级 + 公历 + 月份自动挂载，
-  // 避免每个 stage-month 手工登记（疫情、提前放假、空调等）。
+  for (const id of special) push(BY_ID[id])
+  // 3) 真实时间线事件（疫情、空调、提前放假、夜跑等）
   for (const e of DETAIL_CALENDAR_EVENTS) {
     if (!e.month) continue
-    if (!eventEligible(e, state)) continue
-    if (!out.some((x) => x.id === e.id)) out.push(e)
+    if (monthMatches(e, month)) push(e)
   }
-  // 快讯池里的时代事件（五一、海军节、618、校园跑恢复等）同样按公历挂载；
-  // 纯快讯（flavor: true）留给每月固定的一条快讯位。
+  // 4) 带 month 的时代事件（EDG、海军节、五一、618、黑神话等）
   for (const e of DETAIL_FLAVOR_EVENTS) {
     if (!e.month || e.flavor) continue
-    if (!eventEligible(e, state)) continue
-    if (!out.some((x) => x.id === e.id)) out.push(e)
+    if (monthMatches(e, month)) push(e)
   }
-  return out
+  return sortQueue(out)
 }
 
-/** 假期事件：驾照链 + 假期固定事件 + 1 个假期生活事件。 */
-export function drawVacationEvents(state) {
+/* ============================================================
+   机制事件注入
+   ============================================================ */
+function isFinalStage(state) {
+  return Number(state.stage) >= totalStagesFor(state.majorId)
+}
+
+function kaoyanRoute(state) {
+  const r = state.route || ''
+  return r === 'kaoyan_self' || r === 'kaoyan_out'
+}
+
+function needsCetSignup(state) {
+  if (isHomeClassMonth(state)) return false
+  if (Number(state.stage) < 2) return false
+  // 最后学期（大四下 / 大五下）只有 3–6 月，没有查分月，不再组织报名
+  if (isFinalStage(state)) return false
+  const cet = state.cet || {}
+  if (Number(cet.signupStage) === Number(state.stage)) return false
+  // 刚过六级、这学期禁止刷分；已经过了四级又没过六级禁报期才报
+  if (cet6Locked(state) && cetPassed(cet.cet4)) return false
+  return true
+}
+
+function mechanismsForAcademicMonth(state) {
+  const month = Number(state.month) || 1
   const ids = []
-  const stage = Number(state.stage) || 1
-  const seen = new Set(state.seen || [])
-  if (shouldInjectPartner(state)) ids.push(PARTNER_EVENT.id)
-  // 假期也有固定事件：2022 级补军训钉在 2023 年 7 月（stage 2 · 暑假）。
-  const special = MONTH_SPECIAL_FIXED[stage + '-5'] || []
-  for (const id of special) {
-    const e = BY_ID[id]
-    if (!e || (!e.repeatable && seen.has(e.id))) continue
-    if (!eventEligible(e, state)) continue
-    if (!ids.includes(e.id)) ids.push(e.id)
+  const flags = state.flags || []
+  const g = state.graduation || {}
+  if (month === 1) {
+    if ((state.makeupPending || []).some((x) => !x.done && Number(x.dueStage) <= Number(state.stage))) {
+      ids.push('m_makeup_exam')
+    }
+    if (needsCetSignup(state)) ids.push('m_cet_signup')
+    if (state.route === 'baoyan' && Number(state.stage) === 7 && !(state.baoyan || {}).done && month <= 2) {
+      ids.push('m_baoyan_result')
+    }
   }
-  // 假期档期里的时代事件：黑神话发售等。
-  for (const e of DETAIL_FLAVOR_EVENTS) {
-    if (e.flavor || !e.month || !monthMatches(e, 5)) continue
-    if (!eventEligible(e, state)) continue
-    if (!e.repeatable && seen.has(e.id)) continue
-    if (!ids.includes(e.id)) ids.push(e.id)
+  if (state.route === 'baoyan' && Number(state.stage) === 7 && (state.baoyan || {}).done && !(state.baoyan || {}).qualified && !(state.baoyan || {}).fallbackDone && month >= 3) {
+    ids.push('m_baoyan_fallback')
   }
-  const licId = licenseEventIdFor(state)
-  const lic = licId ? BY_ID[licId] : null
-  if (lic && eventEligible(lic, state)) ids.push(lic.id)
-  const pool = DETAIL_VACATION_POOL.filter((e) =>
-    eventEligible(e, state) &&
-    e.random !== false &&
-    !seen.has(e.id)
-  )
-  let picked = pickRandomEvents(pool, state, ids.length ? 2 : 3)
-  if (!picked.length) {
-    // 假期事件池被抽干时允许重复一个，保证每个月都有事发生。
-    const all = DETAIL_VACATION_POOL.filter((e) => eventEligible(e, state) && e.random !== false)
-    if (all.length) picked = pickRandomEvents(all, state, 1)
+  if (kaoyanRoute(state)) {
+    const k = state.kaoyan || {}
+    if (isFinalStage(state)) {
+      if (month <= 2 && k.scoreReady && k.result && k.result.passed && !k.admitted && !k.retestDone) {
+        ids.push('m_kaoyan_retest')
+      }
+      if (k.scoreReady && !k.admitted && !k.adjustDone && !k.quit && ((k.result && !k.result.passed) || k.retestDone)) {
+        ids.push('m_kaoyan_adjust')
+      }
+    }
   }
-  if (!ids.length && !picked.length) ids.push('vac_reading')
-  const flavor = drawFlavorEvent(state, ids.concat(picked.map((e) => e.id)))
-  return ids.concat(picked.map((e) => e.id), flavor ? [flavor.id] : [])
+  if (flags.includes('civil_track') && isFinalStage(state) && month === 1 && !(state.civil || {}).done) {
+    ids.push('m_civil_exam')
+  }
+  if (isFinalStage(state)) {
+    if (month === 3 && !g.drawDone) ids.push('m_grad_ticket_draw')
+    if (month === 4 && g.drawDone && !g.followDone) ids.push('m_grad_ticket_follow')
+  }
+  return ids
 }
 
-/** 每月一条校园快讯：独立于主线与普通随机，保证每个年级的密度一致。 */
-function drawFlavorEvent(state, excludeIds) {
-  const seen = new Set(state.seen || [])
+function nextVariant(pool, pointer) {
+  if (!pool.length) return null
+  const start = Math.abs(Number(pointer) || 0) % pool.length
+  return pool[start]
+}
+
+/* ============================================================
+   校园快讯
+   ============================================================ */
+function drawFlavorEvent(state, excludeIds, pool = DETAIL_FLAVOR_POOL) {
   const exclude = new Set(excludeIds || [])
-  const pool = DETAIL_FLAVOR_EVENTS.filter((e) =>
+  const list = pool.filter((e) =>
+    e &&
     e.flavor === true &&
-    eventEligible(e, state) &&
-    e.random !== false &&
     !(e.tags || []).includes('partner') &&
     !exclude.has(e.id) &&
-    (e.repeatable || !seen.has(e.id))
+    eventEligible(e, state)
   )
-  if (!pool.length) return null
-  return pickWeighted(pool)
+  if (!list.length) return null
+  return pickWeighted(list)
 }
 
-function shouldInjectPartner(state) {
-  const flags = state.flags || []
-  if (flags.includes('partner_missed') || flags.includes('partner_chase') || flags.includes('partner_diary')) return false
-  const seen = new Set(state.seen || [])
-  if (seen.has(PARTNER_EVENT.id)) return false
-  const at = Number(state.partnerAt) || 0
-  return at > 0 && Number(state.absMonth || 0) >= at
+/* ============================================================
+   居家学期（2020 春）专用抽取
+   ============================================================ */
+function drawHomeMonthEvents(state) {
+  const month = Number(state.month) || 1
+  const ids = []
+  const entries = []
+  const add = (e) => {
+    if (!e || ids.includes(e.id)) return
+    ids.push(e.id)
+    entries.push(e)
+  }
+  // 1) 当月日历/居家固定事件（eventEligible 的居家白名单保证不会混入到校事件）
+  for (const e of fixedForMonth(state)) if (!e.flavor) add(e)
+  // 1.5) 居家学期开学补考（2020 春线上补考）：机制事件不进入随机池
+  if (month === 1 && (state.makeupPending || []).some((x) => !x.done && Number(x.dueStage) <= Number(state.stage))) {
+    add(BY_ID['m_makeup_exam'])
+  }
+  // 2) 居家专属事件池（一次性，不重复旧事件）
+  const pool = DETAIL_HOME_POOL.filter((e) =>
+    !e.flavor &&
+    eventEligible(e, state) &&
+    !ids.includes(e.id)
+  )
+  const picked = pickRandomEvents(pool, state, Math.max(0, 2 - ids.length))
+  for (const e of picked) add(e)
+  // 3) 居家快讯（从居家 flavor 池里抽，每月最多 1 条）
+  const homeFlavorPool = DETAIL_FLAVOR_POOL.filter((e) => (e.tags || []).includes('home') || e.id === 'fl_campus_muster')
+  const flavor = drawFlavorEvent(state, ids, homeFlavorPool)
+  const all = sortQueue(entries.concat(flavor ? [flavor] : []))
+  return all.map((e) => e.id)
 }
 
-/** 生成本月事件 id 队列：固定主线 + 一条校园快讯 + 随机补足到 4 条左右。 */
-export function drawMonthEvents(state) {
-  if ((Number(state.month) || 1) >= 5) return drawVacationEvents(state)
+/* ============================================================
+   月度抽取
+   ============================================================ */
+function drawRegularMonthEvents(state) {
   const fixed = fixedForMonth(state)
   const fixedIds = fixed.map((e) => e.id)
-  if (shouldInjectPartner(state) && !fixedIds.includes(PARTNER_EVENT.id)) {
-    fixedIds.unshift(PARTNER_EVENT.id)
+  const entries = fixed.slice()
+  const mechIds = mechanismsForAcademicMonth(state)
+  for (const id of mechIds) {
+    const e = BY_ID[id]
+    if (e && !entries.some((x) => x.id === id)) entries.push(e)
   }
-  const seen = new Set(state.seen || [])
+  const excludeIds = new Set(entries.map((e) => e.id))
   const pool = DETAIL_RANDOM_POOL.filter((e) =>
-    eventEligible(e, state) &&
     e.random !== false &&
     !(e.tags || []).includes('flavor') &&
     !(e.tags || []).includes('vacation') &&
     !(e.tags || []).includes('license') &&
-    !(e.tags || []).includes('partner') &&
-    !seen.has(e.id) &&
-    !fixedIds.includes(e.id)
+    !(e.tags || []).includes('party') &&
+    !e.lotteryEvent &&
+    !e.party &&
+    !e.mechanic &&
+    !excludeIds.has(e.id) &&
+    eventEligible(e, state)
   )
   const need = Math.max(0, 3 - fixed.length)
   const picked = pickRandomEvents(pool, state, need)
-  if (picked.length < need) {
-    picked.push(...fallbackRandom(state, fixedIds, picked.map((e) => e.id), need - picked.length))
+  for (const e of picked) entries.push(e)
+  // 校园快讯：每月最多 1 条，一次性
+  const flavor = drawFlavorEvent(state, entries.map((e) => e.id))
+  if (flavor) entries.push(flavor)
+  // 社交月联动：聚餐 + 刮刮乐，必须在同一月出现
+  if (state.lastBudget === 'social') {
+    const party = nextVariant(DETAIL_PARTY_EVENTS, state.partyCount)
+    const lottery = nextVariant(DETAIL_LOTTERY_EVENTS, state.lotteryPointer)
+    if (party) entries.push(party)
+    if (lottery) entries.push(lottery)
   }
-  const flavor = drawFlavorEvent(state, fixedIds.concat(picked.map((e) => e.id)))
-  return fixedIds.concat(picked.map((e) => e.id), flavor ? [flavor.id] : [])
+  return sortQueue(entries).map((e) => e.id)
 }
 
-/** 修改器「重抽」：按当前月份重抽，不改变固定主线。 */
+/** 假期事件：假期固定/时代事件 + 机制事件（驾照、查分）+ 一次性假期池 + 1 条快讯。 */
+export function drawVacationEvents(state) {
+  const entries = []
+  const ids = new Set()
+  const add = (e) => {
+    if (!e || ids.has(e.id)) return
+    if (!e.mechanic && !eventEligible(e, state)) return
+    if (e.mechanic && !isMechanicAllowed(e, state)) return
+    ids.add(e.id)
+    entries.push(e)
+  }
+  const stage = Number(state.stage) || 1
+  // 假期也有固定事件：2022 级补军训钉在 2023 年 7 月（stage 2 · 暑假）。
+  const special = MONTH_SPECIAL_FIXED[stage + '-5'] || []
+  for (const id of special) add(BY_ID[id])
+  // 假期档期里的时代事件：黑神话发售（2024 暑假）等。
+  for (const e of DETAIL_FLAVOR_EVENTS) {
+    if (e.flavor || !e.month || !monthMatches(e, 5)) continue
+    add(e)
+  }
+  // 机制事件：驾照报名 / 练车、四六级查分、考研查分
+  add(BY_ID['m_cet_score'])
+  add(BY_ID['m_kaoyan_score'])
+  if (!isFinalStage(state)) {
+    if (!(state.flags || []).includes('license_enrolled') && !state.license?.passed) add(BY_ID['m_license_start'])
+    else if (!state.license?.passed) add(BY_ID['m_license_practice'])
+  }
+  // 假期生活事件：一次性，抽干不重复
+  const pool = DETAIL_VACATION_POOL.filter((e) =>
+    e.random !== false &&
+    !e.tags.includes('flavor') &&
+    !e.tags.includes('license') &&
+    eventEligible(e, state)
+  )
+  const want = entries.length >= 2 ? 2 : 3
+  const picked = pickRandomEvents(pool, state, want)
+  for (const e of picked) add(e)
+  // 快讯
+  const flavor = drawFlavorEvent(state, Array.from(ids))
+  if (flavor) entries.push(flavor)
+  return sortQueue(entries).map((e) => e.id)
+}
+
+function isMechanicAllowed(e, state) {
+  if (!e || !e.mechanic) return false
+  if (Array.isArray(e.stage) && !e.stage.includes(Number(state.stage))) return false
+  switch (e.id) {
+    case 'm_cet_score': {
+      const pending = (state.cet || {}).pending || []
+      return pending.some((p) => !p.done && Number(p.dueStage) <= Number(state.stage))
+    }
+    case 'm_kaoyan_score': {
+      if (!kaoyanRoute(state)) return false
+      const k = state.kaoyan || {}
+      return !!k.examTaken && !k.scoreReady && !k.quit && Number(state.month) === 5 && Number(state.stage) % 2 === 1
+    }
+    case 'm_license_start':
+      return Number(state.month) === 5 && !isFinalStage(state) && !(state.flags || []).includes('license_enrolled')
+    case 'm_license_practice':
+      return Number(state.month) === 5 && !isFinalStage(state) && (state.flags || []).includes('license_enrolled') && !state.license?.passed
+    default:
+      return false
+  }
+}
+
+/** 生成本月事件 id 队列。 */
+export function drawMonthEvents(state) {
+  const month = Number(state.month) || 1
+  if (month >= 5) return drawVacationEvents(state)
+  if (isHomeClassMonth(state)) return drawHomeMonthEvents(state)
+  return drawRegularMonthEvents(state)
+}
+
+/** 修改器「重抽」：按当前月份重抽。 */
 export function redrawRandomEvents(state, currentQueue) {
   const current = new Set(currentQueue || [])
   const seen = (state.seen || []).filter((id) => !current.has(id))

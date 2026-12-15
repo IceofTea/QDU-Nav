@@ -44,7 +44,7 @@ export const DETAIL_TOURISM_EVENTS = [
     text: '4 月下旬，青岛港的舰艇开放日开放预约。宿舍群里有人定了三个闹钟，有人已经在研究参观路线。预约名额几分钟就没了，海风里全是兴奋的讨论。',
     choices: [
       { t: '定闹钟抢预约', e: { social: 3, experience: 7, mind: 5 }, money: -30, f: 'navy_day', note: '你抢到了名额，站在甲板上看海，第一次觉得「海军城」三个字这么具体。' },
-      { t: '报名当志愿者', e: { social: 6, experience: 5, body: -2 }, f: 'navy_volunteer', note: '你负责引导游客，忙了一天，但听到了很多舰艇上的故事。' },
+      { t: '报名当志愿者', e: { social: 6, experience: 5, body: -2 }, vol: 3, f: 'navy_volunteer', note: '你负责引导游客，忙了一天，但听到了很多舰艇上的故事。' },
       { t: '人太多，下次再去', e: { mind: 1, study: 2 }, f: 'navy_miss', note: '你在朋友圈看完了别人的九宫格，默默点了个赞。' }
     ]
   },

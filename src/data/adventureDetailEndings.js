@@ -1,8 +1,8 @@
 /**
  * 青大模拟器 · 完整版结局与延长路线
  * ---------------------------------------------------------------------------
- * 毕业去向 32 + 校园彩蛋 11 + 错误结局 7 + 延长路线 8 = 58 个完整版结局。
- * 彩蛋只在主结局为「普通 / 爱情」时触发，避免抢走职业与升学结局。
+ * 毕业去向 31 + 校园彩蛋 11 + 错误结局 7 + 延长路线 8 = 57 个完整版结局（加简单版 12 个共 69 个）。
+ * 彩蛋只在没有更强职业 / 升学结局时触发，避免抢走职业与升学结局。
  * 错误结局由校园传说 / 新生骗局事件直接触发，不参与毕业判定。
  * 读博本校需专业具备博士点 / 博士专业学位 / 可跨方向（见 adventureMajors.js）。
  * 休学结局由「焦虑 85+ 且心态低于 30」在学期末提前触发，提醒玩家数值不是摆设。
@@ -11,24 +11,23 @@ import { majorById, phdEligible } from './adventureMajors.js'
 import { travelCompletion, TRAVEL_SPOTS } from './adventureTravelSpots.js'
 
 export const DETAIL_ENDINGS = [
-  { id: 'end_legend', group: 'graduate', emoji: '👑', title: '青大传奇', desc: '学业、社交、体力、心态、专业全部拉满，科研也没落下。毕业时，你的名字被写进学院的光荣榜，学弟学妹在校园墙里打听「那个传说中的人」。你笑着说：只是把别人刷手机的时间，拿去试了试。', ai: '我复盘了你的四十个月：几乎没有哪个选项让你犹豫太久，可你把每一条线都走到了亮处。传奇不是天赋，是你把「再试一次」重复了足够多次。以后别只给学弟学妹留传说，也给自己留一点不完美的余地。', hint: '五项属性全部 85+，科研 55+' },
-  { id: 'end_academic', group: 'graduate', emoji: '🎓', title: '学术之星', desc: '你带着扎实的绩点、论文和科研经历毕业，拿到了理想学校的推免资格。导师说：「你是我带过最坐得住的学生。」你想起那些在实验室熬过的夜，和浮山脚下亮到很晚的灯。', ai: '你身上有一种很安静的力量：别人在群里讨论去哪里玩，你在实验室等一组数据跑完。我不是想夸你「卷」，而是想说，一个人能长期对一件事保持好奇，本身就很稀缺。愿你以后做的研究，仍然有人认真读。', hint: '学业 85+、科研 55+' },
-  { id: 'end_phd_self', group: 'graduate', emoji: '🔬', title: '直博本校', desc: '你留在青大继续读博，导师还是那个熟悉的人。浮山的风、剑湖的鸭子、仁园的烤鸭饭都还在。你知道博士很难，但你已经习惯了在失败的数据里找下一次实验的理由。', ai: '你选择留在熟悉的地方继续往深处走。剑湖的鸭子、仁园的烤鸭饭、浮山的坡都还在，但你已经不是四年前那个只会问「难不难」的人了。读博很苦，愿你在失败的数据里，仍然记得自己为什么出发。', hint: '保研 + 学业 85+、科研 45+ + 专业有博士点' },
-  { id: 'end_phd_out', group: 'graduate', emoji: '🚄', title: '读博外校', desc: '你带着青大的四年去了另一座城市读博。新学校很大，食堂没有仁园好吃，冬天也没有海风。但你知道，走出来是为了看到更大的世界，再回去时能带点什么。', ai: '你带着青大的海风去了另一座城市。新食堂没有仁园好吃，冬天也没有那么大的风，但你知道，离开不是为了否定过去，而是为了把世界看得更完整。等你回来时，希望你还是那个会想念剑湖的人。', hint: '考研外校 + 学业 78+、科研 45+ + 本校无博士点' },
-  { id: 'end_baoyan', group: 'graduate', emoji: '🏅', title: '保研上岸', desc: '夏令营、预推免、面试，一路走下来，你终于拿到了研究生的入场券。朋友圈里是录取截图，评论区全是「大佬」。你想起那些在图书馆闭馆音乐里收拾书包的晚上。', ai: '保研看起来像一条捷径，只有你知道它是多少个闭馆音乐、多少封邮件、多少次被拒绝后继续投递换来的。恭喜你拿到入场券。但别忘了，研究生不是终点，是另一段需要自己找问题的路。', hint: '选择保研 + 学业 82+ + 科研 30+' },
-  { id: 'end_kaoyan_self', group: 'graduate', emoji: '📖', title: '考研本校', desc: '你留在了青大读研。熟悉的教学楼、熟悉的食堂、熟悉的爬山路线。室友说你「没走出舒适圈」，你笑笑：有些地方，值得再多待几年。', ai: '你留在了青大读研。有人说你「没走出舒适圈」，可你只是比他们更早知道自己舍不得什么。熟悉的教学楼和食堂会继续陪你几年，希望下一次毕业时，你能带走一点真正属于自己的东西。', hint: '选择考研本校 + 学业 68+' },
-  { id: 'end_kaoyan_out', group: 'graduate', emoji: '🧳', title: '考研外校', desc: '你考去了另一座城市。离开青岛那天，室友来送你，塞了一袋浩园掉渣饼。列车开动时，你看见海在窗外退后，心里既舍不得，又很期待。', ai: '你考去了另一座城市。离开青岛那天，海在窗外慢慢退后，你心里既舍不得又期待。我知道你不是不眷恋，只是想去看看别处的天。愿你在新的城市，也能找到一条可以跑步的路线和一个能吃到热饭的地方。', hint: '选择考研外校 + 学业 72+' },
-  { id: 'end_bigco', group: 'graduate', emoji: '💼', title: '大厂新星', desc: '你带着几段实习和完整的项目毕业，顺利进入心仪的公司。入职第一天，你在工位上贴了一张青岛的海。忙碌的时候抬头看看，就想起浮山的风。', ai: '你拿到了大厂的 offer，工位上贴着一张青岛的海。别人看到的是薪资和工牌，我看到的是你从第一次写简历到能独立扛项目的那些晚上。忙碌的时候记得抬头看看那张海，别把自己活成一台只会交付的机器。', hint: '大厂实习 + 专业 75+' },
+  { id: 'end_legend', group: 'graduate', emoji: '👑', title: '青大传奇', desc: '学业、社交、体力、心态、专业全部拉满，科研也没落下。毕业时，你的名字被写进学院的光荣榜，学弟学妹在校园墙里打听「那个传说中的人」。你笑着说：只是把别人刷手机的时间，拿去试了试。', ai: '我复盘了你的四十个月：几乎没有哪个选项让你犹豫太久，可你把每一条线都走到了亮处。传奇不是天赋，是你把「再试一次」重复了足够多次。以后别只给学弟学妹留传说，也给自己留一点不完美的余地。', hint: '学业/社交/体力/心态/技能 85+，科研 55+（很难全满）' },
+  { id: 'end_academic', group: 'graduate', emoji: '🎓', title: '学术之星', desc: '你带着扎实的绩点、论文和科研经历毕业，拿到了理想学校的推免资格。导师说：「你是我带过最坐得住的学生。」你想起那些在实验室熬过的夜，和浮山脚下亮到很晚的灯。', ai: '你身上有一种很安静的力量：别人在群里讨论去哪里玩，你在实验室等一组数据跑完。我不是想夸你「卷」，而是想说，一个人能长期对一件事保持好奇，本身就很稀缺。愿你以后做的研究，仍然有人认真读。', hint: '锁定保研并拿到推免资格 + 学业 86+、科研 55+' },
+  { id: 'end_phd_self', group: 'graduate', emoji: '🔬', title: '直博本校', desc: '你留在青大继续读博，导师还是那个熟悉的人。浮山的风、剑湖的鸭子、仁园的烤鸭饭都还在。你知道博士很难，但你已经习惯了在失败的数据里找下一次实验的理由。', ai: '你选择留在熟悉的地方继续往深处走。剑湖的鸭子、仁园的烤鸭饭、浮山的坡都还在，但你已经不是四年前那个只会问「难不难」的人了。读博很苦，愿你在失败的数据里，仍然记得自己为什么出发。', hint: '保研并选择直博 + 学业 84+、科研 40+ + 本校有博士点' },
+  { id: 'end_phd_out', group: 'graduate', emoji: '🚄', title: '读博外校', desc: '你带着青大的四年去了另一座城市读博。新学校很大，食堂没有仁园好吃，冬天也没有海风。但你知道，走出来是为了看到更大的世界，再回去时能带点什么。', ai: '你带着青大的海风去了另一座城市。新食堂没有仁园好吃，冬天也没有那么大的风，但你知道，离开不是为了否定过去，而是为了把世界看得更完整。等你回来时，希望你还是那个会想念剑湖的人。', hint: '保研外校直博（本校无博士点）+ 学业 85+、科研 48+' },
+  { id: 'end_baoyan', group: 'graduate', emoji: '🏅', title: '保研上岸', desc: '夏令营、预推免、面试，一路走下来，你终于拿到了研究生的入场券。朋友圈里是录取截图，评论区全是「大佬」。你想起那些在图书馆闭馆音乐里收拾书包的晚上。', ai: '保研看起来像一条捷径，只有你知道它是多少个闭馆音乐、多少封邮件、多少次被拒绝后继续投递换来的。恭喜你拿到入场券。但别忘了，研究生不是终点，是另一段需要自己找问题的路。', hint: '锁定保研 + 推免资格（学业 82+、前三年综测均值 72+、科研 30+、无未清挂科）' },
+  { id: 'end_kaoyan_self', group: 'graduate', emoji: '📖', title: '考研本校', desc: '你留在了青大读研。熟悉的教学楼、熟悉的食堂、熟悉的爬山路线。室友说你「没走出舒适圈」，你笑笑：有些地方，值得再多待几年。', ai: '你留在了青大读研。有人说你「没走出舒适圈」，可你只是比他们更早知道自己舍不得什么。熟悉的教学楼和食堂会继续陪你几年，希望下一次毕业时，你能带走一点真正属于自己的东西。', hint: '锁定考研本校 + 初试过线并通过复试（或调剂）' },
+  { id: 'end_kaoyan_out', group: 'graduate', emoji: '🧳', title: '考研外校', desc: '你考去了另一座城市。离开青岛那天，室友来送你，塞了一袋浩园掉渣饼。列车开动时，你看见海在窗外退后，心里既舍不得，又很期待。', ai: '你考去了另一座城市。离开青岛那天，海在窗外慢慢退后，你心里既舍不得又期待。我知道你不是不眷恋，只是想去看看别处的天。愿你在新的城市，也能找到一条可以跑步的路线和一个能吃到热饭的地方。', hint: '锁定考研外校 + 初试过线并通过复试（或调剂）' },
+  { id: 'end_bigco', group: 'graduate', emoji: '💼', title: '大厂新星', desc: '你带着几段实习和完整的项目毕业，顺利进入心仪的公司。入职第一天，你在工位上贴了一张青岛的海。忙碌的时候抬头看看，就想起浮山的风。', ai: '你拿到了大厂的 offer，工位上贴着一张青岛的海。别人看到的是薪资和工牌，我看到的是你从第一次写简历到能独立扛项目的那些晚上。忙碌的时候记得抬头看看那张海，别把自己活成一台只会交付的机器。', hint: '大厂实习 + 技能 78+ + 秋招 offer' },
   { id: 'end_grid', group: 'graduate', emoji: '⚡', title: '电网青年', desc: '你拿到了国家电网的 offer。培训、巡线、值班，工作稳定，父母很满意。偶尔路过青大，你还会拐进去吃一顿仁园，假装自己还没毕业。', ai: '你进了电网，工作稳定，父母满意，亲戚终于不再问「毕业能干什么」。巡线的路上你偶尔会路过青大，拐进去吃一顿仁园。稳定不是无聊，是你终于有能力把生活过成一条不必时时担心的线。', hint: '电气 / 自动化 + 电网实习 + 专业 65+' },
   { id: 'end_doctor', group: 'graduate', emoji: '🩺', title: '白衣执甲', desc: '你进入医院规培，白大褂口袋里永远装着笔和笔记本。值完夜班的清晨，你在医院门口买一杯豆浆，想起解剖课上的紧张和第一次见习的心跳。', ai: '你成了白大褂里那个总是小跑的人。值完夜班的清晨，你在医院门口买一杯豆浆，忽然想起解剖课上的紧张和第一次见习时的心跳。医学很长，愿你见过那么多病痛之后，仍然愿意对病人多说一句「别怕」。', hint: '临床 / 口腔 + 医院经历 + 专业 65+' },
   { id: 'end_lawyer', group: 'graduate', emoji: '⚖️', title: '法律人', desc: '你通过了法考，进入律所或法务部门。案卷堆得很高，加班是常态。但每次在合同里找到一个关键条款，你都觉得自己当年在模拟法庭上没白输。', ai: '你通过了法考，进了律所或法务。案卷堆得很高，加班是常态，但每次在合同里找到一个关键条款，你都觉得自己当年在模拟法庭上没白输。愿你以后赢的每一个案子，都对得起自己最初想保护的人。', hint: '法学 + 模拟法庭 + 专业 68+' },
   { id: 'end_teacher', group: 'graduate', emoji: '📚', title: '人民教师', desc: '你考上了教师编，站上了讲台。第一次开家长会时，你紧张得手心出汗。下课铃响，孩子们围过来问问题，你忽然理解了当年自己的老师。', ai: '你站上了讲台。第一次开家长会时手心出汗，下课铃响，孩子们围过来问问题，你忽然理解了当年自己的老师。教书不是把答案递过去，而是陪一群人去找到他们自己的问题。愿你有耐心，也有被治愈的时候。', hint: '教资 + 师范 / 文学 / 外语 / 数学 / 音乐 + 社交 60+' },
-  { id: 'end_civil', group: 'graduate', emoji: '🏛️', title: '考公上岸', desc: '你通过了笔试和面试，进入体制内。办公室的窗朝南，桌上放着保温杯和文件。父母在电话里笑得合不拢嘴，你却在某个加班的晚上，想起青岛的海。', ai: '你考进了体制内。办公室的窗朝南，桌上有保温杯和文件，父母在电话里笑得合不拢嘴。你却在某个加班的晚上想起青岛的海。稳定很好，只是别忘了，那份工作最初吸引你的，应该是能替一些人做点什么。', hint: '考公 + 社交 62+' },
-  { id: 'end_startup', group: 'graduate', emoji: '🚀', title: '校园创业家', desc: '你和伙伴把社团里的小点子做成了真正的小生意。从学校旁边的咖啡馆起步，毕业时，公司已经有了第一间办公室。你知道前路很难，但你已经习惯了从零开始。', ai: '你把社团里的小点子做成了真正的小生意。从学校旁边的咖啡馆起步，到有了第一间办公室，你吃过很多闭门羹，也学会了对账单和员工的工资负责。愿你以后做大时，仍然记得第一次被人叫「老板」时的紧张。', hint: '创业种子 + 社交 72+、专业 55+' },
+  { id: 'end_civil', group: 'graduate', emoji: '🏛️', title: '考公上岸', desc: '你通过了笔试和面试，进入体制内。办公室的窗朝南，桌上放着保温杯和文件。父母在电话里笑得合不拢嘴，你却在某个加班的晚上，想起青岛的海。', ai: '你考进了体制内。办公室的窗朝南，桌上有保温杯和文件，父母在电话里笑得合不拢嘴。你却在某个加班的晚上想起青岛的海。稳定很好，只是别忘了，那份工作最初吸引你的，应该是能替一些人做点什么。', hint: '就业路线选考公 + 通过省考笔试（综测/社交不是唯一标准）' },
+  { id: 'end_startup', group: 'graduate', emoji: '🚀', title: '校园创业家', desc: '你和伙伴把社团里的小点子做成了真正的小生意。从学校旁边的咖啡馆起步，毕业时，公司已经有了第一间办公室。你知道前路很难，但你已经习惯了从零开始。', ai: '你把社团里的小点子做成了真正的小生意。从学校旁边的咖啡馆起步，到有了第一间办公室，你吃过很多闭门羹，也学会了对账单和员工的工资负责。愿你以后做大时，仍然记得第一次被人叫「老板」时的紧张。', hint: '创业种子 + 非随波逐流路线 + 社交 80+、专业 70+' },
   { id: 'end_media', group: 'graduate', emoji: '🎬', title: '内容创作者', desc: '你把青大日常拍成短视频，账号慢慢有了粉丝。镜头里有剑湖的鸭子、仁园的烤鸭饭、浮山的坡和永远在排队的快递站。有人说你把大学拍成了电影，你说：本来就是。', ai: '你把青大日常拍成了短视频：剑湖的鸭子、仁园的烤鸭饭、浮山的坡和永远排队的快递站。有人说你把大学拍成了电影，你说本来就是。愿你以后有更多观众时，仍然拍自己真正想拍的东西，而不是只拍算法喜欢的东西。', hint: '自媒体经历 + 社交 70+' },
   { id: 'end_army', group: 'graduate', emoji: '🪖', title: '参军入伍', desc: '你暂别校园，穿上迷彩。训练很苦，但每次跑完五公里，你都觉得自己比昨天更强一点。退伍后你回到青大继续学业，走路不自觉地带上了军人的节奏。', ai: '你暂别校园，穿上迷彩。五公里跑完的每一次，你都觉得自己比昨天更强一点。退伍后你回到青大，走路不自觉带上军人的节奏。那段日子不会写在成绩单上，但它会留在你站直的方式里。', hint: '报名参军' },
   { id: 'end_volunteer', group: 'graduate', emoji: '🌱', title: '支教 / 西部计划', desc: '你去了西部或乡村支教。教室很简陋，孩子们的眼睛很亮。你教他们认字、算数，也给他们讲青岛的海。回程的车上，你收到一张歪歪扭扭的纸条：「老师，我以后也想去海边。」', ai: '你去了西部或乡村支教。教室很简陋，孩子们的眼睛很亮。你教他们认字、算数，也给他们讲青岛的海。回程车上那张歪歪扭扭的纸条，可能会在你以后很多个想放弃的晚上，替你撑一会儿。', hint: '支教志愿经历' },
-  { id: 'end_love', group: 'graduate', emoji: '💞', title: '校园爱情长跑', desc: '你和那个在图书馆同一张桌子出现的人一起毕业了。你们去过台东、石老人、小麦岛，也一起在食堂吃过很多顿饭。未来还不确定，但你们决定一起去看看。', ai: '你和那个总在图书馆同一张桌子出现的人一起毕业了。你们去过台东、石老人、小麦岛，也一起在食堂吃过很多顿普通的饭。未来还不确定，但你们决定一起去看看。愿你们把「一起」两个字，过成比誓言更结实的东西。', hint: '恋爱 + 心态 70+、社交 65+' },
   { id: 'end_pharm', group: 'graduate', emoji: '💊', title: '药企研发', desc: '你进了药企或医院药学部门。实验室的白大褂、恒温箱和记录本成了日常。你知道一个新药很难，但每一次数据稳定，都让你觉得离「有用」更近一点。', ai: '你进了药企或医院药学部门。白大褂、恒温箱、记录本成了日常。你知道一个新药很难，但每一次数据稳定，都让你觉得离「有用」更近一点。愿你做的每一粒药，都能在某个陌生人身上，换来一次安心的吞咽。', hint: '药学 + 科研 35+、专业 62+' },
   { id: 'end_engineer', group: 'graduate', emoji: '🛠️', title: '工程师', desc: '你进了制造业、材料、纺织或自动化企业。车间里有机器轰鸣，图纸上有密密麻麻的标注。你想起实验室里通宵调的参数，觉得那些夜没白熬。', ai: '你进了制造业、材料、纺织或自动化企业。车间里有机器轰鸣，图纸上有密密麻麻的标注。你想起实验室里通宵调的参数，觉得那些夜没白熬。愿你以后做的每一个零件、每一条产线，都对得起「工程师」这三个字。', hint: '理工专业 + 专业 70+' },
   { id: 'end_artist', group: 'graduate', emoji: '🎹', title: '艺术工作者', desc: '你继续做音乐、演出或艺术教育。琴房不大，观众不多，但每次最后一个音落下，你都知道自己为什么出发。', ai: '你继续做音乐、演出或艺术教育。琴房不大，观众不多，但每次最后一个音落下，你都知道自己为什么出发。愿你在没有人鼓掌的日子里，也愿意为自己弹完一首歌。', hint: '音乐 + 专业 62+' },
@@ -94,7 +93,6 @@ export const DETAIL_EGG_TITLES = [
   { flag: 'ac_photo', emoji: '📸', title: '空调绝缘体' },
   { flag: 'typhoon_chaser', emoji: '🌪️', title: '台风逆行者' },
   { flag: 'lucky_fish', emoji: '🍀', title: '青大锦鲤' },
-  { flag: 'love', emoji: '💞', title: '校园恋爱选手' },
   { flag: 'club_leader', emoji: '🏆', title: '社团领袖' },
   { flag: 'bxs_avoid', emoji: '🚨', title: '小憩之隅幸存者' },
   { flag: 'hongyuan_detour', emoji: '🚧', title: '泓园绕路王' },
@@ -173,52 +171,89 @@ export function resolveDetailEnding(state) {
   const major = majorById(state.majorId)
   const has = (x) => f.includes(x)
   const isMajor = (...ids) => ids.includes(major.id)
+  const route = state.route || ''
+  const pending = Array.isArray(state.makeupPending) ? state.makeupPending : []
+  const unresolved = pending.filter((x) => !x.passed).length || Number(state.unresolvedFailed) || 0
+  const retakes = Number(state.retakeCount) || 0
+  const termFailed = Number(state.termFailed) || 0
+  const ky = state.kaoyan || {}
+  const by = state.baoyan || {}
+  const job = state.job || {}
+  const effectiveJob = job.offer || has('job_hunt') || has('job_offer') || has('bigco_offer') || has('job_local') || has('civil_pass')
 
+  // 1) 严重学业 / 身心风险
   if (a.study < 25 && a.mind < 45) return 'end_dropout'
   if (a.anxiety >= 90 && a.mind < 50) return 'end_dropout'
   if (a.anxiety >= 85 && a.mind < 30) return 'end_suspension'
-  if (a.study < 35 || (has('failed_course') && a.study < 50)) return 'end_delay'
+  if (a.study < 35 || unresolved >= 2 || retakes >= 3) return 'end_delay'
+  if (a.study < 42 && (termFailed > 0 || unresolved > 0)) return 'end_delay'
   if (a.anxiety >= 80 && a.study < 50) return 'end_delay'
 
-  if (a.study >= 85 && a.social >= 85 && a.body >= 85 && a.mind >= 85 && a.skill >= 85 && research >= 55) {
+  // 2) 特殊彩蛋（路线优先：传奇 / 图鉴是全成就彩蛋；学术之星只属于真正拿到推免资格的人）
+  if (travelCompletion(state.travelSpots) >= 100) return 'end_atlas'
+  if (a.study >= 88 && a.social >= 85 && a.body >= 85 && a.mind >= 85 && a.skill >= 85 && research >= 55) {
     return 'end_legend'
   }
-  if (travelCompletion(state.travelSpots) >= 100) return 'end_atlas'
-  if (has('route_baoyan') && a.study >= 85 && research >= 45 && phdEligible(major)) return 'end_phd_self'
-  if (research >= 55 && a.study >= 85) return 'end_academic'
 
-  if (has('route_baoyan') && a.study >= 82 && research >= 30) return 'end_baoyan'
-  if (!phdEligible(major) && research >= 45 && a.study >= 78 && (has('route_kaoyan_out') || has('route_baoyan'))) {
-    return 'end_phd_out'
+  // 3) 保研路线：必须真的拿到推免资格
+  if (route === 'baoyan' && by.qualified) {
+    if (a.study >= 86 && research >= 55 && unresolved === 0 && retakes === 0) return 'end_academic'
+    if (by.tier === 'phd_self' && phdEligible(major) && a.study >= 84 && research >= 40) return 'end_phd_self'
+    if (by.tier === 'out' && !phdEligible(major) && a.study >= 85 && research >= 48) return 'end_phd_out'
+    return 'end_baoyan'
   }
-  if (has('route_kaoyan_self') && a.study >= 68) return 'end_kaoyan_self'
-  if (has('route_kaoyan_out') && a.study >= 72) return 'end_kaoyan_out'
 
-  // 新增专业线：AI 工程化、临床专硕 / 转岗、纺织升学 / 考公
-  if (isMajor('cs') && (has('agent_engineer') || has('agent_builder')) && a.skill >= 70) return 'end_ai_engineer'
-  if (isMajor('clinical') && has('clinical_master') && a.study >= 70) return 'end_med_master'
-  if (isMajor('clinical') && has('clinical_public')) return 'end_med_public'
-  if (isMajor('textile') && has('textile_grad') && a.study >= 72) return 'end_textile_postgrad'
-  if (isMajor('textile') && has('textile_civil') && a.social >= 55) return 'end_textile_civil'
+  // 4) 考研路线：读初试 → 复试 / 调剂结果
+  if (route === 'kaoyan_self' || route === 'kaoyan_out') {
+    if (ky.admitted) {
+      if (isMajor('textile') && a.study >= 72) return 'end_textile_postgrad'
+      if (isMajor('clinical') && has('clinical_master') && a.study >= 70) return 'end_med_master'
+      return route === 'kaoyan_self' ? 'end_kaoyan_self' : 'end_kaoyan_out'
+    }
+    if (ky.second) {
+      return a.mind >= 65 && a.study >= 68 ? 'end_comeback' : 'end_ordinary'
+    }
+    // 没上岸但春招找到了工作：按就业结果判定
+    if (!effectiveJob) {
+      if (has('gongkao_home') || has('gongkao_qingdao')) {
+        // 考研失败后考公未上岸
+      }
+      const egg = pickEgg(f)
+      if (a.mind >= 65 && (has('comeback') || has('burnout'))) return 'end_comeback'
+      if (a.experience >= 80 && a.mind >= 70) return 'end_traveler'
+      if (egg) return egg
+      return 'end_ordinary'
+    }
+  }
 
-  if (has('bigco_offer') || (has('intern_bigco') && a.skill >= 75)) return 'end_bigco'
-  if (isMajor('electrical') && has('grid_intern') && a.skill >= 65) return 'end_grid'
-  if (isMajor('clinical') && (has('anatomy_lover') || has('hospital_pharm')) && a.skill >= 65) return 'end_doctor'
-  if (isMajor('law') && has('moot_court') && a.skill >= 68) return 'end_lawyer'
-  if (has('teacher_cert') && isMajor('edu', 'chinese', 'english', 'math', 'music') && a.social >= 60) return 'end_teacher'
-  if (has('tieba_barowner') && a.social >= 65) return 'end_tieba_baron'
-  if ((has('gongkao_qingdao') || has('gongkao_home')) && a.social >= 62) return 'end_civil'
-  if (has('startup_seed') && a.social >= 72 && a.skill >= 55) return 'end_startup'
-  if (has('media_creator') && a.social >= 70) return 'end_media'
-  if (has('army')) return 'end_army'
-  if (has('volunteer_teach')) return 'end_volunteer'
-  if (isMajor('pharm') && research >= 35 && a.skill >= 62) return 'end_pharm'
-  if (isMajor('material', 'textile', 'auto', 'electrical', 'cs') && a.skill >= 70) return 'end_engineer'
-  if (isMajor('music') && a.skill >= 62) return 'end_artist'
-  if (has('love') && a.mind >= 70 && a.social >= 65) return 'end_love'
-  if (has('comeback') && a.study < 60 && a.mind >= 70) return 'end_comeback'
-  if (a.experience >= 80 && a.mind >= 70) return 'end_traveler'
+  // 5) 就业 / 慢生活 / 随波逐流：专项去向与 offer 强关联
+  if (route === 'job' || route === 'chill' || route === 'give_up' || (route.startsWith('kaoyan') && effectiveJob)) {
+    if (isMajor('cs') && (has('agent_engineer') || has('agent_builder')) && a.skill >= 70 && (effectiveJob || route === 'job')) return 'end_ai_engineer'
+    if (isMajor('clinical') && has('clinical_public')) return 'end_med_public'
+    if (isMajor('clinical') && (has('anatomy_lover') || has('clinical_resident') || has('hospital_pharm')) && a.skill >= 65 && effectiveJob) return 'end_doctor'
+    if ((has('bigco_offer') || (has('intern_bigco') && a.skill >= 78 && job.offer)) && route !== 'give_up') return 'end_bigco'
+    if (isMajor('electrical', 'auto') && has('grid_intern') && a.skill >= 65 && job.offer) return 'end_grid'
+    if (isMajor('law') && has('moot_court') && a.skill >= 68 && effectiveJob) return 'end_lawyer'
+    if (has('teacher_cert') && isMajor('edu', 'chinese', 'english', 'math', 'music') && a.social >= 60 && (effectiveJob || route === 'job')) return 'end_teacher'
+    if (has('tieba_barowner') && a.social >= 65) return 'end_tieba_baron'
+    if (has('civil_pass') && a.social >= 56) return 'end_civil'
+    if (isMajor('textile') && has('textile_civil') && a.social >= 55) return 'end_textile_civil'
+    if (has('startup_seed') && route !== 'give_up' && a.social >= 80 && a.skill >= 70) return 'end_startup'
+    if (has('media_creator') && a.social >= 70) return 'end_media'
+    if (has('army')) return 'end_army'
+    if (has('volunteer_teach')) return 'end_volunteer'
+    if (isMajor('pharm') && research >= 35 && a.skill >= 62 && effectiveJob) return 'end_pharm'
+    if (isMajor('material', 'textile', 'auto', 'electrical', 'cs') && a.skill >= 70 && effectiveJob) return 'end_engineer'
+    if (isMajor('music') && a.skill >= 62 && effectiveJob) return 'end_artist'
+    if (has('comeback') && a.mind >= 70) return 'end_comeback'
+    if (a.experience >= 80 && a.mind >= 70) return 'end_traveler'
+    const egg = pickEgg(f)
+    if (egg) return egg
+    return 'end_ordinary'
+  }
 
+  // 6) 保研失败且没转路线 / 其他兜底
+  if (has('comeback') && a.mind >= 70) return 'end_comeback'
   const egg = pickEgg(f)
   if (egg) return egg
   return 'end_ordinary'

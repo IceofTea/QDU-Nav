@@ -73,12 +73,12 @@ export const DETAIL_FLAVOR_EVENTS = [
     text: '四月的青岛，海军节舰艇开放日又来了。预约通道一开，宿舍里四台手机同时刷新，页面卡得像在海里。有人抢到了上午场，有人在群里求转让，还有人已经计划好坐几路公交去码头。',
     choices: [
       { t: '抢票去码头，排队也认了', e: { experience: 5, mind: 4, body: -2, social: 2 }, money: -30, f: 'navy_day_board', note: '你排了很久的队，登上甲板那一刻，海风把头发吹得乱七八糟。军舰比照片里大得多，你忽然理解了「向海图强」这四个字。' },
-      { t: '报名志愿者，在岸边维持秩序', e: { social: 4, experience: 4, body: -2 }, comp: 2, f: 'navy_day_volunteer', note: '你举着引导牌站了一上午，给几百个人指了路。有个小朋友朝你敬了个礼，你下意识站直了。' },
+      { t: '报名志愿者，在岸边维持秩序', e: { social: 4, experience: 4, body: -2 }, vol: 3, f: 'navy_day_volunteer', note: '你举着引导牌站了一上午，给几百个人指了路。有个小朋友朝你敬了个礼，你下意识站直了。' },
       { t: '不凑热闹，在朋友圈看直播', e: { mind: 2, experience: 1 }, f: 'navy_day_online', note: '你躺在床上刷完了别人拍的视频，顺手点了个赞。海风是别人的，被窝是自己的。' }
     ]
   },
   {
-    id: 'fl_quarantine_2022', stage: [1, 3, 5, 7], weight: 120,
+    id: 'fl_quarantine_2022', stage: [1, 3, 5, 7], month: [3], weight: 120,
     tags: ['monthly', 'calendar', 'covid', 'life'],
     req: { calendarYear: 2022, term: 'fall', campus: ['浮山'] },
     title: '成为密切接触者',

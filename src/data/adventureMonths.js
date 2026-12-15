@@ -13,57 +13,91 @@
  *   budget       —— 月度预算选项
  */
 
+import { totalStagesFor } from './adventureMajors.js'
+
 export const MONTHS_PER_TERM = 5
 
 /* ============================================================
-   真实经济参数（青岛 · 2026 年水平，随年级与物价微调）
+   经济参数（青岛 · 2026 年水平，随年级与物价微调）
    ------------------------------------------------------------
-   学费 5500/年：普通专业本科学费，游戏里由家庭或助学贷款承担；
-   住宿费 1000/年：四人间/六人间，每年 9 月与学费一起结算；
-   助学贷款 16000/年：生源地信用助学贷款本专科上限；
-   生活费参考：食堂一餐 8–15 元，早餐 3–6 元，月伙食 800–1000。
+   学费 5500/年、住宿费 1000/年：贷款学生由助学贷款代扣，不贷款由家里承担；
+   生源地信用助学贷款 16000/年：抵扣学费住宿后余 9500 到账，计入贷款负债；
+   生活费三档（节俭 1200 / 普通 1500 / 宽裕 1900），贷款学生每月少 300；
+   食堂一餐 8–15 元，早餐 3–6 元，月伙食约 1000–1500。
    ============================================================ */
 export const ECONOMY = {
   tuition: 5500,
   dormFee: 1000,
   loanPerYear: 16000,
-  startup: 2500,
+  startup: 1800,
   loanAllowanceCut: 300,
-  allowance: { 1: 1550, 2: 1650, 3: 1750, 4: 1750, 5: 1750 },
-  vacationAllowance: { winter: 800, summer: 600 },
-  fixedMonthly: { 1: 430, 2: 450, 3: 470, 4: 490, 5: 490 },
-  vacationFixed: 80
+  allowanceTiers: {
+    frugal: { id: 'frugal', label: '节俭', amount: 1200 },
+    normal: { id: 'normal', label: '普通', amount: 1500 },
+    generous: { id: 'generous', label: '宽裕', amount: 1900 }
+  },
+  allowance: { 1: 1500, 2: 1500, 3: 1500, 4: 1500, 5: 1500 },
+  vacationAllowance: { winter: 500, summer: 350 },
+  homeAllowance: 400,
+  fixedMonthly: { 1: 450, 2: 470, 3: 490, 4: 510, 5: 510 },
+  vacationFixed: 80,
+  homeFixed: 60,
+  lowMoneyLine: 800,
+  highMoneyLine: 6000,
+  richMoneyLine: 12000
 }
 
-/** 学期优秀学生奖学金：每学期末按学业 + 综测评定。 */
+/** 学期优秀学生奖学金：每学期末按期末成绩 + 综测 + 无挂科评定。 */
 export const TERM_SCHOLARSHIPS = [
-  { id: 'term_first', name: '优秀学生一等奖学金', amount: 1000, minScore: 85, minComp: 80 },
-  { id: 'term_second', name: '优秀学生二等奖学金', amount: 600, minScore: 75, minComp: 70 },
-  { id: 'term_third', name: '优秀学生三等奖学金', amount: 400, minScore: 65, minComp: 60 }
+  { id: 'term_first', name: '优秀学生一等奖学金', amount: 1000, minScore: 86, minComp: 82 },
+  { id: 'term_second', name: '优秀学生二等奖学金', amount: 600, minScore: 79, minComp: 75 },
+  { id: 'term_third', name: '优秀学生三等奖学金', amount: 400, minScore: 74, minComp: 70 }
 ]
 
-/** 学年奖学金：每年春季学期末评定，国家奖学金 / 励志 / 助学金互斥取最高。 */
+/** 学年奖学金：每年春季学期末评定。国家奖学金 / 励志 / 助学金按条件取最高一项。 */
 export const YEAR_SCHOLARSHIPS = [
-  { id: 'national', name: '国家奖学金', amount: 8000, minScore: 90, minComp: 85 },
-  { id: 'inspire', name: '国家励志奖学金', amount: 5000, minScore: 80, minComp: 75, needLoan: true },
+  { id: 'national', name: '国家奖学金', amount: 8000, minScore: 86, minComp: 84 },
+  { id: 'inspire', name: '国家励志奖学金', amount: 5000, minScore: 80, minComp: 78, needLoan: true },
   { id: 'grant', name: '国家助学金', amount: 3300, needLoan: true }
 ]
 
-/** 综测每学期自然增长：学业越好，班级评议/综合测评越占优。 */
+/** 综测每学期自然增长（保留给旧导入兼容，现在综测按学期重新计算）。 */
 export function termCompGain(study) {
-  return Math.round((Number(study) || 0) * 0.1)
+  return Math.round((Number(study) || 0) * 0.05)
+}
+
+/** 当前学期是否最后学期（大四下 / 大五下）：只有 4 个月，6 月毕业，没有暑假。 */
+export function isFinalTerm(state) {
+  const stage = Number(state?.stage) || 1
+  return stage >= totalStagesFor(state?.majorId)
+}
+
+/** 当前学期有几个月：最后学期 4 个月（3–6 月），其余 5 个月。 */
+export function maxMonthFor(state) {
+  return isFinalTerm(state) ? 4 : MONTHS_PER_TERM
+}
+
+/** 居家课堂月份：2019 级大一下、2018 级大二下（2020 春）3–6 月。 */
+export function isHomeClassTerm(state) {
+  const y = Number(state?.year) || 0
+  const s = Number(state?.stage) || 1
+  const m = Number(state?.month) || 1
+  return ((y === 2019 && s === 2) || (y === 2018 && s === 4)) && m <= 4
 }
 
 /**
- * 期末成绩：不只看学业，也看这学期有没有把身体和心态拖垮。
- * 学业 72% + 体力 14% + 低焦虑 14%，满分 100。
+ * 期末成绩：学业 58% + 平时/出勤 14% + 体力 10% + 心态 8% + 低焦虑 10%，
+ * 再加上一次考试波动（state.examNoise，由期末结算时掷出）。
  */
 export function examScoreFor(state) {
   const a = state?.attrs || {}
   const study = Number(a.study) || 0
   const body = Number(a.body) || 0
+  const mind = Number(a.mind) || 0
   const anxiety = Number(a.anxiety) || 0
-  const raw = study * 0.72 + body * 0.14 + (100 - anxiety) * 0.14
+  const attendance = Math.max(0, Math.min(100, Number(state?.attendance ?? 75)))
+  const noise = Math.max(-6, Math.min(6, Number(state?.examNoise) || 0))
+  const raw = study * 0.58 + attendance * 0.14 + body * 0.10 + mind * 0.08 + (100 - anxiety) * 0.10 + noise
   return Math.max(0, Math.min(100, Math.round(raw)))
 }
 
@@ -71,15 +105,16 @@ export function examScoreFor(state) {
 export function examRankFor(score) {
   const n = Number(score) || 0
   if (n >= 90) return { label: '专业前 5%', tone: 'top', note: '成绩单很漂亮，保研和奖学金都握住了主动权。' }
-  if (n >= 80) return { label: '专业前 20%', tone: 'good', note: '稳稳站在前列，再补一点综测就能冲一等。' }
-  if (n >= 70) return { label: '中上游', tone: 'mid', note: '不算拔尖，但没有掉队。' }
-  if (n >= 60) return { label: '中游', tone: 'pass', note: '及格线上方，奖学金还需要再努力。' }
-  return { label: '挂科边缘', tone: 'risk', note: '这个成绩单有点危险，假期得把短板补一补。' }
+  if (n >= 82) return { label: '专业前 12%', tone: 'top', note: '稳在前列，再补一点科研或综测就能冲一等。' }
+  if (n >= 75) return { label: '专业前 25%', tone: 'good', note: '中上游，离奖学金只差一点综合表现。' }
+  if (n >= 68) return { label: '中游', tone: 'mid', note: '不算拔尖，但没有掉队。' }
+  if (n >= 60) return { label: '及格边缘', tone: 'pass', note: '刚过线，奖学金基本没戏，先把不及格的科目补上。' }
+  return { label: '挂科区', tone: 'risk', note: '没到 60 分，下学期开学要补考。' }
 }
 
 /**
- * 综测构成：智育 60 + 德育 15 + 体育 8 + 美育与劳动 7 + 加分 10，再扣违纪 / 挂科 / 志愿不足。
- * 智育直接用期末成绩，保证「成绩好但综测低」和「活动多但挂科」都能被看见。
+ * 综测构成（百分制）：智育 60 + 德育 15 + 体育 8 + 美育与劳动 7 + 加分 10，
+ * 再扣挂科 / 违纪 / 志愿不足。每学期重新计算，不看往期积累。
  */
 export function compBreakdown(state, checkVolunteer = false, examScore = null) {
   const attrs = state?.attrs || {}
@@ -92,48 +127,69 @@ export function compBreakdown(state, checkVolunteer = false, examScore = null) {
   const social = Number(attrs.social) || 0
   const body = Number(attrs.body) || 0
 
-  const study = Math.round(exam * 0.6)
-  const moral = Math.min(15, Math.round(hours * 0.5)
+  // 智育 60：期末 90 分即拿满（exam/90 × 60），比直接 exam×60% 更贴近真实综测的「满绩折算」
+  const study = Math.round(Math.max(0, Math.min(100, exam)) / 90 * 60)
+  // 德育 15：基础分 6（无违纪默认）+ 志愿时长（11 小时左右拿满 9）+ 少量专项加分
+  const moral = Math.min(15, 6 + Math.round(Math.max(0, hours) * 0.8)
     + (flags.includes('volunteer_teach') ? 2 : 0)
     + (flags.includes('student_union') ? 1 : 0)
-    + (flags.includes('comp_review_help') ? 1 : 0))
-  const sport = Math.round(Math.max(0, body) * 0.08)
-  const aesthetic = Math.min(7, Math.round(Math.max(0, social) * 0.03)
-    + (dorm >= 80 ? 4 : dorm >= 60 ? 2 : 0))
+    + (flags.includes('comp_review_help') ? 1 : 0)
+    + (flags.includes('night_run_join') ? 1 : 0))
+  // 体育 8：体测合格基础 4 分 + 体力 ×5%（最高 4 分）
+  const sport = Math.min(8, 4 + Math.round(Math.max(0, body) * 0.05))
+  const aesthetic = Math.min(7, Math.round(Math.max(0, social) * 0.04)
+    + (dorm >= 80 ? 3 : dorm >= 60 ? 1 : 0))
 
   let bonus = 0
   const bonusParts = []
   if (flags.includes('competition') || flags.includes('comp_contest') || flags.includes('contest_join')) {
     bonus += 3
-    bonusParts.push('竞赛')
+    bonusParts.push('竞赛 +3')
   }
-  if (flags.includes('paper_revision') || flags.includes('paper_lower') || flags.includes('paper_writer')) {
+  if (flags.includes('paper_revision') || flags.includes('paper_lower') || flags.includes('paper_writer') || flags.includes('thesis_good')) {
     bonus += 2
-    bonusParts.push('科研')
+    bonusParts.push('科研/论文 +2')
   }
   if (flags.includes('comp_union') || flags.includes('student_union')) {
     bonus += 1
-    bonusParts.push('学生工作')
+    bonusParts.push('学生工作 +1')
   }
-  if (flags.includes('comp_sports')) {
+  if (flags.includes('comp_sports') || flags.includes('sports_run')) {
     bonus += 1
-    bonusParts.push('体育获奖')
+    bonusParts.push('体育 +1')
+  }
+  if (hours >= 10) {
+    bonus += 3
+    bonusParts.push('志愿服务 +3')
+  }
+  if (flags.includes('comp_review_full')) {
+    bonus += 2
+    bonusParts.push('综测材料齐全 +2')
   }
   bonus = Math.min(10, bonus)
 
+  const termFailed = Math.max(0, Number(state?.termFailed) || 0)
   let penalty = 0
   const penaltyParts = []
-  if (flags.includes('failed_course')) {
-    penalty += 5
-    penaltyParts.push('课程不及格 -5')
+  if (termFailed > 0) {
+    const p = Math.min(12, termFailed * 4)
+    penalty += p
+    penaltyParts.push('挂科 ' + termFailed + ' 门 -' + p)
+  } else if (flags.includes('failed_course') && Number(state?.unresolvedFailed) > 0) {
+    penalty += 4
+    penaltyParts.push('上学期挂科未清 -4')
   }
   if (flags.includes('discipline') || flags.includes('cook_caught') || flags.includes('close_call')) {
     penalty += 4
     penaltyParts.push('通报 / 违纪 -4')
   }
-  if (checkVolunteer && hours < 20) {
+  if (flags.includes('attendance_warning') || flags.includes('skipped_class')) {
+    penalty += 2
+    penaltyParts.push('考勤预警 -2')
+  }
+  if (checkVolunteer && hours < 10) {
     penalty += 3
-    penaltyParts.push('志愿不足 20 小时 -3')
+    penaltyParts.push('学年志愿不足 10 小时 -3')
   }
 
   const raw = Math.max(0, Math.min(100, study + moral + sport + aesthetic + bonus - penalty))
@@ -153,14 +209,10 @@ export function compBreakdown(state, checkVolunteer = false, examScore = null) {
   }
 }
 
-/**
- * 学期综测：80% 看本学期表现，20% 保留前几个学期积累的奖惩印象。
- * 这样一次通报不会跟一辈子，但连续摆烂也拉不回来。
- */
+/** 学期综测：完全按本学期表现重新计算（不再按往期加权）。 */
 export function semesterCompAfter(state, checkVolunteer = false, examScore = null) {
   const now = compBreakdown(state, checkVolunteer, examScore)
-  const prev = Number(state?.comprehensive) || 40
-  return Math.max(0, Math.min(100, Math.round(now.raw * 0.8 + prev * 0.2)))
+  return Math.max(0, Math.min(100, Math.round(now.raw)))
 }
 
 export const MONTH_LABELS = {
@@ -173,48 +225,68 @@ export const MONTH_HINTS = {
   spring: ['返校季', '春游与运动会', '期中与体测', '毕业季', '暑假']
 }
 
-/** 当前月份信息：学期内第几个月、是否假期、绝对月份。 */
+/** 当前月份信息：学期内第几个月、是否假期、绝对月份、本学期总月数。 */
 export function monthMeta(state) {
   const stage = Number(state?.stage) || 1
-  const month = Math.min(MONTHS_PER_TERM, Math.max(1, Number(state?.month) || 1))
+  const final = isFinalTerm(state)
+  const maxMonth = final ? 4 : MONTHS_PER_TERM
+  const month = Math.min(maxMonth, Math.max(1, Number(state?.month) || 1))
   const fall = stage % 2 === 1
   const labels = fall ? MONTH_LABELS.fall : MONTH_LABELS.spring
   const hints = fall ? MONTH_HINTS.fall : MONTH_HINTS.spring
+  const isVacation = !final && month === MONTHS_PER_TERM
+  let label = labels[month - 1]
+  let hint = hints[month - 1]
+  if (final && !fall && month === 4) {
+    label = '6 月 · 毕业'
+    hint = '毕业季'
+  }
+  if (final && !fall && month === 3) {
+    label = '5 月'
+    hint = '毕业论文与告别'
+  }
   return {
     stage,
     month,
-    label: labels[month - 1],
-    hint: hints[month - 1],
-    isVacation: month === MONTHS_PER_TERM,
-    isWinter: fall && month === MONTHS_PER_TERM,
-    isSummer: !fall && month === MONTHS_PER_TERM,
+    maxMonth,
+    label,
+    hint,
+    isFinalTerm: final,
+    isVacation,
+    isWinter: isVacation && fall,
+    isSummer: isVacation && !fall,
     absMonth: (stage - 1) * MONTHS_PER_TERM + month,
     totalMonths: null
   }
 }
 
 export function totalMonthsFor(totalStages) {
-  return Number(totalStages || 8) * MONTHS_PER_TERM
+  // 最后学期只有 4 个月（3–6 月），没有暑假
+  return Math.max(4, Number(totalStages || 8) * MONTHS_PER_TERM - 1)
 }
 
-/** 每月生活费：家里按月给，贷款学生家里少给 300；假期在家吃住，只给零花。 */
+/** 每月生活费：按开局暑假选定的档位发；贷款学生每月少 300；居家/假期另算。 */
 export function allowanceFor(state) {
-  const stage = Number(state?.stage) || 1
-  const year = Math.min(5, Math.ceil(stage / 2))
-  const meta = monthMeta(state)
   const cut = state?.loan ? ECONOMY.loanAllowanceCut : 0
+  const meta = monthMeta(state)
+  if (isHomeClassTerm(state)) {
+    return Math.max(0, ECONOMY.homeAllowance - Math.round(cut / 2))
+  }
   if (meta.isVacation) {
     const base = meta.isWinter ? ECONOMY.vacationAllowance.winter : ECONOMY.vacationAllowance.summer
     return Math.max(0, base - Math.round(cut / 2))
   }
-  return Math.max(0, (ECONOMY.allowance[year] || ECONOMY.allowance[4]) - cut)
+  const tier = ECONOMY.allowanceTiers[state?.allowanceTier] || ECONOMY.allowanceTiers.normal
+  return Math.max(0, tier.amount - cut)
 }
 
 /** 每月固定支出：水电、话费、日用品、校园交通（不含吃饭）。 */
 export function fixedCostFor(state) {
+  const meta = monthMeta(state)
+  if (isHomeClassTerm(state)) return ECONOMY.homeFixed
+  if (meta.isVacation) return ECONOMY.vacationFixed
   const stage = Number(state?.stage) || 1
   const year = Math.min(5, Math.ceil(stage / 2))
-  if (monthMeta(state).isVacation) return ECONOMY.vacationFixed
   return ECONOMY.fixedMonthly[year] || ECONOMY.fixedMonthly[4]
 }
 
@@ -222,15 +294,12 @@ export function fixedCostFor(state) {
 export function startupBonusFor(state) {
   const stage = Number(state?.stage) || 1
   const month = Number(state?.month) || 1
-  return stage === 1 && month === 1 ? ECONOMY.startup : 0
+  return stage === 1 && month === 1 && !monthMeta(state).isVacation ? ECONOMY.startup : 0
 }
 
-/** 每年 9 月扣住宿费（贷款学生由贷款抵扣，不扣现金）。 */
+/** 住宿费：不贷款由家里承担，不从每月现金扣；贷款由贷款代扣。这里保留 0 兼容旧调用。 */
 export function dormFeeFor(state) {
-  const stage = Number(state?.stage) || 1
-  const month = Number(state?.month) || 1
-  if (month !== 1 || stage % 2 === 0) return 0
-  return state?.loan ? 0 : ECONOMY.dormFee
+  return 0
 }
 
 /** 每年 9 月助学贷款到账：先扣学费与住宿费，余额进生活费。 */
@@ -241,25 +310,25 @@ export function loanArrivalFor(state) {
   return ECONOMY.loanPerYear - ECONOMY.tuition - ECONOMY.dormFee
 }
 
-/** 非假期：六档基础月度生活方案，买到小锅后多一档「小锅煮面」。 */
+/** 非假期：六档基础月度生活方案（低花费一定伴随生活质量或社交的代价）。 */
 export const BUDGET_PLANS = [
   {
     id: 'thrifty',
     emoji: '🍚',
     title: '食堂基本盘',
-    tag: '省着吃',
+    tag: '省着吃 · 单调',
     cost: 1050,
-    e: { body: 1, mind: 1, social: 1 },
-    note: '早餐 4 元、午晚各 12 元，一天约 28 元。一荤两素，偶尔加个鸡腿，月底不至于见底。'
+    e: { body: -1, mind: -1, social: -1 },
+    note: '早餐 4 元、午晚各 11 元，一天约 26 元。一荤两素，能吃饱，但连续吃一个月会开始怀疑人生。'
   },
   {
     id: 'takeout',
     emoji: '🥡',
     title: '外卖续命',
     tag: '省事 · 贵',
-    cost: 1450,
+    cost: 1400,
     e: { body: -1, mind: 2, anxiety: 2, study: 1 },
-    note: '早八起不来、食堂排长队，一顿外卖 20–25 元。方便，但月底账单会提醒你。'
+    note: '早八起不来、食堂排长队，一顿外卖 20–25 元。方便，但月底账单会提醒你，身体也会。'
   },
   {
     id: 'balanced',
@@ -267,40 +336,40 @@ export const BUDGET_PLANS = [
     title: '均衡饮食',
     tag: '稳',
     cost: 1250,
-    e: { body: 3, mind: 2, social: 1 },
+    e: { body: 2, mind: 1, social: 1, skill: 1 },
     note: '食堂为主，周末和室友吃顿好的；水果、牛奶、鸡蛋也安排上，一个月多花两三百。'
   },
   {
     id: 'fitness',
     emoji: '🏃',
     title: '吃好练好',
-    tag: '健康',
+    tag: '健康 · 费钱',
     cost: 1550,
-    e: { body: 5, mind: 3, skill: 1 },
+    e: { body: 4, mind: 2, social: 1, skill: 1 },
     note: '蛋白质和操场都安排上，健身房月卡也续了。身体是这四年最不容易补的数值。'
   },
   {
     id: 'social',
     emoji: '🍻',
     title: '社交月',
-    tag: '社交 · 超支',
-    cost: 1850,
-    e: { social: 6, mind: 3, anxiety: -2 },
-    note: '聚餐 AA 一次 60–100，奶茶、看电影、给人过生日。关系是花时间，也是花钱。'
+    tag: '社交 · 超支 · 必出聚餐',
+    cost: 1800,
+    e: { social: 4, mind: 2, anxiety: -1, study: -1, body: -1 },
+    note: '聚餐 AA 一次 60–150，奶茶、看电影、给人过生日。关系是花时间，也是花钱。选这个月一定会触发一次聚餐和刮刮乐。'
   },
   {
     id: 'parttime',
     emoji: '💼',
     title: '兼职补贴',
-    tag: '赚钱 · 累',
+    tag: '赚钱 · 累 · 少学',
     cost: 1150,
-    income: 700,
-    e: { body: -2, skill: 2, experience: 2, anxiety: 1 },
-    note: '家教一次 150、勤工助学 18 元/时、周末发传单。这个月少玩一点，把生活费挣回来。'
+    income: 650,
+    e: { body: -3, skill: 2, experience: 2, anxiety: 2, study: -1 },
+    note: '家教、勤工助学、周末发传单。这个月少玩少学一点，把生活费挣回来，身体和焦虑也会记账。'
   }
 ]
 
-/** 假期：四档假期方案，含兼职收入。 */
+/** 假期：四档假期方案（不再包含「练车」，驾照只在假期固定事件里报名）。 */
 export const VACATION_PLANS = [
   {
     id: 'home',
@@ -314,30 +383,62 @@ export const VACATION_PLANS = [
     id: 'parttime',
     emoji: '💼',
     title: '留校兼职',
-    cost: 200,
-    income: 2400,
-    e: { body: -4, experience: 5, skill: 2 },
+    cost: 150,
+    income: 2200,
+    e: { body: -4, experience: 5, skill: 2, anxiety: 1 },
     note: '家教、食堂、快递站，哪个缺人去哪个。一个假期下来，第一次觉得钱不好挣。'
   },
   {
     id: 'travel',
     emoji: '🧳',
     title: '和同学旅行',
-    cost: 1600,
-    e: { experience: 7, social: 5, mind: 4, body: -2 },
-    note: '坐最便宜的车，住最普通的店，把青岛周边走了个遍。'
+    cost: 1400,
+    e: { experience: 7, social: 5, mind: 4, body: -2, study: -1 },
+    note: '坐最便宜的车，住最普通的店，把青岛周边走了个遍。钱包见底，但见识长了一圈。'
   },
   {
     id: 'study',
     emoji: '📚',
-    title: '报班 / 练车',
-    cost: 800,
-    e: { skill: 4, study: 3, anxiety: 1 },
-    note: '别人在玩，你在练。不一定立刻有用，但开学后会感谢现在的自己。'
+    title: '自习 / 技能充电',
+    cost: 600,
+    e: { skill: 4, study: 3, social: -1, anxiety: 1 },
+    note: '别人在玩，你在看书、学软件、准备证书。不一定立刻有用，但开学后会感谢现在的自己。'
+  }
+]
+
+/** 居家学期（2020 春）：在家上网课，家里管吃住，零花开销自己算。 */
+export const HOME_PLANS = [
+  {
+    id: 'home_regular',
+    emoji: '💻',
+    title: '按课表上网课',
+    tag: '稳',
+    cost: 60,
+    e: { study: 2, mind: 1 },
+    note: '每天按时进会议，作业按时交。网速偶尔卡，但日子还算规律。'
+  },
+  {
+    id: 'home_slack',
+    emoji: '🛌',
+    title: '挂机签到，能躺就躺',
+    tag: '轻松 · 掉学习',
+    cost: 40,
+    e: { mind: 3, body: 2, study: -2, anxiety: -1 },
+    note: '开着会议继续睡，签到链接过期前才点。轻松是真的，开学补考也是真的。'
+  },
+  {
+    id: 'home_help',
+    emoji: '🧹',
+    title: '帮家里干活 + 社区志愿',
+    tag: '顾家 · 攒经历',
+    cost: 80,
+    e: { social: 3, body: 2, study: -1, experience: 2 },
+    note: '买菜、做饭、拖地，偶尔去小区门口当志愿者。爸妈的脸色明显好看了。'
   }
 ]
 
 export function budgetPlansFor(state) {
+  if (isHomeClassTerm(state)) return HOME_PLANS
   if (monthMeta(state).isVacation) return VACATION_PLANS
   const plans = BUDGET_PLANS.slice()
   if ((state?.flags || []).includes('cook_device')) {
@@ -614,8 +715,8 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '志愿活动',
     text: '学院群发了志愿活动招募：海边净滩、社区支教、马拉松补给。报名能加志愿时长，也能认识别的学院的人。周末原本打算补觉。',
     choices: [
-      { t: '报名净滩，去海边捡垃圾', e: { experience: 4, social: 3, body: 3, mind: 3 }, f: 'volunteer_beach', note: '你们捡了十几袋垃圾，海风把志愿者的旗子吹得猎猎响。' },
-      { t: '去社区给孩子辅导作业', e: { experience: 5, social: 3, study: 2 }, f: 'volunteer_teach', note: '一个小女孩把你讲的笑话记在了本子上。' },
+      { t: '报名净滩，去海边捡垃圾', e: { experience: 4, social: 3, body: 3, mind: 3 }, vol: 4, f: 'volunteer_beach', note: '你们捡了十几袋垃圾，海风把志愿者的旗子吹得猎猎响。' },
+      { t: '去社区给孩子辅导作业', e: { experience: 5, social: 3, study: 2 }, vol: 4, f: 'volunteer_teach', note: '一个小女孩把你讲的笑话记在了本子上。' },
       { t: '周末补觉，志愿时长以后再说', e: { body: 4, mind: 2 }, f: 'volunteer_skip', note: '你睡到中午，醒来时群里已经在发活动照片了。' }
     ]
   },
@@ -913,7 +1014,7 @@ export const DETAIL_MONTHLY_EVENTS = [
       { t: '帮班委搬月饼、挨个宿舍发', e: { body: -2, social: 5, mind: 2 }, comp: 1, f: 'mooncake_help', note: '你搬了两趟，手里多了一盒豆沙月饼，班委说下次评优记得提你。' },
       { t: '去领自己的，和同学聊会儿', e: { social: 2, mind: 3, body: 1 }, f: 'mooncake_own', note: '你领了月饼，在楼下和同学分着吃了一个。' },
       { t: '让室友代领，自己在宿舍学习', e: { study: 2, social: -1 }, f: 'mooncake_skip', note: '室友把月饼放你桌上，你抬头说了句谢谢，又低头写作业。' },
-      { t: '把月饼送给没回家的大一学弟', e: { social: 3, mind: 4 }, f: 'mooncake_gift', note: '学弟愣了一下，说这是他在青大收到的第一份中秋礼物。' }
+      { t: '把多的月饼分给隔壁宿舍', e: { social: 3, mind: 4 }, f: 'mooncake_gift', note: '隔壁宿舍的人愣了一下，说这是他们在青大收到的第一份中秋礼物。' }
     ]
   },
   {
@@ -1166,63 +1267,21 @@ export const DETAIL_VACATION_EVENTS = [
 /* ============================================================
    驾照链：寒假 / 暑假推进，每次一科
    ============================================================ */
-export const DETAIL_LICENSE_EVENTS = [
-  {
-    id: 'vac_license_start', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 30, tags: ['vacation', 'license', 'money'],
-    req: { notFlag: 'license_enrolled' },
-    title: '驾校报名',
-    text: '假期回家，爸妈说：「趁有空把驾照考了吧，以后工作就没时间了。」驾校报名费 3200，包含科目一到科目四的培训和首次考试，补考另收 80。你看了看自己的存款，又看了看训练场里晒得黝黑的学员。',
-    choices: [
-      { t: '让家里先垫上，工作后还', e: { mind: -1, anxiety: 2, experience: 1 }, f: 'license_enrolled', note: '爸妈转了报名费，说「好好学，别半途而废」。补考费得你自己出。' },
-      { t: '用自己的存款报名', e: { mind: 4, experience: 3 }, money: -3200, needMoney: 3200, f: 'license_enrolled', note: '你刷完卡，余额一下少了一截，但心里很确定。补考费得自己想办法。' },
-      { t: '再等等，等工作以后再说', e: { mind: 1 }, f: 'license_wait', note: '你把驾校传单折好放进抽屉，想着「下次一定」。' }
-    ]
-  },
-  {
-    id: 'vac_license_1', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 30, tags: ['vacation', 'license', 'study'],
-    req: { flag: 'license_enrolled', notFlag: 'license_done' },
-    title: '科目一 · 交规',
-    text: '科目一是理论考试，题库一千多道。教练说：「刷完题基本都能过。」你坐在驾校大厅里，周围全是低头刷题的人，墙上贴着「安全第一」。',
-    choices: [
-      { t: '认真刷完题库，再去考', e: { study: 3, anxiety: 1 }, licenseStep: 1, licenseNeed: { study: 30 }, f: 'license_1', note: '你考了 96 分，出来时给家里发了消息。' },
-      { t: '裸考，凭感觉试试', e: { experience: 2, anxiety: 3 }, licenseStep: 1, licenseNeed: { study: 55 }, f: 'license_1', note: '你压线通过，出来时后背全是汗。' },
-      { t: '这个假期先不考，下次再说', e: { mind: 1 }, f: 'license_delay', note: '你把题库 APP 往后挪了一页，决定先休息。' }
-    ]
-  },
-  {
-    id: 'vac_license_2', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 30, tags: ['vacation', 'license', 'skill'],
-    req: { flag: 'license_enrolled', notFlag: 'license_done' },
-    title: '科目二 · 倒车入库',
-    text: '训练场的地面被晒得发白，教练坐在副驾，手里拿着保温杯。「看左后视镜，打死，回正。」你手心全是汗，方向盘打得忽快忽慢。',
-    choices: [
-      { t: '每天早到一小时，认真练', e: { skill: 4, body: -2, anxiety: 1 }, licenseStep: 2, licenseNeed: { skill: 35 }, f: 'license_2', note: '考试那天你一把入库，教练在终点冲你竖了个大拇指。' },
-      { t: '突击练两天，凭手感上', e: { skill: 1, anxiety: 3 }, licenseStep: 2, licenseNeed: { skill: 50 }, f: 'license_2', note: '你压线通过，下车时腿都在抖。' },
-      { t: '太热了，等凉快点再练', e: { mind: 2 }, f: 'license_delay', note: '你躲在空调房里，看了一下午剧。' }
-    ]
-  },
-  {
-    id: 'vac_license_3', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 30, tags: ['vacation', 'license', 'skill'],
-    req: { flag: 'license_enrolled', notFlag: 'license_done' },
-    title: '科目三 · 路考',
-    text: '科目三上了真实道路。教练说：「看到路口先减速，转向灯别忘了。」你握着方向盘，旁边坐着考官，后座还有两个学员。前面的车突然变道，你一脚刹车。',
-    choices: [
-      { t: '把路线跑熟，注意每个细节', e: { skill: 4, mind: 2, anxiety: 1 }, licenseStep: 3, licenseNeed: { skill: 40, mind: 40 }, f: 'license_3', note: '你平稳跑完全程，考官在单子上签了字。' },
-      { t: '凭反应开，问题不大', e: { skill: 1, experience: 2, anxiety: 4 }, licenseStep: 3, licenseNeed: { skill: 55 }, f: 'license_3', note: '你惊险通过，考官说「回去多练练」。' },
-      { t: '再练一个假期，不急着考', e: { skill: 2, mind: 2 }, f: 'license_delay', note: '你决定把基础打牢，约了下个假期的考试。' }
-    ]
-  },
-  {
-    id: 'vac_license_4', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 30, tags: ['vacation', 'license', 'study'],
-    req: { flag: 'license_enrolled', notFlag: 'license_done' },
-    title: '科目四 · 安全文明',
-    text: '最后一科，还是理论。题库里有很多情景题：雨夜会车、行人突然横穿、高速爆胎。教练说：「这科考的是心态，不是技术。」',
-    choices: [
-      { t: '把错题过一遍，稳稳考完', e: { study: 3, mind: 3 }, licenseStep: 4, licenseNeed: { study: 40 }, f: 'license_4', note: '你考完当场拿证，塑封的驾驶证带着一点温度。' },
-      { t: '刷两套题就上', e: { experience: 1, anxiety: 3 }, licenseStep: 4, licenseNeed: { study: 60 }, f: 'license_4', note: '你低空飘过，拿到证的那一刻才敢笑。' },
-      { t: '先不考，反正只剩一科', e: { mind: 2, body: 2 }, f: 'license_delay', note: '你把准考证放进钱包，决定给自己放个假。睡到自然醒的那天，你确实轻松了不少。' }
-    ]
-  }
-]
+export const DETAIL_LICENSE_EVENTS = []
+
+/** 假期一次最多能约几科：寒假最多 2 科，暑假最多 4 科；且不超过剩余科目。 */
+export function licenseMaxBatch(state) {
+  if (Number(state?.month) !== 5) return 0
+  const winter = Number(state?.stage) % 2 === 1
+  return winter ? 2 : 4
+}
+
+/** 剩余未通过科目数。 */
+export function licenseRemaining(state) {
+  const lic = state?.license || {}
+  if (lic.passed) return 0
+  return Math.max(0, 4 - (Number(lic.step) || 0))
+}
 
 /* ============================================================
    学期主线：每个学期 4 个学术月各一个固定事件
@@ -1256,10 +1315,10 @@ export const DETAIL_TERM_STORY_EVENTS = [
   {
     id: 's1b_club', stage: [2], month: [3], random: false, weight: 26, tags: ['story', 'social', 'skill'],
     req: { notSemester: [[2019, 2]] },
-    title: '社团换届',
-    text: '社团换届大会上，老社长把厚厚的活动记录推到你面前：「要不要接？今年招新还不错。」另一边，学生会也在补招干事。你想起自己这半年在社团里搬过的桌子、写过的推文，还有那些一起熬夜的人。',
+    title: '社团留任',
+    text: '大一下，社团开始统计下学年的留任名单。学长把活动记录推到你面前：「要不要留下来当部门骨干？社长要等大二、大三才轮得到。」另一边，学生会也在补招干事。你想起这半年搬过的桌子、写过的推文，还有那些一起熬夜的人。',
     choices: [
-      { t: '接任社长，把社团带下去', e: { social: 6, skill: 3, anxiety: 3, body: -2 }, f: 'club_leader', note: '你第一次主持例会，讲话时手心出汗，但没人看出来。' },
+      { t: '留下来当部门骨干，继续混个脸熟', e: { social: 5, skill: 3, anxiety: 2, body: -1 }, f: 'club_core', note: '你接过了部门的小群，第一次排值班表就排错了两次。' },
       { t: '去学生会，换一个平台试试', e: { social: 5, experience: 3, skill: 2 }, f: 'student_union', note: '你被分到活动部，第一份工作是整理一百多张报名表。' },
       { t: '退居二线，把时间留给学习', e: { study: 4, mind: 3 }, f: 'club_retire', note: '你把群设成免打扰，晚上第一次在图书馆坐到闭馆。' }
     ]
@@ -1300,7 +1359,7 @@ export const DETAIL_TERM_STORY_EVENTS = [
     title: '大二下开学',
     text: '三月的青岛还在刮冷风，校园里已经挂满了考试报名横幅：四六级、计算机二级、教资、初级会计。室友在群里发了个「证多不压身」的表情包，你看了看自己的简历，确实空得有点心虚。',
     choices: [
-      { t: '报六级，每天背单词', e: { study: 5, anxiety: 2 }, money: -50, f: 'cet6_prep', note: '你把单词书放在枕头边，睡前刷两组，居然坚持下来了。' },
+      { t: '这学期冲四六级，每天背单词', e: { study: 5, anxiety: 2 }, f: 'cet_prep', note: '你把单词书放在枕头边，睡前刷两组，居然坚持下来了。报名的事等班级通知。' },
       { t: '考计算机二级 / 教资，多一个证', e: { skill: 4, study: 3, experience: 2 }, money: -150, f: 'cert_apply', note: '你报了名，周末开始去上培训班，教室里坐满了人。' },
       { t: '先不考证，把专业课项目做好', e: { skill: 5, study: 3, mind: 2 }, f: 'project_first', note: '你把课程项目做成了能演示的东西，老师给了个不错的评价。' }
     ]
@@ -1357,32 +1416,46 @@ export const DETAIL_TERM_STORY_EVENTS = [
   },
   {
     id: 's4_kaoyan', stage: [7], month: [3], random: false, weight: 30, tags: ['story', 'study', 'exam'],
+    req: { route: ['kaoyan_self', 'kaoyan_out'] },
     title: '考研冲刺月',
-    text: '距离考研初试还有三十天。自习室里的气氛紧得像一根弦，有人开始失眠，有人每天靠咖啡撑着。秋招补录和考公报名也在同时进行，每一条消息都像是在问：「你确定吗？」',
+    text: '距离考研初试还有三十天。自习室里的气氛紧得像一根弦，有人开始失眠，有人每天靠咖啡撑着。你已经在报名时确认了目标，现在能做的只有把剩下的日子过扎实。',
     choices: [
-      { t: '报押题班，最后冲一把', e: { study: 6, anxiety: -2, mind: 2 }, needMoney: 1980, money: -1980, f: 'kaoyan_class', note: '课堂上人挤人，你记了满满一本，心里确实踏实了一点。' },
-      { t: '按自己的计划复习，不被打乱', e: { study: 5, mind: 3, anxiety: 1 }, f: 'kaoyan_self_study', note: '你把别人的进度屏蔽掉，只跟昨天的自己比。' },
-      { t: '放弃考研，转秋招 / 考公', e: { skill: 4, social: 2, mind: -2 }, f: 'job_hunt', note: '你把考研资料收进箱子，重新打开招聘网站，心里空了一下。' }
+      { t: '按自己的计划复习，不被打乱', e: { study: 5, mind: 2, anxiety: 1 }, f: 'kaoyan_self_study', note: '你把别人的进度屏蔽掉，只跟昨天的自己比。' },
+      { t: '报押题班，最后冲一把', e: { study: 6, mind: 1, anxiety: -2 }, money: -1980, needMoney: 1980, f: 'kaoyan_class', note: '课堂上人挤人，你记了满满一本，心里确实踏实了一点。' },
+      { t: '压力太大，找朋友吃顿夜宵', e: { social: 3, mind: 4, anxiety: -3, body: -1 }, money: -80, f: 'kaoyan_refuel', note: '朋友没讲大道理，只请你吃了一顿热乎的野馄饨。回来路上你觉得又能撑几天了。' },
+      { t: '放弃考研，转秋招 / 考公', e: { skill: 3, social: 2, mind: -1 }, route: 'job', f: 'kaoyan_quit', note: '你把考研资料收进箱子，重新打开招聘网站，心里空了一下。' }
+    ]
+  },
+  {
+    id: 's4_kaoyan_apply', stage: [7], month: [2], random: false, weight: 30, tags: ['story', 'study', 'exam', 'future'],
+    req: { route: ['kaoyan_self', 'kaoyan_out'] },
+    title: '考研报名确认',
+    text: '研招网报名进入确认阶段。报考点、专业代码、方向、考试科目，每一项都要核对。教室里几个人凑在一起研究招生简章，有人突然发现目标院校今年缩招了。',
+    choices: [
+      { t: '确认报名，按原计划推进', e: { study: 3, anxiety: 1 }, f: 'kaoyan_confirmed', note: '你核对了三遍信息，点了确认，又把截图存进了相册。' },
+      { t: '一边复习一边改简历，留条后路', e: { skill: 2, study: 2, anxiety: 2 }, f: 'kaoyan_backup', note: '你每周抽一个下午改简历、看招聘信息，心里踏实了一点，也更累了。' },
+      { t: '算了，转秋招', e: { skill: 3, social: 1, mind: 1 }, route: 'job', f: 'kaoyan_quit', note: '你在确认页面停了一会儿，最后还是关掉了。秋招还没结束，你决定去试试。' }
     ]
   },
   {
     id: 's4_exam', stage: [7], month: [4], random: false, weight: 30, tags: ['story', 'study', 'exam'],
+    req: { route: ['kaoyan_self', 'kaoyan_out'] },
     title: '初试那两天',
-    text: '考研初试和期末考试撞在同一周。考场外站满了人，有人还在翻最后一页笔记，有人抱着保温杯闭目养神。你摸了摸口袋里的准考证，忽然想起三年前自己也是这样走进高考考场的。',
+    text: '考研初试在十二月最后一个周末。考场外站满了人，有人还在翻最后一页笔记，有人抱着保温杯闭目养神。你摸了摸口袋里的准考证，忽然想起三年前自己也是这样走进高考考场的。',
     choices: [
-      { t: '全力考完，不留遗憾', e: { study: 7, body: -4, anxiety: 2 }, f: 'exam_finish', note: '最后一科交卷时，你在座位上坐了很久，才慢慢站起来。' },
-      { t: '考完一科丢一科，稳住心态', e: { mind: 5, anxiety: -3, study: 3 }, f: 'exam_calm', note: '你没有对答案，回宿舍倒头就睡，第二天照常进考场。' },
-      { t: '中途放弃，转投春招', e: { skill: 3, mind: -2, anxiety: 3 }, f: 'exam_quit', note: '你走出考场，给家里打了个电话，说「我想先工作」。' }
+      { t: '全力考完，不留遗憾', e: { study: 4, body: -3, anxiety: 2, mind: 1 }, kaoyanExamStart: true, f: 'exam_finish', note: '最后一科交卷时，你在座位上坐了很久，才慢慢站起来。' },
+      { t: '考完一科丢一科，稳住心态', e: { study: 2, mind: 4, anxiety: -3 }, kaoyanExamStart: true, f: 'exam_calm', note: '你没有对答案，回宿舍倒头就睡，第二天照常进考场。' },
+      { t: '中途放弃，转投春招', e: { skill: 3, mind: -1, anxiety: 2 }, kaoyanQuit: true, route: 'job', f: 'exam_quit', note: '你走出考场，给家里打了个电话，说「我想先工作」。' }
     ]
   },
   {
     id: 's4b_return', stage: [8], month: [1], random: false, weight: 28, tags: ['story', 'study', 'future'],
-    title: '出分与复试',
-    text: '考研成绩出来那天，宿舍楼里此起彼伏地有人欢呼，也有人沉默。复试线、调剂系统、春招宣讲会同时挤进你的日程。你看着电脑屏幕上的分数，开始算自己还有几条路。',
+    title: '最后一个学期开学',
+    text: '三月返校，这是本科最后一个学期了（临床是最后一个春夏）。宿舍楼下拉着「毕业季」的横幅，考研复试、调剂系统、春招补录、省考、毕业论文同时挤进了日程。你站在校门口，忽然觉得四年过得比想象中快。',
     choices: [
-      { t: '准备复试，联系导师', e: { study: 4, research: 5, social: 2 }, f: 'retest_prep', note: '你给导师发了邮件，改了七遍才按发送。' },
-      { t: '调剂 / 春招两手准备', e: { skill: 4, experience: 3, anxiety: 2 }, f: 'adjust_job', note: '你一边填调剂系统，一边改简历，电脑开了十几个网页。' },
-      { t: '放弃升学，直接工作', e: { skill: 5, social: 2, mind: 2 }, f: 'job_hunt', note: '你把考研资料送给学弟，转身走进了春招宣讲会。' }
+      { t: '先把毕业论文 / 答辩的进度排出来', e: { study: 3, mind: 2 }, f: 'thesis_schedule', note: '你给导师发了进度表，把每周要交的东西写进了日历。' },
+      { t: '一边等复试 / 录用通知，一边整理求职材料', e: { experience: 2, skill: 2, social: 1, anxiety: 1 }, f: 'spring_ready', note: '你把简历、成绩单、证书和作品集都整理进了一个文件夹，随时能投。' },
+      { t: '和室友吃顿散伙饭，珍惜最后几个月', e: { social: 4, mind: 4, body: -1 }, money: -100, f: 'last_semester_together', note: '你们在学校后门的小馆子坐到很晚，谁都没催谁先走。' }
     ]
   },
   {
@@ -1421,8 +1494,8 @@ export const DETAIL_TERM_STORY_EVENTS = [
     text: '大五上的期末，执医考试、考研、实习三重压力叠在一起。宿舍里有人已经放弃了考研，专心准备规培；有人每天只睡五个小时。你看着书桌上堆成山的资料，第一次觉得「医生」这两个字这么重。',
     choices: [
       { t: '报执医辅导班，先拿证', e: { study: 5, skill: 2 }, needMoney: 1200, money: -1200, f: 'license_medical', note: '你跟着辅导班把操作和理论过了一遍，心里总算有了底。' },
-      { t: '全力考研，执医往后放', e: { study: 6, anxiety: 3, research: 3 }, f: 'medical_kaoyan', note: '你把执医资料收进柜子，桌上只剩考研英语和西综。' },
-      { t: '按部就班，两边都保', e: { study: 4, body: -3, anxiety: 2 }, f: 'medical_both', note: '你白天实习，晚上看书，累到在公交车上坐过站。' }
+      { t: '全力考研，执医往后放', e: { study: 6, anxiety: 3, research: 3 }, kaoyanExamStart: true, f: 'medical_kaoyan', note: '你把执医资料收进柜子，桌上只剩考研英语和西综。' },
+      { t: '按部就班，两边都保', e: { study: 4, body: -3, anxiety: 2 }, kaoyanExamStart: true, f: 'medical_both', note: '你白天实习，晚上看书，累到在公交车上坐过站。' }
     ]
   },
   {
@@ -1466,10 +1539,11 @@ export function licenseStepFor(state) {
   return Math.min(4, step + 1)
 }
 
+/** 旧接口保留：新驾照机制由机制事件注入，这里不再返回旧链式事件。 */
 export function licenseEventIdFor(state) {
-  if (!(state.flags || []).includes('license_enrolled')) return 'vac_license_start'
-  if ((state.license || {}).passed) return ''
-  return 'vac_license_' + Math.min(4, (Number(state.license?.step) || 0) + 1)
+  if (!(state?.flags || []).includes('license_enrolled')) return 'm_license_start'
+  if ((state?.license || {}).passed) return ''
+  return 'm_license_practice'
 }
 
 /** 事件与月份的对应关系（避免 6 月的毕业晚会跑到 9 月）。 */
@@ -1548,11 +1622,6 @@ export const MONTH_BY_ID = {
   vac_family_trip: [5],
   vac_hometown: [5],
   vac_health: [5],
-  vac_license_start: [5],
-  vac_license_1: [5],
-  vac_license_2: [5],
-  vac_license_3: [5],
-  vac_license_4: [5]
 }
 
 export function monthMatches(e, month) {

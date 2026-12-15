@@ -91,8 +91,8 @@ export const DETAIL_FIXED_EVENTS = {
     title: '实习季',
     text: '大三的秋天，简历还是一片空白。大厂实习、青岛本地企业、留校科研，三条路摆在面前。学长说：「海信、海尔、歌尔每年都来，但竞争也不小。」你看着招聘网站，关掉又打开。',
     choices: [
-      { t: '投大厂，去大城市看看', e: { skill: 8, study: 3, body: -4 }, money: 2500, f: 'intern_bigco', note: '你挤过早高峰的地铁，也在工位上见过凌晨的灯。' },
-      { t: '去青岛本地企业，稳一点', e: { skill: 5, mind: 4 }, money: 1200, f: 'intern_local', note: '公司离学校不远，你周末还能回浮山吃顿饭。' },
+      { t: '投大厂，去大城市看看', e: { skill: 7, study: 3, body: -4, anxiety: 2 }, money: 1800, f: 'intern_bigco', note: '你挤过早高峰的地铁，也在工位上见过凌晨的灯。' },
+      { t: '去青岛本地企业，稳一点', e: { skill: 5, mind: 3 }, money: 900, f: 'intern_local', note: '公司离学校不远，你周末还能回浮山吃顿饭。' },
       { t: '留在实验室做科研', e: { study: 6, research: 20, social: -2 }, f: 'research', note: '你开始独立跑实验，第一次体会到「做出东西」的快乐。' }
     ]
   },
@@ -142,12 +142,13 @@ export const DETAIL_FIXED_EVENTS = {
   },
   s4_job: {
     id: 's4_job',
-    title: '秋招与冲刺',
-    text: '大四上的校园像一个大集市：秋招宣讲、考研冲刺、考公报名、留学申请同时进行。宿舍里有人签了三方，有人每天六点去自习室，也有人还在观望。',
+    req: { route: ['job', 'chill', 'give_up'] },
+    title: '秋招季',
+    text: '大四上的校园像一个大集市：秋招宣讲、考公报名、留学申请同时进行，考研的人已经搬进了自习室。你既然定了就业方向，就得把简历、面试和毕业设计安排明白。模块里有人已经签了三方，有人还在观望。',
     choices: [
-      { t: '猛投名企，先拿 offer', e: { skill: 5, social: 3 }, money: 2000, f: 'job_hunt', interview: true, note: '你面了十几家，终于拿到一个还算满意的 offer。' },
-      { t: '全力考研 / 考公', e: { study: 7, mind: -3 }, research: 4, f: 'exam_sprint', note: '你把手机锁进抽屉，每天在自习室坐到闭馆。' },
-      { t: '两手准备，留条后路', e: { study: 4, skill: 4, mind: -2 }, f: 'two_way', note: '你白天投简历，晚上刷题，累但踏实。' }
+      { t: '猛投名企，先拿 offer', e: { skill: 5, social: 3, anxiety: 2 }, money: 2000, f: 'job_hunt', interview: true, note: '你面了十几家，终于拿到一个还算满意的 offer。' },
+      { t: '准备考公 / 教师编，买好资料', e: { study: 4, social: 2, anxiety: 1 }, f: 'civil_track', note: '你把行测和申论资料加进了购物车，也把省考时间写进了日历。' },
+      { t: '两手准备，投递和面试都不落', e: { skill: 3, study: 2, social: 2, anxiety: 2 }, money: 800, f: 'job_hunt', interview: true, note: '你白天投简历，晚上改作品集，累但踏实。' }
     ]
   },
   s4_trip: {
@@ -284,13 +285,13 @@ export const DETAIL_RANDOM_EVENTS = [
     ]
   },
   {
-    id: 'r_club_leader', stage: [3, 4, 5], weight: 2, tags: ['social'],
-    req: { flag: 'club' },
-    title: '社团换届',
-    text: '社团群里开始讨论换届。老部长找你谈话：「你这一年挺靠谱的，要不要接部长？」你想到每周的例会、活动审批和拉赞助，有点心动，也有点犹豫。',
+    id: 'r_club_leader', stage: [5, 6], weight: 2, tags: ['social'],
+    req: { flagAny: ['club', 'club_core'] },
+    title: '社团换届：要不要接社长',
+    text: '大三了，老社长忙着实习和毕业，把社团这一年的账本和钥匙推到你面前：「你待了两年，社团交给你我放心。」每周的例会、活动审批、拉赞助和招新都压在肩上，你有点心动，也有点犹豫。',
     choices: [
-      { t: '接下部长', e: { social: 8, skill: 3, study: -3 }, f: 'club_leader', note: '你成了部长，第一次知道办活动有多琐碎。' },
-      { t: '婉拒，把时间留给学习', e: { study: 5, mind: 3 }, note: '你退到普通成员，偶尔去活动露个脸。' }
+      { t: '接任社长，把社团带完最后一年', e: { social: 8, skill: 3, study: -3, anxiety: 2 }, f: 'club_leader', note: '你成了社长，第一次知道办活动有多琐碎，也第一次发现有人愿意跟着你干。' },
+      { t: '婉拒，把时间留给考研 / 找工作', e: { study: 5, mind: 3 }, note: '你退到普通成员，偶尔去活动露个脸。' }
     ]
   },
   {
@@ -298,7 +299,7 @@ export const DETAIL_RANDOM_EVENTS = [
     title: '二课分',
     text: '综测群里发来通知：本学期第二课堂学分还差 0.5 分，可以参加志愿活动、讲座或社团活动补。你翻了翻活动列表，发现周末有一场「青大讲堂」。',
     choices: [
-      { t: '报名志愿活动', e: { social: 4, mind: 3 }, f: 'volunteer', note: '你在活动现场站了一下午，二课分到手。' },
+      { t: '报名志愿活动', e: { social: 4, mind: 3 }, vol: 2, f: 'volunteer', note: '你在活动现场站了一下午，二课分到手。' },
       { t: '听讲座凑分', e: { study: 3, mind: 2 }, note: '讲座内容意外地有意思，你记了两页笔记。' },
       { t: '拖到最后再说', e: { study: 1, mind: -2 }, f: 'procrastinator', note: '你先把课设做完，二课分继续拖着，差点没凑够毕业要求。' }
     ]
@@ -327,8 +328,8 @@ export const DETAIL_RANDOM_EVENTS = [
     title: '志愿服务',
     text: '学校招募马拉松志愿者、社区支教和迎新志愿者。你看到「支教」两个字，想起自己小时候也遇到过一位很好的老师。',
     choices: [
-      { t: '报名支教', e: { social: 6, mind: 6, body: -2 }, f: 'volunteer_teach', note: '你给孩子们上了一节课，回来很久都没平静。' },
-      { t: '做马拉松志愿者', e: { social: 4, body: 4 }, f: 'volunteer', note: '你凌晨四点起床，在补给站递了一上午水。' }
+      { t: '报名支教', e: { social: 6, mind: 6, body: -2 }, vol: 6, f: 'volunteer_teach', note: '你给孩子们上了一节课，回来很久都没平静。' },
+      { t: '做马拉松志愿者', e: { social: 4, body: 4 }, vol: 4, f: 'volunteer', note: '你凌晨四点起床，在补给站递了一上午水。' }
     ]
   },
   {
@@ -342,7 +343,7 @@ export const DETAIL_RANDOM_EVENTS = [
   },
   {
     id: 'r_bigco', stage: [5, 6], weight: 2, tags: ['work', 'skill'],
-    req: { flag: 'intern_bigco' },
+    req: { flag: 'intern_bigco', route: ['job', 'chill', 'give_up'] },
     title: '大厂转正',
     text: '实习快结束了，mentor 找你谈话：「组里有一个转正名额，你有没有兴趣？」你想到大城市的房租、加班和机会，也想到青岛的海风。',
     choices: [
@@ -352,7 +353,7 @@ export const DETAIL_RANDOM_EVENTS = [
   },
   {
     id: 'r_baoyan', stage: [5, 6], weight: 2, tags: ['study', 'research'],
-    req: { flag: 'prep_baoyan' },
+    req: { flag: 'prep_baoyan', route: ['baoyan', 'kaoyan_self', 'kaoyan_out', 'job', 'chill', 'give_up', ''] },
     title: '夏令营',
     text: '保研夏令营开始报名。你想冲外校，也想留本校。导师说：「你这两年做的项目不错，留本校可以接着做。」外校的夏令营则意味着重新适应一座城市。',
     choices: [
@@ -363,7 +364,7 @@ export const DETAIL_RANDOM_EVENTS = [
   },
   {
     id: 'r_kaoyan', stage: [6, 7], weight: 3, tags: ['study'],
-    req: { flag: 'prep_kaoyan' },
+    req: { route: ['kaoyan_self', 'kaoyan_out'] },
     title: '考研自习室',
     text: '自习室里只剩下翻书声和咳嗽声。你的桌上贴着倒计时，水杯里是第三杯咖啡。旁边的人已经连续来了三个月，你们从没说过话，但每天都会互相点头。',
     choices: [
@@ -374,7 +375,7 @@ export const DETAIL_RANDOM_EVENTS = [
   },
   {
     id: 'r_gongkao', stage: [6, 7], weight: 2, tags: ['study', 'social'],
-    req: { flag: 'route_job' },
+    req: { route: ['job', 'chill'], flag: 'civil_track' },
     title: '考公报名',
     text: '省考公告出来了。岗位表里，青岛的岗位竞争比高得吓人，老家的岗位则安稳很多。父母说「回来考个编制挺好」，你看着青岛的海，有点舍不得。',
     choices: [
@@ -412,7 +413,7 @@ export const DETAIL_RANDOM_EVENTS = [
     ]
   },
   {
-    id: 'r_job_fair', stage: [7, 8], weight: 2, tags: ['work'],
+    id: 'r_job_fair', stage: [7, 8], weight: 2, tags: ['work'], req: { route: ['job', 'chill', 'give_up'] },
     title: '秋招现场',
     text: '体育馆里挤满了穿正装的学生，每家企业的展位前都排着队。你手里拿着十份简历，转了一圈，发现心仪的岗位都要「有相关实习经验」。',
     choices: [

@@ -10,7 +10,7 @@
 
 export const DETAIL_CALENDAR_EVENTS = [
   {
-    id: 'nostalgia_early_holiday', stage: [1, 3, 5, 7], weight: 20,
+    id: 'nostalgia_early_holiday', stage: [1, 3, 5, 7], month: [4], weight: 20,
     tags: ['nostalgia', 'study', 'calendar'], egg: true,
     req: { yearMin: 2019, yearMax: 2022, calendarYear: 2022 },
     title: '提前放假',
@@ -29,12 +29,12 @@ export const DETAIL_CALENDAR_EVENTS = [
     text: '推迟的期末考试在开学第一周补上。寒假复习的和没复习的，坐在同一间考场里。卷子发下来，你发现第一道大题就是寒假前老师划的重点。',
     choices: [
       { t: '按寒假计划答完，稳住了', e: { study: 5, mind: 3 }, f: 'exam_pass', note: '你答得很顺，出考场时有种捡回一学期的感觉。' },
-      { t: '寒假没怎么看，硬着头皮写', e: { study: -2, mind: -4 }, f: 'failed_course', note: '成绩出来，你挂了一门。补考在开学第三周。' },
-      { t: '考完就去找老师问补考范围', e: { study: 3, social: 2 }, f: 'makeup_pass', note: '老师给你划了范围，补考低空飘过。' }
+      { t: '寒假没怎么看，硬着头皮写', e: { study: -1, mind: -3, anxiety: 2, body: 1 }, f: 'exam_unprepared', note: '你写完最后一个字就交了卷。成绩按平时分和卷面正常结算，能不能过要看这学期期末。' },
+      { t: '考完就去找老师问范围 / 答疑', e: { study: 3, social: 2 }, f: 'ask_teacher', note: '老师给你划了范围，还提醒你下学期别再拖到考前。' }
     ]
   },
   {
-    id: 'nostalgia_ac_wait', stage: [7], weight: 20,
+    id: 'nostalgia_ac_wait', stage: [7], month: [1], weight: 20,
     tags: ['nostalgia', 'calendar'], egg: true,
     req: { yearMin: 2021, yearMax: 2021, calendarYear: 2024 },
     title: '听说要装空调了',
@@ -46,7 +46,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_ac_grad', stage: [8], weight: 20,
+    id: 'nostalgia_ac_grad', stage: [8], month: [2], weight: 20,
     tags: ['nostalgia', 'calendar'], egg: true,
     req: { yearMin: 2021, yearMax: 2021, calendarYear: 2025 },
     title: '毕业前没等到的空调',
@@ -58,7 +58,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     ]
   },
   {
-    id: 'nostalgia_ac', stage: [7], weight: 20,
+    id: 'nostalgia_ac', stage: [7], month: [1], weight: 20,
     tags: ['nostalgia', 'calendar'], egg: true,
     req: { yearMin: 2022, yearMax: 2022, calendarYear: 2025 },
     title: '空调进宿舍',
@@ -70,7 +70,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     ]
   },
   {
-    id: 'now_ac', stage: [1, 3, 5, 7], weight: 20,
+    id: 'now_ac', stage: [1, 3, 5, 7], month: [1], weight: 20,
     tags: ['now', 'calendar'], egg: false,
     req: { yearMin: 2023, calendarYear: 2025 },
     title: '空调自由',
@@ -112,7 +112,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     text: '5 月，学校通知：非毕业年级本学期不返校，继续线上教学；只有毕业年级和必须做实验的研究生分批返校。宿舍群安静了一会儿，有人发了一句：「那我们这学期就在家过完了？」你看着窗外，第一次觉得「大一下」这三个字有点不真实。',
     choices: [
       { t: '按课表上网课，把学分稳住', e: { study: 4, mind: 2, anxiety: 1 }, f: 'covid_return_online', note: '你把电脑架高，每天按时进会议，笔记记得比在学校还全。' },
-      { t: '报名社区防疫志愿者', e: { social: 5, experience: 4, body: -2, anxiety: 2 }, f: 'covid_return_volunteer', note: '你在小区门口测体温、登记，认识了几个以前从没说过话的邻居。' },
+      { t: '报名社区防疫志愿者', e: { social: 5, experience: 4, body: -2, anxiety: 2 }, vol: 4, f: 'covid_return_volunteer', note: '你在小区门口测体温、登记，认识了几个以前从没说过话的邻居。' },
       { t: '提前复习，准备开学考试', e: { study: 5, anxiety: 2, mind: 1 }, f: 'covid_return_review', note: '你把下学期的教材翻了一遍，虽然不知道什么时候能回学校。' }
     ]
   },
@@ -137,7 +137,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     choices: [
       { t: '遵守规定，把生活圈缩到校园', e: { study: 2, mind: -1, anxiety: 1 }, f: 'covid_fall_obey', note: '你把活动范围缩到宿舍、食堂、教学楼，三点一线。' },
       { t: '翻墙出去吃顿烧烤', e: { social: 4, mind: 3, anxiety: 3 }, money: -60, f: 'covid_fall_sneak', note: '你们从操场边的缺口钻出去，回来时心跳得很快。' },
-      { t: '报名校内防疫志愿者', e: { social: 3, experience: 3, body: -1 }, f: 'covid_fall_volunteer', note: '你戴着红袖标在食堂门口测温，认识了半个学院的人。' }
+      { t: '报名校内防疫志愿者', e: { social: 3, experience: 3, body: -1 }, vol: 3, f: 'covid_fall_volunteer', note: '你戴着红袖标在食堂门口测温，认识了半个学院的人。' }
     ]
   },
   {
@@ -147,7 +147,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     title: '全城核酸',
     text: '2020 年 10 月，青岛出现疫情，全市 5 天完成千万人核酸检测。学校连夜组织，操场排起长队，喇叭喊「保持一米距离」，队伍从体育馆一直排到剑湖边。',
     choices: [
-      { t: '报名志愿者，维持队伍秩序', e: { social: 4, body: -2, experience: 3 }, f: 'covid_captain', note: '你从傍晚站到凌晨，嗓子喊哑了，但队伍一直没乱。' },
+      { t: '报名志愿者，维持队伍秩序', e: { social: 4, body: -2, experience: 3 }, vol: 4, f: 'covid_captain', note: '你从傍晚站到凌晨，嗓子喊哑了，但队伍一直没乱。' },
       { t: '排完队赶紧回宿舍', e: { mind: -2, body: -1, study: 1 }, f: 'covid_nucleic_done', note: '你排了一个半小时，棉签在喉咙里转了两圈，眼泪差点出来。好在排队时背了几个单词。' },
       { t: '给排队的同学送热水', e: { social: 4, mind: 2 }, money: -30, f: 'covid_nucleic_water', note: '你拎着暖壶在队伍里穿行，有人说「这比男朋友靠谱」。' }
     ]
@@ -172,7 +172,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     text: '2021 年春天，学校组织集中接种新冠疫苗。体育馆排起长队，有人怕疼，有人拍照发朋友圈，医生说「回去多喝水，别剧烈运动」。',
     choices: [
       { t: '排队接种，打完观察半小时', e: { body: -1, mind: 2, anxiety: -1 }, f: 'covid_vaccine_yes', note: '你按着棉签走出体育馆，胳膊酸了两天。' },
-      { t: '当志愿者，引导同学填表', e: { social: 4, body: -2, experience: 2 }, f: 'covid_vaccine_vol', note: '你把同一句话说了两百遍，回宿舍倒头就睡。' },
+      { t: '当志愿者，引导同学填表', e: { social: 4, body: -2, experience: 2 }, vol: 3, f: 'covid_vaccine_vol', note: '你把同一句话说了两百遍，回宿舍倒头就睡。' },
       { t: '犹豫了半天，没打', e: { anxiety: 2, mind: -1, body: 2 }, f: 'covid_vaccine_no', note: '你看着同学发的手臂照片，心里有点后悔。不过省下的时间，你补了一个长长的午觉。' }
     ]
   },
@@ -196,7 +196,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     text: '2022 年 3 月，莱西出现疫情。学校连夜通知封校，线下课改线上，图书馆闭馆，快递暂停。宿舍群里不断弹出「别慌」，但没人真的不慌。',
     choices: [
       { t: '囤好物资，安心上网课', e: { study: 3, mind: -1 }, money: -100, f: 'covid_2022_stock', note: '你买了泡面、纸巾和常用药，把书桌收拾出来当课桌。' },
-      { t: '报名防疫志愿者', e: { social: 4, body: -3, experience: 3 }, f: 'covid_captain', note: '你负责给隔离宿舍送饭，防护服里的衣服湿了又干。' },
+      { t: '报名防疫志愿者', e: { social: 4, body: -3, experience: 3 }, vol: 4, f: 'covid_captain', note: '你负责给隔离宿舍送饭，防护服里的衣服湿了又干。' },
       { t: '抢票想回家', e: { anxiety: 5, mind: -2, experience: 2 }, money: -200, f: 'covid_2022_flee', note: '你刷了一晚上票，最后发现离校也要审批。倒是把离校流程摸得一清二楚。' }
     ]
   },
@@ -216,8 +216,8 @@ export const DETAIL_CALENDAR_EVENTS = [
     id: 'covid_2022_unlock', stage: [2, 4, 6], month: [3], weight: 30,
     tags: ['nostalgia', 'covid', 'calendar', 'event'], egg: true,
     req: { yearMin: 2019, yearMax: 2021, calendarYear: 2022 },
-    title: '5 月 26 日，解封',
-    text: '5 月 26 日，学校通知解封。校门重新打开，学生持证进出。晚上，你和室友走出校门，街上的灯亮得有点不真实，有人站在路边深吸了一口气。',
+    title: '5 月 17 日，解封',
+    text: '5 月 17 日，学校通知解封。封了将近两个月的校门重新打开，学生持证进出。晚上，你和室友走出校门，街上的灯亮得有点不真实，有人站在路边深吸了一口气。',
     choices: [
       { t: '去吃一顿火锅', e: { social: 5, mind: 6 }, money: -120, f: 'covid_2022_hotpot', note: '你们吃到宿舍快关门，谁都没提封校这三个月。' },
       { t: '去海边吹风', e: { mind: 7, body: 2 }, f: 'covid_2022_sea', note: '你在海边站了很久，觉得风都是甜的。' },

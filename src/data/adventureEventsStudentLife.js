@@ -73,7 +73,7 @@ export const DETAIL_STUDENT_LIFE_EVENTS = [
     text: '学生会招新的摊位在食堂门口排了很长的队。有人说能锻炼能力，有人说就是搬桌子写推文，还有人悄悄告诉你：「进了以后，活动经费和外面合作的机会不少。」',
     choices: [
       { t: '报名，从干事做起', e: { social: 6, skill: 2, body: -2, anxiety: 2 }, comp: 2, f: 'student_union', note: '你成了办公室干事，第一次学会写会议纪要、借教室、对接赞助。' },
-      { t: '去当普通志愿者', e: { social: 3, experience: 3, mind: 2, body: -1 }, comp: 1, f: 'union_volunteer', note: '你不想被会议占满，但大型活动还是会去帮忙。' },
+      { t: '去当普通志愿者', e: { social: 3, experience: 3, mind: 2, body: -1 }, vol: 2, f: 'union_volunteer', note: '你不想被会议占满，但大型活动还是会去帮忙。' },
       { t: '不感兴趣，回去学习', e: { study: 3, mind: 2 }, f: 'union_skip', note: '你从人群外绕过去，觉得安静也挺好。' }
     ]
   },

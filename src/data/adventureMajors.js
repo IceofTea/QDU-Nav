@@ -255,7 +255,7 @@ export const DETAIL_STAGES = [
   { i: 1, label: '大一上', short: '大一小上', fixed: ['s1_start', 's1_clubs', 's1_dorm', 's1_final', 'r_tieba_join'] },
   { i: 2, label: '大一下', short: '大一小下', fixed: ['s1b_return', 's1b_spring', 's1b_club', 's1b_final'] },
   { i: 3, label: '大二上', short: '大二小上', fixed: ['s2_move', 's2_major', 's2_lab', 's2_final', 'now_ac'] },
-  { i: 4, label: '大二下', short: '大二小下', fixed: ['s2b_return', 's2_contest', 's2_love', 's2b_final'] },
+  { i: 4, label: '大二下', short: '大二小下', fixed: ['s2b_return', 's2_contest', 's2b_final'] },
   { i: 5, label: '大三上', short: '大三小上', fixed: ['s3_intern', 's3_future', 's3_cert', 's3_final', 'now_ac'] },
   { i: 6, label: '大三下', short: '大三小下', fixed: ['s3b_return', 's3_summer_camp', 's3_pressure', 's3_choice'] },
   { i: 7, label: '大四上', short: '大四小上', fixed: ['s4_thesis', 's4_job', 's4_kaoyan', 's4_exam'] },

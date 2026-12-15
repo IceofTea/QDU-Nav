@@ -240,7 +240,7 @@ export const DETAIL_NOSTALGIA_EVENTS = [
     title: '上合峰会志愿者',
     text: '上合组织青岛峰会招募志愿者，学校组织培训。你学了礼仪、应急和几句俄语，虽然最后可能只是在场外引导，但还是觉得很光荣。',
     choices: [
-      { t: '认真参加培训', e: { social: 5, study: 3, skill: 2 }, f: 'summit_volunteer', note: '你拿到了志愿者证书，觉得自己见了世面。' },
+      { t: '认真参加培训', e: { social: 5, study: 3, skill: 2 }, vol: 6, f: 'summit_volunteer', note: '你拿到了志愿者证书，觉得自己见了世面。' },
       { t: '把机会让给更需要的同学', e: { mind: 4, social: 2 }, f: 'summit_pass', note: '你留在学校复习，暑假过得很安静。' }
     ]
   },
