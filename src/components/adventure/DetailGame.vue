@@ -245,6 +245,7 @@ function defaultState() {
     ledger: [],
     monthStartAttrs: null,
     monthStartMoney: OPENING_CASH,
+    monthStartResearch: 0,
     budgetNote: '',
     restNote: '',
     monthSettleNotes: [],
@@ -351,7 +352,7 @@ function normalizeState(saved) {
   out.flags = (Array.isArray(saved.flags) ? saved.flags : []).filter((x) => x !== 'love')
   delete out.partner
   delete out.partnerAt
-  out.seen = Array.isArray(saved.seen) ? saved.seen : []
+  out.seen = Array.isArray(saved.seen) ? Array.from(new Set(saved.seen.map((x) => String(x).replace(/@y\d+$/, '')))) : []
   out.log = Array.isArray(saved.log) ? saved.log : []
   out.queue = Array.isArray(saved.queue) ? saved.queue.filter((id) => eventById(id)) : []
   out.ledger = Array.isArray(saved.ledger) ? saved.ledger : []
@@ -397,6 +398,7 @@ function normalizeState(saved) {
   out.absMonth = Number(saved.absMonth) || (((Number(saved.stage) || 1) - 1) * MONTHS_PER_TERM + out.month)
   out.monthStartAttrs = saved.monthStartAttrs || null
   out.monthStartMoney = saved.monthStartMoney == null ? Number(saved.money) || 0 : Number(saved.monthStartMoney)
+  out.monthStartResearch = saved.monthStartResearch == null ? Number(saved.research) || 0 : Number(saved.monthStartResearch) || 0
   out.extendedLog = Array.isArray(saved.extendedLog) ? saved.extendedLog : []
   out.gradPhoto = saved.gradPhoto && typeof saved.gradPhoto === 'object' ? saved.gradPhoto : null
   out.comprehensive = Number(saved.comprehensive) || 0
@@ -559,10 +561,13 @@ const monthEventMoney = computed(() => monthNet.value - (currentLedger.value?.ne
 const monthDelta = computed(() => {
   const base = state.value.monthStartAttrs
   if (!base) return []
-  return DETAIL_ATTRS.map((a) => ({
+  const out = DETAIL_ATTRS.map((a) => ({
     ...a,
     diff: (Number(state.value.attrs[a.k]) || 0) - (Number(base[a.k]) || 0)
   })).filter((a) => a.diff !== 0)
+  const researchDiff = (Number(state.value.research) || 0) - (Number(state.value.monthStartResearch) || 0)
+  if (researchDiff !== 0) out.push({ k: 'research', n: '科研', e: '🔬', diff: researchDiff })
+  return out
 })
 const pendingChips = computed(() => {
   const p = state.value.pending
@@ -575,6 +580,7 @@ const pendingChips = computed(() => {
     out.push({ k, label: a.n, icon: a.e, value: p.delta[k], tone: good ? 'up' : 'down' })
   }
   if (p.money) out.push({ k: 'money', label: '生活费', icon: '💰', value: p.money, tone: p.money > 0 ? 'up' : 'down', money: true })
+  if (p.research) out.push({ k: 'research', label: '科研', icon: '🔬', value: p.research, tone: p.research > 0 ? 'up' : 'down' })
   if (p.research) out.push({ k: 'research', label: '科研', icon: '🔬', value: p.research, tone: 'up' })
   if (p.comp) out.push({ k: 'comp', label: '综测', icon: '🧮', value: p.comp, tone: 'up' })
   if (p.vol) out.push({ k: 'vol', label: '志愿', icon: '🕒', value: p.vol, tone: 'up', text: '+' + p.vol + ' 小时' })
@@ -771,6 +777,7 @@ const gradSellRisk = computed(() => {
 })
 const gradTicketPrice = computed(() => ticketPrice(state.value.attrs.social))
 const moneyRatio = computed(() => Math.min(100, ((Number(state.value.money) || 0) / 3000) * 100))
+const researchRatio = computed(() => Math.max(0, Math.min(100, Number(state.value.research) || 0)))
 const eventProgress = computed(() => {
   const total = state.value.queue.length || 4
   const done = Math.min(total, state.value.currentIndex + (state.value.resultNote ? 1 : 0))
@@ -1174,7 +1181,9 @@ function statNote(k, v) {
     if (n >= 55) return '学术 / 传奇线'
     if (n >= 45) return '直博 / 读博线'
     if (n >= 30) return '保研线'
-    return '科研起步'
+    if (n >= 15) return '有科研经历'
+    if (n > 0) return '刚进实验室'
+    return '还没进实验室'
   }
   if (k === 'money') {
     if (n >= 5000) return '宽裕'
@@ -1587,6 +1596,7 @@ function beginMonth() {
   state.value.absMonth = (Number(state.value.stage) - 1) * MONTHS_PER_TERM + state.value.month
   state.value.monthStartAttrs = { ...state.value.attrs }
   state.value.monthStartMoney = Number(state.value.money) || 0
+  state.value.monthStartResearch = Number(state.value.research) || 0
   state.value.budgetNote = ''
   state.value.monthSettleNotes = []
   state.value.monthSettledFor = null
@@ -3782,6 +3792,17 @@ onBeforeUnmount(() => {
         </span>
         <span class="ml-note">{{ statNote('money', state.money) }}</span>
       </div>
+      <div class="money-line research-line" :title="'科研 0–100：进实验室 / 竞赛 / 论文才会增长；保研 30+，直博 45+，学术之星 55+；考研复试按科研 ×0.22 计分。'">
+        <span class="ml-label">🔬 科研 {{ state.research }}</span>
+        <span class="ml-track">
+          <i :style="{ width: researchRatio + '%' }"></i>
+          <b v-for="t in [30, 45, 55, 85]" :key="t" :style="{ left: t + '%' }" :title="'科研 ' + t + ' 阈值'"></b>
+        </span>
+        <span class="ml-note">
+          {{ statNote('research', state.research) }}
+          <em v-if="monthDiffOf('research')" class="da-diff" :class="monthDiffOf('research') > 0 ? 'up' : 'down'">本月 {{ monthDiffOf('research') > 0 ? '+' : '' }}{{ monthDiffOf('research') }}</em>
+        </span>
+      </div>
       <div v-if="statusBadges.length" class="status-row">
         <span v-for="s in statusBadges" :key="s.label" class="status-badge" :class="s.tone">{{ s.label }}</span>
       </div>
@@ -3971,7 +3992,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="review-attrs">
         <span>💰 生活费 {{ state.money }}</span>
-        <span>🔬 {{ state.research }}</span>
+        <span :title="'科研 0–100：进实验室 / 竞赛 / 论文才会增长；保研 30+，直博 45+，学术之星 55+。'">🔬 科研 {{ state.research }} · {{ statNote('research', state.research) }}</span>
         <span v-for="a in DETAIL_ATTRS" :key="a.k">{{ a.e }} {{ state.attrs[a.k] }}</span>
       </div>
       <div v-if="anxietyWarning" class="review-warning">{{ anxietyWarning }}</div>
@@ -4235,7 +4256,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="review-attrs">
         <span>💰 生活费 {{ state.money }}</span>
-        <span>🔬 科研 {{ state.research }}</span>
+        <span :title="'科研 0–100：进实验室 / 竞赛 / 论文才会增长；保研 30+，直博 45+，学术之星 55+。'">🔬 科研 {{ state.research }} · {{ statNote('research', state.research) }}</span>
         <span v-for="a in DETAIL_ATTRS" :key="a.k">{{ a.e }} {{ state.attrs[a.k] }}</span>
       </div>
       <div class="extend-break-actions">
@@ -4344,7 +4365,7 @@ onBeforeUnmount(() => {
             <div class="guide-block">
               <b>📊 数值怎么用</b>
               <p>七项属性范围都是 0–100，开局约 40–50 并按专业加成；科研 0–100，开局存款 1500。选择后按边际递减结算：正向增益在属性达到 55 / 70 / 85 后分别只按 75% / 50% / 25% 折算（85+ 小数舍去），负面效果不打折。</p>
-              <p>每个月结束时：学业、技能、阅历从 60 起自然回落（60–69 减 1、70+ 减 2）；社交与心态从 55 起回落（55–64 减 1、65–74 减 2、75+ 减 4）；体力在非健身 / 居家月按 60 / 70 两档回落；焦虑 70+ 会侵蚀心态（70+ 心态 -1，80+ 心态 -2）；存款低于 800 焦虑 +3、心态 -1，达到 6000 焦虑 -1，达到 12000 焦虑 -2 并自动产生 100 元人情往来支出。同一事件（含随机事件、快讯、假期事件、时代事件）在同一个存档里默认只出现一次，标了周期性的校园生活事件每学年最多一次；机制事件（四六级、补考、驾照、推免、考研、考公、毕业抽签、社交月聚餐和刮刮乐）由存档状态触发，各自也有防重复条件。</p>
+              <p>每个月结束时：学业、技能、阅历从 60 起自然回落（60–69 减 1、70+ 减 2）；社交与心态从 55 起回落（55–64 减 1、65–74 减 2、75+ 减 4）；体力在非健身 / 居家月按 60 / 70 两档回落；焦虑 70+ 会侵蚀心态（70+ 心态 -1，80+ 心态 -2）；存款低于 800 焦虑 +3、心态 -1，达到 6000 焦虑 -1，达到 12000 焦虑 -2 并自动产生 100 元人情往来支出。同一事件（含随机事件、校园快讯、假期事件、时代事件）在同一个存档里只出现一次；机制事件（四六级、补考、驾照、推免、考研、考公、毕业抽签、社交月聚餐和刮刮乐）由存档状态触发，各自也有防重复条件，聚餐和刮刮乐是社交月的固定联动。</p>
             </div>
             <div v-for="a in DETAIL_ATTR_GUIDE.concat(DETAIL_STAT_GUIDE)" :key="a.k" class="guide-block guide-attr">
               <div class="ga-head">
@@ -4718,6 +4739,10 @@ onBeforeUnmount(() => {
 .ml-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f59e0b, #fbbf24); transition: width 0.3s; }
 .ml-track b { position: absolute; top: 0; width: 1px; height: 100%; background: var(--card); opacity: 0.9; }
 .ml-note { font-size: 9px; color: var(--text-light); white-space: nowrap; }
+.research-line { grid-template-columns: auto minmax(0, 1fr) auto; }
+.research-line .ml-label { color: #0e7490; }
+.research-line .ml-track i { background: linear-gradient(90deg, #0e7490, #22d3ee); }
+.research-line .da-diff { margin-left: 3px; font-style: normal; }
 .review-warning { margin-top: 10px; padding: 9px 11px; border-radius: 9px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 11px; line-height: 1.7; }
 .ac-aftermath { margin-top: 12px; padding: 13px; border-radius: 12px; background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(245, 158, 11, 0.1)), var(--soft-fg); border: 1px solid var(--border); }
 .ac-aftermath b { font-size: 13px; }
