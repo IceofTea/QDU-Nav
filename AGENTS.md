@@ -55,7 +55,7 @@
 6. **更新版本号**：按 `x.y.z`——小更新（bug 修复 / 文案 / 维护性改动）只加 z（如 1.1.1→1.1.2）；功能迭代 / 新功能等大更新加 y 并归零 z（如 1.1.x→1.2.0）。版本号只在 `src/config/site.js` 维护，README 头部版本行同步。
 7. **追加本文件「更新日志」**：写清楚改了什么、为什么、验证结果。
 8. **提交并推送**：commit message 用 `feat:` / `fix:` / `data:` 前缀；push 前先 `git fetch` 处理定时任务的自动提交（需要时 rebase）。
-9. **涉及青大模拟器时**：先读 `docs/adventure-requirements.md` 与 `docs/adventure-optimization.md`，从优化待办池挑 1–3 项作为本轮目标；发布后更新待办状态、迭代记录与需求文档的已知问题。
+9. **涉及青大模拟器时**：先读 `../QDU-Tieba-Miniapps/qdu-adventure/docs/adventure-requirements.md` 与同目录 `adventure-optimization.md`，从优化待办池挑 1–3 项作为本轮目标；发布后更新待办状态、迭代记录与需求文档的已知问题。青大模拟器的提示词 / 需求 / 设计分析归档只保存在贴吧小应用仓库的 `qdu-adventure/docs/`，QDU-Nav 仓库不再上传这些文档。
 
 ## 五、红线
 

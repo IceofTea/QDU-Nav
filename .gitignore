@@ -18,3 +18,9 @@ server/data/community.test.json
 
 # 贴吧 IIFE 构建中间产物（上传产物在 ../QDU-Tieba-Miniapps）
 tieba-dist/
+
+# 青大模拟器提示词 / 需求 / 设计分析归档在贴吧小应用仓库，避免误上传到本仓库
+docs/adventure-prompt-archive.md
+docs/adventure-requirements.md
+docs/adventure-design-principles.md
+docs/adventure-optimization.md
