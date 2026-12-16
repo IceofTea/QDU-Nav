@@ -19,7 +19,7 @@ export const MECHANISM_EVENTS = [
       { t: '四级和六级一起报，这学期拼了', cetPack: ['cet4', 'cet6'], e: { study: 3, body: -2, anxiety: 2 }, note: '你盯着报名页面，把两个级别都勾上了。手心有点出汗。' },
       { t: '只报四级', cetPack: ['cet4'], e: { study: 2 }, note: '你只勾了四级：先把基础证拿下。' },
       { t: '只报六级，冲一次高分', cetPack: ['cet6'], e: { study: 2 }, note: '你翻出四级成绩单，决定向六级发起冲锋。' },
-      { t: '这次不报，先把专业课稳住', e: { study: 1, mind: 1 }, f: 'cet_skip', note: '你关掉报名页面，把时间留给了专业课。' }
+      { t: '这次不报，先把专业课稳住', e: { study: 2, mind: 1, anxiety: 1 }, f: 'cet_skip', note: '你关掉报名页面，把时间留给了专业课。晚上室友在背单词，你戴上耳机，还是听见了「abandon」。' }
     ]
   },
   {
@@ -29,7 +29,7 @@ export const MECHANISM_EVENTS = [
     text: '查分通道今天上午九点开放。你昨晚把准考证号输进了备忘录，早上醒来第一件事就是摸手机。群里已经有人开始报分，有人欢呼，有人沉默，还有人把查询页面截图发出来说「系统是不是算错了」。',
     choices: [
       { t: '深吸一口气，自己点开查分页面', cetReveal: 'calm', e: { study: 1, mind: 2, anxiety: 2 }, note: '你点开页面，加载圈转了半分钟。' },
-      { t: '拉上室友一起看，有人壮胆', cetReveal: 'roommate', e: { social: 2, mind: 1 }, note: '室友把椅子挪过来，两个人凑在一块屏幕前。' },
+      { t: '拉上室友一起看，有人壮胆', cetReveal: 'roommate', e: { social: 2, mind: 1, anxiety: 1 }, note: '室友把椅子挪过来，两个人凑在一块屏幕前。分数出来那一刻，他先喊了一声，你才敢看。' },
       { t: '先给家里打个电话，再慢慢查', cetReveal: 'family', e: { mind: 1, experience: 1, anxiety: 1 }, family: 2, note: '妈妈在电话那头说：「考多少都行，别给自己太大压力。」' }
     ]
   },
@@ -52,7 +52,7 @@ export const MECHANISM_EVENTS = [
     choices: [
       { t: '让家里先垫上，工作后还', licenseStart: 'family', e: { social: 1, experience: 1, anxiety: 1 }, f: 'license_enrolled', note: '爸妈转了 3200 元报名费，说「好好学，别半途而废」。补考费得你自己出。' },
       { t: '用自己的存款报名', licenseStart: 'self', e: { mind: 3, skill: 1, anxiety: -1 }, money: -3200, needMoney: 3200, f: 'license_enrolled', note: '你刷完卡，余额一下少了一截，但心里很确定。补考费得自己想办法。' },
-      { t: '再等等，等工作以后再说', e: { mind: 1, study: 1 }, f: 'license_wait', note: '你把驾校传单折好放进抽屉，想着「下次一定」。' }
+      { t: '再等等，等工作以后再说', e: { mind: 1, study: 1, anxiety: 1 }, f: 'license_wait', note: '你把驾校传单折好放进抽屉，想着「下次一定」。晚上刷到同学晒驾照，你把抽屉又关紧了一点。' }
     ]
   },
   {
@@ -65,7 +65,7 @@ export const MECHANISM_EVENTS = [
       { t: '约 2 科，集中突击', licenseBatch: 2, e: { body: -2, study: 1, skill: 1, anxiety: 2 }, note: '你约了两科，连续几天的训练排得满满当当。' },
       { t: '约 3 科，暑假冲进度', licenseBatch: 3, e: { body: -4, study: 2, skill: 2, anxiety: 3 }, note: '你一口气约了三科，教练都多看了你一眼。' },
       { t: '约 4 科，争取拿证', licenseBatch: 4, e: { body: -6, mind: -1, anxiety: 4, study: 3, skill: 2 }, note: '你决定四科一起约：这个假期要么拿证，要么脱层皮。' },
-      { t: '这个假期先不练，歇一歇', licenseBatch: 0, e: { body: 2, mind: 2 }, f: 'license_delay', note: '你把题库 APP 往后挪了一页，决定先休息。' }
+      { t: '这个假期先不练，歇一歇', licenseBatch: 0, e: { body: 2, mind: 2, anxiety: 1 }, f: 'license_delay', note: '你把题库 APP 往后挪了一页，决定先休息。假期过半，教练在群里问「还来不来」，你回了句「下个假期」。' }
     ]
   },
   {
@@ -75,7 +75,7 @@ export const MECHANISM_EVENTS = [
     text: '学院通知：毕业典礼在体育馆举行，场地座位有限，毕业生按学号抽签入场。班群里立刻热闹起来：有人已经开始求锦鲤，有人说「抽不上就在宿舍看直播，还不用晒太阳」，还有人打听能不能把名额转给爸妈。抽签通道今晚关闭。',
     choices: [
       { t: '实名抽签，等结果', gradDraw: 'join', e: { social: 2, mind: 1, anxiety: 1 }, f: 'grad_draw_join', note: '你把学号填进抽签系统，页面显示：等待公示。' },
-      { t: '不抽了，到时候看直播', gradDraw: 'skip', e: { mind: 2, experience: 1 }, f: 'grad_draw_skip', note: '你决定不凑这个热闹。宿舍的空调、外卖和直播，听起来也很毕业季。' }
+      { t: '不抽了，到时候看直播', gradDraw: 'skip', e: { mind: 2, social: -1 }, f: 'grad_draw_skip', note: '你决定不凑这个热闹。宿舍的空调、外卖和直播，听起来也很毕业季。只是室友抽中后，兴奋地试了一晚上学士服。' }
     ]
   },
   {
@@ -85,11 +85,11 @@ export const MECHANISM_EVENTS = [
     text: '毕业典礼在下周。抽签结果已经公示，班级群里有人欢喜有人叹气。你看着手机里的结果，开始盘算典礼那天怎么安排。',
     choices: [
       { t: '自己穿上学士服，去现场参加典礼', gradFollow: 'attend', e: { mind: 4, social: 2, body: -1 }, note: '你决定亲自去现场。' },
-      { t: '把名额送给爸妈 / 朋友，让他们来看看', gradFollow: 'gift', e: { social: 3, mind: 3 }, note: '你决定把这个名额留给重要的人。' },
+      { t: '把名额送给爸妈 / 朋友，让他们来看看', gradFollow: 'gift', e: { social: 3, mind: 2, experience: -1 }, note: '你决定把这个名额留给重要的人。典礼那天，你在场外帮他们拍照，隔着体育馆的门听里面唱校歌。' },
       { t: '把名额转给同学，收一点感谢费', gradFollow: 'sell', e: { mind: 1, experience: 1, anxiety: 1 }, money: 300, note: '你把名额转了出去。' },
       { t: '找同学求一张多余的票 / 买一张', gradFollow: 'buy', e: { mind: 2, experience: 2, anxiety: 2 }, money: -350, needMoney: 350, note: '你决定想办法进场。' },
       { t: '问问有没有同学能带我进场', gradFollow: 'friend', e: { social: 3, mind: 2, experience: 1, anxiety: 1 }, note: '你决定找朋友碰碰运气。' },
-      { t: '不去现场了，在宿舍看直播', gradFollow: 'live', e: { mind: 2, body: 1 }, note: '你决定在宿舍看直播。' }
+      { t: '不去现场了，在宿舍看直播', gradFollow: 'live', e: { mind: 2, body: 1, social: -1 }, note: '你决定在宿舍看直播。镜头扫过观众席时，你在屏幕里找熟悉的脸，没找到自己。' }
     ]
   },
   {
@@ -99,7 +99,7 @@ export const MECHANISM_EVENTS = [
     text: '研招网今天出分。你昨晚没怎么睡好，手机屏幕亮了又暗。群里的消息已经从「几点出」变成了「出了出了」，有人在晒分，有人在问调剂。分数线还要过一阵才公布，但你自己心里大概有数。',
     choices: [
       { t: '一个人关上门，自己查', kaoyanReveal: 'calm', e: { study: 1, mind: 2, anxiety: 2 }, note: '你关上门，深呼吸，输入了准考证号。' },
-      { t: '拉上室友一起查，有人壮胆', kaoyanReveal: 'roommate', e: { social: 2, mind: 1 }, note: '室友搬了个凳子坐过来，比你还紧张。' },
+      { t: '拉上室友一起查，有人壮胆', kaoyanReveal: 'roommate', e: { social: 2, mind: 1, anxiety: 1 }, note: '室友搬了个凳子坐过来，比你还紧张。页面加载出来时，他先看见了总分，倒吸一口气。' },
       { t: '先给家里打电话，再一起查', kaoyanReveal: 'family', e: { mind: 1, experience: 1, anxiety: 1 }, family: 3, note: '你拨通了家里的电话，听见妈妈在那头说：「不管多少，先吃饭。」' }
     ]
   },
@@ -144,7 +144,7 @@ export const MECHANISM_EVENTS = [
     choices: [
       { t: '临时转考研，拼这最后两个月', baoyanFallback: 'kaoyan', e: { study: 2, mind: -2, anxiety: 3 }, note: '你买了政治和英语真题，把倒计时贴在了床头。' },
       { t: '转秋招，简历还来得及改', baoyanFallback: 'job', e: { skill: 2, social: 1, mind: 1, study: -2 }, note: '你把简历里的绩点往前挪了一行，开始海投。' },
-      { t: '不折腾了，先准备毕业', baoyanFallback: 'ordinary', e: { mind: 2, experience: 1 }, note: '你接受了这个结果，把重心放回了课程和毕业设计。' }
+      { t: '不折腾了，先准备毕业', baoyanFallback: 'ordinary', e: { mind: 2, experience: 1, anxiety: 1 }, note: '你接受了这个结果，把重心放回了课程和毕业设计。只是半夜醒来，还是会想起「差 0.3 分」那行字。' }
     ]
   },
   {

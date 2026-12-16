@@ -1609,11 +1609,11 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
       {
         "t": "只挂名，不太管事",
         "e": {
-          "social": 1,
-          "mind": 1
+          "social": -1,
+          "mind": 2
         },
         "f": "tieba_idle",
-        "note": "你偶尔上线看看，更多时候还是忙自己的事。"
+        "note": "你偶尔上线看看，更多时候还是忙自己的事。吧务群里有人 @ 你：「广告又刷屏了，管管？」你回了句「在忙」。"
       }
     ]
   },

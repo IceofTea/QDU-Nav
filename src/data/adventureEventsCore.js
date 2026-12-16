@@ -468,7 +468,7 @@ export const DETAIL_RANDOM_EVENTS = [
     text: '四年攒下的东西比想象中多：旧教材、电风扇、没拆封的考研资料、一箱不知道什么时候买的泡面。楼下收废品的阿姨已经等了很久。',
     choices: [
       { t: '把还能用的送给学弟学妹', e: { social: 2, mind: 2, body: -1 }, f: 'give_away', note: '学弟抱着台灯连说谢谢，你忽然有点舍不得这间宿舍。' },
-      { t: '卖给收废品的，轻装离校', e: { mind: 2 }, money: 120, f: 'sell_books', note: '一摞书换了 120 元，你拿着钱请室友喝了最后一杯奶茶。' },
+      { t: '卖给收废品的，轻装离校', e: { mind: 2, experience: -1 }, money: 120, f: 'sell_books', note: '一摞书换了 120 元，你拿着钱请室友喝了最后一杯奶茶。看着收废品的三轮车走远，你忽然想起某本教材扉页上写过的名字。' },
       { t: '全部打包寄回家', e: { body: -3, mind: 2, anxiety: -1 }, money: -80, f: 'ship_home', note: '快递站排了很长的队，你把四年的东西一件件寄走。' }
     ]
   },

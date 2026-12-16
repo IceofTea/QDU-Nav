@@ -19,7 +19,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_zaocao', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'study'],
     title: '教室的最后一排',
     text: '高数课，前三排空着，最后一排挤得满满当当。老师推了推眼镜：「后面那一排同学，是不是觉得离知识太远了？」',
-    choices: [{ t: '默默把椅子往前挪了一排', e: { study: 2, mind: 1 }, f: 'flm_seat_front', note: '往前挪了一排之后，你发现黑板上的字居然变清楚了。' }]
+    choices: [{ t: '默默把椅子往前挪了一排', e: { study: 2, mind: 1, anxiety: 1 }, f: 'flm_seat_front', note: '往前挪了一排之后，黑板上的字变清楚了，但老师每次抬头，你都下意识低头。' }]
   },
   {
     id: 'flm_xunkao', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'study', 'life'],
@@ -37,19 +37,19 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_dorm_check', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'dorm', 'life'],
     title: '宿管查寝',
     text: '晚上十点，走廊里传来宿管阿姨的钥匙串声。室友一个激灵从上铺弹起来，把桌上的充电器和插排飞快地塞进了柜子。',
-    choices: [{ t: '「这次是查卫生，不是查电器。」', e: { mind: 2, body: 1 }, f: 'flm_dorm_check', note: '阿姨扫了一眼地，说了句「还行」，转身去了隔壁。' }]
+    choices: [{ t: '「这次是查卫生，不是查电器。」', e: { mind: 2, body: 1, anxiety: 1 }, f: 'flm_dorm_check', note: '阿姨扫了一眼地，说了句「还行」，转身去了隔壁。门关上后，你们才发现插排还热着。' }]
   },
   {
     id: 'flm_kuaidi', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'money'],
     title: '快递站的短信',
     text: '手机弹出短信：「您的包裹已到青岛大学驿站点，请尽快领取。」你看着取件码后面那一长串数字，开始回忆自己到底买了什么。',
-    choices: [{ t: '「大概是那个说好只买一件的东西。」', e: { mind: 2, experience: 1 }, f: 'flm_parcel', note: '取回来发现是两周前凑单买的一包衣架。你决定下次一定理性消费。' }]
+    choices: [{ t: '「大概是那个说好只买一件的东西。」', e: { mind: 2, experience: 1, body: -1 }, f: 'flm_parcel', note: '取回来发现是两周前凑单买的一包衣架。你抱着箱子爬回六楼，决定下次一定理性消费。' }]
   },
   {
     id: 'flm_duck', stage: [1, 2, 3, 4], weight: 5, flavor: true, tags: ['flavor', 'life', 'fun'],
     title: '剑湖鸭子上岸了',
     text: '剑湖的几只鸭子排成一队上岸，大摇大摆地穿过小路，路过的学生齐刷刷让出一条道。有人小声说：「这几只比我还有松弛感。」',
-    choices: [{ t: '拍张照，配文「今日校园巡逻队」', e: { mind: 2, social: 1 }, f: 'flm_duck', note: '照片发到群里，收获十二个赞和一个「又是它们」。' }]
+    choices: [{ t: '拍张照，配文「今日校园巡逻队」', e: { mind: 2, social: 1, study: -1 }, f: 'flm_duck', note: '照片发到群里，收获十二个赞和一个「又是它们」。你拍完才发现，离上课只剩五分钟。' }]
   },
   {
     id: 'flm_wind2', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'body'],
@@ -61,7 +61,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_run_app', stage: [2, 3, 4, 5, 6, 7, 8], weight: 5, flavor: true, tags: ['flavor', 'body', 'study'],
     title: '校园跑的配速',
     text: '操场上一半人在刷校园跑。有人慢悠悠地走，有人骑着自行车，还有人一边跑一边举着手机拍晚霞。App 在口袋里宣布：「已跑步 1.2 公里。」',
-    choices: [{ t: '「至少今天没有白吃那碗面。」', e: { body: 2, mind: 2 }, f: 'flm_run', note: '你跑完两圈，在操场边站了一会儿，晚风正好。' }]
+    choices: [{ t: '「至少今天没有白吃那碗面。」', e: { body: 2, mind: 2, study: -1 }, f: 'flm_run', note: '你跑完两圈，在操场边站了一会儿，晚风正好。回宿舍翻开单词书时，已经十一点了。' }]
   },
   {
     id: 'flm_library_close', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'study', 'life'],
@@ -73,7 +73,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_group_msg', stage: S, weight: 5, flavor: true, tags: ['flavor', 'social', 'life'],
     title: '班级群的通知',
     text: '班委在群里连发三条通知，最后补了一句「收到请回复」。两分钟内群里排起了长队，三十多条「收到」里夹着一条「收到（迟到了吗）」。',
-    choices: [{ t: '「收到。」', e: { mind: 1, social: 1 }, f: 'flm_group_recv', note: '你打完「收到」两个字，顺手把群设成了免打扰。' }]
+    choices: [{ t: '「收到。」', e: { mind: 1, social: 1, study: -1 }, f: 'flm_group_recv', note: '你打完「收到」两个字，顺手把群设成了免打扰，又刷了十分钟才放下手机。' }]
   },
   {
     id: 'flm_milk_tea', stage: S, weight: 5, flavor: true, tags: ['flavor', 'food', 'money'],
@@ -85,25 +85,25 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_shower', stage: [1, 2, 3, 4], weight: 5, flavor: true, tags: ['flavor', 'life', 'dorm'],
     title: '澡堂的热水',
     text: '晚上九点，澡堂门口挂出牌子：「热水供应不足，预计恢复时间未定。」队伍里有人叹气，有人开始计算「今天还要不要洗」。',
-    choices: [{ t: '「冷水洗手，也算讲卫生。」', e: { mind: 2, body: 1 }, f: 'flm_shower', note: '你洗了个很快的澡，回宿舍路上风一吹，还挺清爽。' }]
+    choices: [{ t: '「冷水洗手，也算讲卫生。」', e: { mind: 2, body: -1 }, f: 'flm_shower', note: '你洗了个很快的冷水澡，回宿舍路上风一吹，第二天喉咙有点痒。' }]
   },
   {
     id: 'flm_exam_room', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'study', 'life'],
     title: '考场门口的座位表',
     text: '考场座位表贴出来了，大家围着找自己的名字。有人喊：「我在第一排！」有人笑：「我在最后的角落，风水宝座。」',
-    choices: [{ t: '找到自己的名字，拍了张三连', e: { experience: 1, mind: 1 }, f: 'flm_exam_seat', note: '你拍了 JPG、PNG 和截图各一份，生怕自己忘记。' }]
+    choices: [{ t: '找到自己的名字，拍了张三连', e: { experience: 1, mind: 1, anxiety: 1 }, f: 'flm_exam_seat', note: '你拍了 JPG、PNG 和截图各一份，生怕自己忘记。回到座位才想起来，这门课还有两章没看。' }]
   },
   {
     id: 'flm_friend_call', stage: S, weight: 5, flavor: true, tags: ['flavor', 'social', 'life'],
     title: '老朋友突然来电',
     text: '晚上，高中时最要好的同学打来电话。他在另一座城市读大学，开口第一句是：「你猜我今天食堂吃了啥？」你们聊了四十分钟，从食堂聊到专业，从专业聊到高中。',
-    choices: [{ t: '「等放假了，一起回趟母校。」', e: { social: 3, mind: 3 }, f: 'flm_old_friend', note: '挂了电话，你翻出高中毕业照，看了很久。' }]
+    choices: [{ t: '「等放假了，一起回趟母校。」', e: { social: 3, mind: 3, study: -1 }, f: 'flm_old_friend', note: '挂了电话，你翻出高中毕业照，看了很久。抬头时已经过了熄灯时间，明天的早八有点悬。' }]
   },
   {
     id: 'flm_free_meal', stage: S, weight: 5, flavor: true, tags: ['flavor', 'food', 'social'],
     title: '食堂抽奖',
     text: '食堂门口摆了个抽奖箱，消费满 20 可以抽一次。你摸出一张纸条，上面写着：「免费卤蛋一枚。」阿姨笑着说：「恭喜，今天运气不错。」',
-    choices: [{ t: '「谢谢阿姨，明天还来。」', e: { mind: 3, social: 1 }, f: 'flm_egg', note: '那颗卤蛋你吃得很慢，觉得占了天大的便宜。' }]
+    choices: [{ t: '「谢谢阿姨，明天还来。」', e: { mind: 3, social: 1 }, money: -20, f: 'flm_egg', note: '那颗卤蛋你吃得很慢，觉得占了天大的便宜。只是为了凑满 20 元抽奖，你多点的那道菜还剩一半。' }]
   },
   {
     id: 'flm_rain_umbrella', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'social'],
@@ -121,13 +121,13 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_sunset', stage: S, weight: 4, flavor: true, tags: ['flavor', 'mind', 'tourism'],
     title: '教学楼的晚霞',
     text: '傍晚六点半，你从教室窗户看见天边烧成了一片橘红。整栋楼的学生都在走廊上举着手机，像一场没有约定的集体仪式。',
-    choices: [{ t: '放下书，出来看了五分钟', e: { mind: 3, body: 1 }, f: 'flm_sunset', note: '那五分钟你什么都没想，只觉得今天还不错。' }]
+    choices: [{ t: '放下书，出来看了五分钟', e: { mind: 3, body: 1, study: -1 }, f: 'flm_sunset', note: '那五分钟你什么都没想，只觉得今天还不错。回到座位时，那道题还是不会。' }]
   },
   {
     id: 'flm_rep_meeting', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'social', 'life'],
     title: '班会上的自由发言',
     text: '班会最后，辅导员说：「大家有什么意见和建议，可以提。」教室安静了十秒。终于有人举手：「能不能在宿舍楼下多装几个外卖架？」全班的头同时抬了起来。',
-    choices: [{ t: '「这个我也想问很久了。」', e: { social: 2, mind: 1 }, f: 'flm_rep_meeting', note: '辅导员认真记在了本子上，说会向学校反映。' }]
+    choices: [{ t: '「这个我也想问很久了。」', e: { social: 2, mind: 1, anxiety: 1 }, f: 'flm_rep_meeting', note: '辅导员认真记在了本子上，说会向学校反映。你坐下后有点后悔，怕他记住你的名字。' }]
   },
   {
     id: 'flm_print_shop', stage: S8, weight: 5, flavor: true, tags: ['flavor', 'study', 'money'],
@@ -145,7 +145,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_scholarship_post', stage: S8, weight: 4, flavor: true, tags: ['flavor', 'study', 'money'],
     title: '公示栏',
     text: '公告栏里贴出了上学期的评优名单。你从上往下扫了一遍，认识的人还真不少。旁边两个同学在小声讨论「平时分到底怎么算的」。',
-    choices: [{ t: '拍下来，回去研究一下规则', e: { study: 2, experience: 1 }, f: 'flm_post_list', note: '你发现很多加分项自己都不知道，决定下学期留意一下。' }]
+    choices: [{ t: '拍下来，回去研究一下规则', e: { study: 2, experience: 1, anxiety: 1 }, f: 'flm_post_list', note: '你发现很多加分项自己都不知道，决定下学期留意一下。也记住了自己离奖学金差的那 0.3 分。' }]
   },
   {
     id: 'flm_winter_bike', stage: S8, weight: 4, flavor: true, tags: ['flavor', 'life', 'body'],
@@ -163,13 +163,13 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_lost_wallet', stage: S, weight: 4, flavor: true, tags: ['flavor', 'life', 'social'],
     title: '校园卡去哪了',
     text: '你准备去食堂，摸了半天口袋，校园卡不见了。你把书桌翻了个底朝天，最后在洗衣机旁边找到了它——已经跟着衣服洗了一轮。',
-    choices: [{ t: '「还好，卡还能刷。」', e: { mind: 2, experience: 1 }, f: 'flm_lost_card', note: '你拿着有点弯的卡去买饭，阿姨看了一眼，说：「下次洗衣服记得掏兜。」' }]
+    choices: [{ t: '「还好，卡还能刷。」', e: { mind: 2, experience: 1, anxiety: 1 }, f: 'flm_lost_card', note: '你拿着有点弯的卡去买饭，阿姨看了一眼，说：「下次洗衣服记得掏兜。」你一路都在想，要是卡被刷爆了怎么办。' }]
   },
   {
     id: 'flm_teacher_joke', stage: S, weight: 4, flavor: true, tags: ['flavor', 'study', 'life'],
     title: '老师的冷笑话',
     text: '课堂上老师讲到一个很复杂的公式，顿了顿说：「这个大家不用记，考试也不考。」全班瞬间松了口气。老师接着说：「但它是后面一整章的基础。」',
-    choices: [{ t: '默默把笔记翻回来', e: { study: 2, mind: 1 }, f: 'flm_teacher_joke', note: '你把那一行重新抄了一遍，觉得自己又被套路了一次。' }]
+    choices: [{ t: '默默把笔记翻回来', e: { study: 2, mind: 1, anxiety: 1 }, f: 'flm_teacher_joke', note: '你把那一行重新抄了一遍，觉得自己又被套路了一次。下节课提问，你默默把头低了下去。' }]
   },
   {
     id: 'flm_postgraduate_room', stage: [3, 4, 5, 6, 7, 8], weight: 5, flavor: true, tags: ['flavor', 'study', 'life'],
@@ -199,7 +199,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_moon', stage: S, weight: 4, flavor: true, tags: ['flavor', 'life', 'mind'],
     title: '操场看月亮',
     text: '晚上从图书馆出来，有人在操场上喊：「快看月亮！」你抬头，月亮又大又圆，旁边几片云的边缘被照得发亮，操场上的人慢了下来。',
-    choices: [{ t: '在草坪上坐了一会儿', e: { mind: 3, body: 1 }, f: 'flm_moon', note: '你坐了一会儿，没看手机，只是看着月亮慢慢移动。' }]
+    choices: [{ t: '在草坪上坐了一会儿', e: { mind: 3, body: 1, study: -1 }, f: 'flm_moon', note: '你坐了一会儿，没看手机，只是看着月亮慢慢移动。回宿舍的路上才想起，论文还没改。' }]
   },
   {
     id: 'flm_hotwater', stage: S, weight: 5, flavor: true, tags: ['flavor', 'dorm', 'life'],

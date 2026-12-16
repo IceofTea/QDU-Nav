@@ -125,7 +125,7 @@ export const DETAIL_FLAVOR_EVENTS = [
       { t: '买台平板，看网课做笔记', e: { study: 5, mind: 2, anxiety: 2 }, needMoney: 2499, money: -2499, f: 'shop_618_tablet', note: '你终于不用在手机上戳来戳去地看课件了。期末复习时，这块屏幕帮了大忙，也让你更想把它用回本。' },
       { t: '囤日用品，凑满减', e: { mind: 2, experience: 1 }, money: -180, f: 'shop_618_need', note: '纸巾、洗衣液、牙膏堆了半柜子。你算了一下，确实比平时便宜，但也确实占地方。' },
       { t: '买双球鞋，奖励一下自己', e: { social: 2, mind: 2, anxiety: 2 }, needMoney: 599, money: -599, f: 'shop_618_shoes', note: '新鞋上脚的第一天，你绕操场走了两圈。月底看账单时，快乐少了一半。' },
-      { t: '关掉购物车，什么都不买', e: { mind: 2, anxiety: -1 }, f: 'shop_618_skip', note: '你把想买的东西记在备忘录里，打算等真正需要时再说。购物车清空的那一刻，居然有点轻松。' }
+      { t: '关掉购物车，什么都不买', e: { mind: 2, anxiety: -1, social: -1 }, f: 'shop_618_skip', note: '你把想买的东西记在备忘录里，打算等真正需要时再说。购物车清空的那一刻，居然有点轻松。室友在群里喊「还差一个人凑单」，你回了句「你们买吧」。' }
     ]
   },
   {
@@ -173,7 +173,7 @@ export const DETAIL_FLAVOR_EVENTS = [
     choices: [
       { t: '找平台客服，申请退款', e: { mind: -2, anxiety: 2 }, money: 15, takeoutVigilance: 1, f: 'takeout_report', note: '客服让你上传照片、联系骑手、等 24 小时。最后退了一半的钱。你把外卖架拍了张照，决定以后一下楼就盯着。' },
       { t: '认栽，重新点一份', e: { mind: -3, body: -1, experience: 1 }, money: -22, takeoutVigilance: 2, f: 'takeout_accept', note: '你又点了一份，这次备注「请放最里面，谢谢」。等饭的时候，你把外卖架的位置、时间、包装都记了一遍。' },
-      { t: '不点了，去食堂吃', e: { mind: 2, body: 2 }, takeoutVigilance: 2, f: 'takeout_canteen', note: '你端着餐盘坐在食堂，觉得热饭也挺好。省下的钱不多，但那种「被人顺手牵羊」的憋屈，慢慢散了。' }
+      { t: '不点了，去食堂吃', e: { mind: 2, body: 2 }, money: -12, takeoutVigilance: 2, f: 'takeout_canteen', note: '你端着餐盘坐在食堂，觉得热饭也挺好。这顿花了 12 元，比再点一份外卖便宜，但那种「被人顺手牵羊」的憋屈，还是过了两天才散。' }
     ]
   },
   {
@@ -191,7 +191,7 @@ export const DETAIL_FLAVOR_EVENTS = [
     title: '澡堂排队',
     text: '晚上九点，澡堂门口的队伍拐了两个弯。有人穿着拖鞋刷手机，有人抱着脸盆发呆，还有人刚洗完出来，头发滴着水，像刚从海里捞上来。',
     choices: [
-      { t: '「青岛的澡堂，比栈桥人还多。」', e: { mind: 1, body: 1 }, f: 'bath_queue', note: '你排了四十分钟，洗了十五分钟。回宿舍的路上，风一吹，觉得这四十分钟也值了。' }
+      { t: '「青岛的澡堂，比栈桥人还多。」', e: { mind: 1, body: 1, study: -1 }, f: 'bath_queue', note: '你排了四十分钟，洗了十五分钟。回宿舍时自习室已经关门了，但热水冲掉了一身疲惫。' }
     ]
   },
   {
@@ -218,7 +218,7 @@ export const DETAIL_FLAVOR_EVENTS = [
     title: '图书馆的座位',
     text: '你在图书馆转了三层，终于看到一个空位。走近才发现，桌上放着一本《考研数学》，旁边贴着一张便利贴：「此座已占，人去吃饭，勿动。」你看了看时间，下午两点。',
     choices: [
-      { t: '「这饭吃得够久的。」', e: { study: 1, mind: 1 }, f: 'library_seat', note: '你去隔壁阅览室找了个位置。半小时后，那个座位的主人回来了，手里拎着奶茶和炸鸡。' }
+      { t: '「这饭吃得够久的。」', e: { study: 1, mind: 1, body: -1 }, f: 'library_seat', note: '你转了三层楼，最后在隔壁阅览室找到位置。半小时后，那个座位的主人回来了，手里拎着奶茶和炸鸡。' }
     ]
   },
   {
@@ -272,7 +272,7 @@ export const PARTNER_EVENT = {
     },
     {
       t: '把这一幕写进备忘录',
-      e: { mind: 2, experience: 2 },
+      e: { mind: 2, experience: 1, social: -1 },
       f: 'partner_diary',
       note: '你回到宿舍，打开备忘录，写了一句：「今天在食堂门口看见一个人，没敢要微信。」写完看了半天，又补了一句：「但今天天气不错。」'
     }

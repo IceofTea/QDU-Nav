@@ -541,7 +541,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '认真在一起，把以后也一起算进去', e: { mind: 3, anxiety: 1, social: 1 }, romance: 2, f: 'romance_confirm', note: '你说得很慢，对方听得很认真。回宿舍的路上，你们第一次牵了手，谁都没提毕业。' },
       { t: '先各自忙毕业，以后再说', e: { study: 2, mind: -1, social: -1 }, romance: -1, f: 'romance_wait', note: '你说「等忙完这阵再说」。对方说「好」，然后低头把碗里的汤喝完了。' },
-      { t: '顺其自然，不急着定义', e: { mind: 2, anxiety: -1 }, romance: 1, f: 'romance_flow', note: '你们没有给关系起名字。之后还是一起吃饭、一起自习，只是偶尔会在对方看手机时安静下来。' }
+      { t: '顺其自然，不急着定义', e: { mind: 2, anxiety: -1, social: -1 }, romance: 1, f: 'romance_flow', note: '你们没有给关系起名字。之后还是一起吃饭、一起自习，只是偶尔会在对方看手机时安静下来。' }
     ]
   },
   {
@@ -633,7 +633,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '报喜不报忧，说一切都好', e: { mind: 2, social: 2, anxiety: -1 }, money: -45, f: 'family_white', note: '挂了电话，你在阳台站了一会儿，没把最近的压力说出口。' },
       { t: '如实说说最近的忙和累', e: { mind: 2, anxiety: -3, social: 2 }, money: -60, f: 'family_honest', note: '妈妈沉默了几秒，说「别硬撑，实在不行就回家」。' },
-      { t: '顺便说生活费有点紧', e: { mind: 2 }, money: 500, f: 'family_money', note: '第二天卡里多了 500 元，备注只有两个字：「吃饭」。' }
+      { t: '顺便说生活费有点紧', e: { mind: 2, anxiety: 1 }, money: 500, f: 'family_money', note: '第二天卡里多了 500 元，备注只有两个字：「吃饭」。你盯着那两个字看了很久，把下个月的开支重新算了一遍。' }
     ]
   },
   {
@@ -814,7 +814,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '提交材料，把驾照换成学分', e: { experience: 4, mind: 2, research: 2, study: -1 }, f: 'license_credit', note: '材料审核通过，你的创新学分栏里多了一行。' },
       { t: '帮同学一起整理材料', e: { social: 2, experience: 3, mind: -1 }, f: 'license_credit_help', note: '你拉了个小群，把流程写成文档，帮三个人交上了材料。' },
-      { t: '觉得麻烦，先不申报', e: { mind: 1, anxiety: -1 }, f: 'license_credit_skip', note: '你把通知划走，想着「以后再说」，然后又忙起了毕业论文。' }
+      { t: '觉得麻烦，先不申报', e: { mind: 1, anxiety: -1, experience: -1 }, f: 'license_credit_skip', note: '你把通知划走，想着「以后再说」，然后又忙起了毕业论文。答辩前整理材料时，你才发现创新学分那一栏还空着。' }
     ]
   },
   {
@@ -865,7 +865,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     text: '辅导员在群里发通知：新一批入党积极分子开始报名。要写申请书、上党课、参加志愿服务，还要成绩达标。室友说：「早点交，后面名额紧。」',
     choices: [
       { t: '认真写申请书，按流程走', e: { study: 2, social: 2 }, money: -45, f: 'party_apply', note: '你上了第一堂党课，笔记写得很工整。' },
-      { t: '先观望，等下次再说', e: { mind: 2, anxiety: -1 }, f: 'party_wait', note: '你把通知收藏了，决定先把这学期过完。' },
+      { t: '先观望，等下次再说', e: { mind: 2, anxiety: -1, experience: -1 }, f: 'party_wait', note: '你把通知收藏了，决定先把这学期过完。下学期再看到报名通知时，名额已经少了一半。' },
       { t: '帮同学改申请书，一起交', e: { social: 2, skill: 2 }, money: -45, f: 'party_help', note: '你帮三个人改了格式，大家请你喝了奶茶。' }
     ]
   },
@@ -1072,7 +1072,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '买张月卡，把坡交给电动车', e: { body: 3, mind: 2, anxiety: -1 }, money: -20, f: 'scooter_month', note: '你买了月卡，早八终于能多睡十分钟，代价是月底少了 20 元。' },
       { t: '需要时单次骑，不办卡', e: { body: 1, experience: 1 }, money: -3, f: 'scooter_single', note: '你只在快迟到时扫一辆，平时还是走路。' },
-      { t: '不骑了，走路当锻炼', e: { body: 3, mind: 1 }, money: 0, f: 'scooter_walk', note: '你把月卡的钱省下来，每天爬坡，体测成绩反而好看了。' }
+      { t: '不骑了，走路当锻炼', e: { body: 3, mind: 1, study: -1 }, money: 0, f: 'scooter_walk', note: '你把月卡的钱省下来，每天爬坡，体测成绩反而好看了。代价是早八要提前二十分钟出门，迟到两次之后，你学会了把闹钟往前拨。' }
     ]
   },
   {
@@ -1082,7 +1082,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     choices: [
       { t: '认真整理证书和志愿记录', e: { study: 2, mind: -1 }, comp: 3, f: 'comp_review_full', note: '你把证书按时间排好，班委说你的材料最省心，综测也拿满了。' },
       { t: '帮班委核对同学的材料', e: { social: 2, body: -2 }, comp: 2, f: 'comp_review_help', note: '你核对到晚上十点，发现有人把同一张奖状填了两次。' },
-      { t: '随便填填，成绩才是硬道理', e: { study: 1, mind: 1 }, comp: 0, f: 'comp_review_min', note: '你只填了学业分，活动栏空着。省下的时间看了会儿书，但综测分也飞了。' }
+      { t: '随便填填，成绩才是硬道理', e: { study: 1, mind: 1, anxiety: 1 }, comp: 0, f: 'comp_review_min', note: '你只填了学业分，活动栏空着。省下的时间看了会儿书，但综测排名公示那天，你发现自己掉出了奖学金圈。' }
     ]
   },
   {

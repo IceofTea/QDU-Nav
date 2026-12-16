@@ -9,7 +9,8 @@
  * 4. 大额扣款是否有存款保护
  * 5. 选项支配关系
  * 6. 事件影响力过弱
- * 7. 56 个结局是否都有 AI 总结
+ * 7. 57 个结局是否都有 AI 总结
+ * 8. 两项以上收益且无任何代价的「白给」选项（机制层旅游 / 车费 / 报名费 / 练车除外）
  */
 import { build } from 'esbuild'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -129,11 +130,15 @@ for (const e of endingsMod.DETAIL_ENDINGS) {
   if (text.length > 220) add('warn', `AI 总结过长：${e.id} ${text.length} 字`)
 }
 
-// 8. 全加选项：三项以上属性只涨不跌，选择就失去取舍
+// 8. 多属性只涨不跌：两项及以上收益且没有任何代价，选择就失去取舍
+//    travelPicker（旅游门票 + 体力）、homeTrip（往返车费）、cetPack（报名费）、
+//    licenseBatch > 0（练车消耗）属于机制层的确定代价，数据层不重复计。
 const BEN = ['study', 'social', 'body', 'mind', 'skill', 'experience']
 for (const { e, c } of choices) {
   if (isErrorPath(c) || c.badEnd) continue
   if (c.research || c.comp || c.vol) continue
+  if (c.travelPicker || c.homeTrip || c.cetPack) continue
+  if (Number(c.licenseBatch) > 0) continue
   let benefit = 0
   let cost = 0
   for (const k of BEN) {
@@ -147,7 +152,7 @@ for (const { e, c } of choices) {
   const money = Number(c.money || 0)
   if (money < 0) cost += 1
   else if (money > 0) benefit += 1
-  if (benefit >= 3 && cost === 0) add('warn', `全加选项：${e.id}「${c.t}」${JSON.stringify(c.e)}${money ? ' money=' + money : ''}`)
+  if (benefit >= 2 && cost === 0) add('warn', `多属性只涨不跌：${e.id}「${c.t}」${JSON.stringify(c.e)}${money ? ' money=' + money : ''}`)
 }
 
 const total = issues.critical.length + issues.warn.length
