@@ -1081,7 +1081,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "去医院药房 / 药检所",
         "e": {
           "social": 4,
-          "study": 3
+          "study": 3,
+          "body": -1
         },
         "interview": true,
         "f": "pharm_hospital",

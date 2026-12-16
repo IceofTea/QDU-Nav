@@ -154,8 +154,8 @@ export const MECHANISM_EVENTS = [
     text: '省考笔试在三月。青岛的岗位竞争比高得吓人，老家的岗位则安稳很多。父母说「回来考个编制挺好」，朋友说「青岛多好啊，周末还能看海」。你看着报名系统里还没提交的确认键，得选一个。',
     choices: [
       { t: '报青岛的岗位，冲一把', civilMode: 'qingdao', e: { study: 2, anxiety: 2 }, f: 'civil_qingdao_apply', note: '你报了青岛的岗位，行测和申论堆满了桌面。' },
-      { t: '报老家的岗位，稳一点', civilMode: 'home', e: { study: 1, mind: 2 }, f: 'civil_home_apply', note: '你选了老家的岗位，父母在电话里高兴了很久。' },
-      { t: '不考了，去企业', civilMode: 'skip', e: { skill: 2, social: 1 }, f: 'civil_skip', note: '你把考公资料收起来，重新改了简历。' }
+      { t: '报老家的岗位，稳一点', civilMode: 'home', e: { study: 1, mind: 2, social: -1 }, f: 'civil_home_apply', note: '你选了老家的岗位，父母在电话里高兴了很久。' },
+      { t: '不考了，去企业', civilMode: 'skip', e: { skill: 2, social: 1, anxiety: 1 }, f: 'civil_skip', note: '你把考公资料收起来，重新改了简历。' }
     ]
   }
 ]
