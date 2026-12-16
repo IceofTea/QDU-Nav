@@ -209,6 +209,10 @@ export function eventEligible(e, state) {
     if (e.season === 'winter' && !winter) return false
     if (e.season === 'summer' && !summer) return false
   }
+  // 居家事件只在居家学期或寒暑假出现，不能漂到在校月份。
+  const curMonth = Number(state.month) || 1
+  const onVacation = curMonth >= 5
+  if ((e.home || (e.tags || []).includes('home')) && !isHomeTerm(state) && !onVacation) return false
   const req = e.req || {}
   const flags = state.flags || []
   if (req.term === 'fall' && Number(state.stage) % 2 === 0) return false
@@ -270,6 +274,9 @@ export function eventEligible(e, state) {
   if (req.licensePassed && !state.license?.passed) return false
   if (req.licenseEnrolled && !flags.includes('license_enrolled')) return false
   if (req.licenseStep != null && Number(state.license?.step || 0) < req.licenseStep) return false
+  if (req.romanceMin != null && Number(state.romance?.level || 0) < req.romanceMin) return false
+  if (req.romanceMet && !state.romance?.met) return false
+  if (req.notRomanceMet && state.romance?.met) return false
   if (req.min) {
     for (const k of Object.keys(req.min)) {
       if (Number(state.attrs?.[k] || 0) < req.min[k]) return false
@@ -640,6 +647,11 @@ export function drawVacationEvents(state) {
     entries.push(e)
   }
   const stage = Number(state.stage) || 1
+  // 寒假先有「提前十五天抢票」，再有「年夜饭 / 走亲戚」，顺序由 order 固定。
+  if (stage % 2 === 1) {
+    add(BY_ID['vac_winter_home'])
+    add(BY_ID['vac_new_year'])
+  }
   // 假期也有固定事件：2022 级补军训钉在 2023 年 7 月（stage 2 · 暑假）。
   const special = MONTH_SPECIAL_FIXED[stage + '-5'] || []
   for (const id of special) add(BY_ID[id])
@@ -662,11 +674,17 @@ export function drawVacationEvents(state) {
     !e.tags.includes('license') &&
     eventEligible(e, state)
   )
-  const want = entries.length >= 2 ? 2 : 3
+  const want = entries.length >= 2 ? 1 : 2
   const picked = pickRandomEvents(pool, state, want)
   for (const e of picked) add(e)
-  // 快讯
-  const flavor = drawFlavorEvent(state, Array.from(ids))
+  // 快讯：假期只抽假期 / 居家类，不能让「食堂阿姨多打一勺」漂到寒假。
+  const vacationFlavorPool = DETAIL_FLAVOR_POOL.filter((e) =>
+    (e.tags || []).includes('vacation') ||
+    (e.tags || []).includes('home') ||
+    e.season === 'winter' ||
+    e.season === 'summer'
+  )
+  const flavor = drawFlavorEvent(state, Array.from(ids), vacationFlavorPool)
   if (flavor) entries.push(flavor)
   return sortQueue(entries).map((e) => e.id)
 }

@@ -88,7 +88,7 @@ export const MECHANISM_EVENTS = [
       { t: '把名额送给爸妈 / 朋友，让他们来看看', gradFollow: 'gift', e: { social: 3, mind: 3 }, note: '你决定把这个名额留给重要的人。' },
       { t: '把名额转给同学，收一点感谢费', gradFollow: 'sell', e: { mind: 1, experience: 1, anxiety: 1 }, money: 300, note: '你把名额转了出去。' },
       { t: '找同学求一张多余的票 / 买一张', gradFollow: 'buy', e: { mind: 2, experience: 2, anxiety: 2 }, money: -350, needMoney: 350, note: '你决定想办法进场。' },
-      { t: '问问有没有同学能带我进场', gradFollow: 'friend', e: { social: 3, mind: 2, experience: 1 }, note: '你决定找朋友碰碰运气。' },
+      { t: '问问有没有同学能带我进场', gradFollow: 'friend', e: { social: 3, mind: 2, experience: 1, anxiety: 1 }, note: '你决定找朋友碰碰运气。' },
       { t: '不去现场了，在宿舍看直播', gradFollow: 'live', e: { mind: 2, body: 1 }, note: '你决定在宿舍看直播。' }
     ]
   },
@@ -111,7 +111,7 @@ export const MECHANISM_EVENTS = [
     choices: [
       { t: '给导师发邮件，争取印象分', kaoyanRetest: 'mentor', e: { social: 2, study: 2, anxiety: 1 }, note: '你改了五遍邮件，点下发送的那一刻手心全是汗。' },
       { t: '按复试大纲刷题，稳扎稳打', kaoyanRetest: 'drill', e: { study: 3, body: -2, anxiety: 1 }, note: '你把专业课和英语口语拆成每天的任务，按表推进。' },
-      { t: '找同学模拟面试，练表达', kaoyanRetest: 'mock', e: { skill: 2, mind: 2, study: 1 }, note: '你们互相扮演考官，把最难回答的问题过了好几遍。' }
+      { t: '找同学模拟面试，练表达', kaoyanRetest: 'mock', e: { skill: 2, mind: 2, study: 1, body: -1 }, note: '你们互相扮演考官，把最难回答的问题过了好几遍。' }
     ]
   },
   {
@@ -121,7 +121,7 @@ export const MECHANISM_EVENTS = [
     text: '复试结果出来后，有人上岸，有人落榜。调剂系统开着，B 区院校、冷门方向、非全日制都在招人；春招的宣讲会也挤满了人。你坐在宿舍桌前，颐和园路没有海，青岛的海却在窗外。你得为接下来的一年做个决定。',
     choices: [
       { t: '积极填调剂系统，有书读就行', kaoyanAdjust: 'adjust', e: { experience: 2, anxiety: 2, mind: -1 }, note: '你打开调剂系统，开始一所一所地填志愿。' },
-      { t: '转春招，先找份工作', kaoyanAdjust: 'spring', e: { skill: 2, social: 2, mind: 1 }, note: '你把考研资料收进箱子，重新打开招聘网站。' },
+      { t: '转春招，先找份工作', kaoyanAdjust: 'spring', e: { skill: 2, social: 2, mind: 1, study: -2 }, note: '你把考研资料收进箱子，重新打开招聘网站。' },
       { t: '二战，再给自己一年', kaoyanAdjust: 'second', e: { study: 3, mind: -2, anxiety: 3 }, note: '你把书重新摊开，在日历上圈下了下一年的初试日期。' }
     ]
   },
@@ -132,7 +132,7 @@ export const MECHANISM_EVENTS = [
     text: '九月，学院公示了推免资格名单和综合成绩排名。保研看的不只是绩点：综测、科研、竞赛、学生工作、有无挂科，都算在里面。有人从大一开始就在攒这些，也有人到大三才发现差了一截。你站在公告栏前，从后往前找自己的名字。',
     choices: [
       { t: '冲外校 / 中科院，夏令营已经投了', baoyanTarget: 'out', e: { study: 1, social: 2, mind: 1, anxiety: 2 }, note: '你把目标写在了申请系统里。' },
-      { t: '稳本校，跟熟悉的导师继续做', baoyanTarget: 'self', e: { study: 1, social: 1, mind: 2 }, note: '你决定把本校作为第一选择。' },
+      { t: '稳本校，跟熟悉的导师继续做', baoyanTarget: 'self', e: { study: 1, social: 1, mind: 2, anxiety: 1 }, note: '你决定把本校作为第一选择。' },
       { t: '争取直博本校，一条路走到底', baoyanTarget: 'phd_self', e: { study: 2, research: 2, anxiety: 1 }, note: '你向导师表达了直博的意愿。' }
     ]
   },
@@ -143,7 +143,7 @@ export const MECHANISM_EVENTS = [
     text: '推免名单里没有你。保研群里一片恭喜，你却盯着「差 0.3 分」那行字看了很久。大四上已经过去一半，考研报名刚刚截止，秋招还在进行，辅导员说：「现在决定还来得及。」',
     choices: [
       { t: '临时转考研，拼这最后两个月', baoyanFallback: 'kaoyan', e: { study: 2, mind: -2, anxiety: 3 }, note: '你买了政治和英语真题，把倒计时贴在了床头。' },
-      { t: '转秋招，简历还来得及改', baoyanFallback: 'job', e: { skill: 2, social: 1, mind: 1 }, note: '你把简历里的绩点往前挪了一行，开始海投。' },
+      { t: '转秋招，简历还来得及改', baoyanFallback: 'job', e: { skill: 2, social: 1, mind: 1, study: -2 }, note: '你把简历里的绩点往前挪了一行，开始海投。' },
       { t: '不折腾了，先准备毕业', baoyanFallback: 'ordinary', e: { mind: 2, experience: 1 }, note: '你接受了这个结果，把重心放回了课程和毕业设计。' }
     ]
   },
@@ -214,28 +214,21 @@ export const DETAIL_HOME_EVENTS = [
     tags: ['flavor', 'home', 'covid', 'fun'],
     title: '家里的网又卡了',
     text: '老师讲到重点那一页，你的画面突然卡住，声音变成电音，然后提示「网络连接已断开」。你举着手机在客厅里找信号，像在找风水宝地。',
-    choices: [{ t: '「学校能不能把网费打到我家来？」', e: { mind: 2, experience: 1, study: 1 }, f: 'home_wifi', note: '你最后在阳台找到了满格信号，蹲着小板凳听完了那节课。' }]
+    choices: [{ t: '「学校能不能把网费打到我家来？」', e: { mind: 2, experience: 1, study: 1, social: -1 }, f: 'home_wifi', note: '你最后在阳台找到了满格信号，蹲着小板凳听完了那节课。' }]
   },
   {
     id: 'fl_home_meal', home: true, flavor: true, stage: [2, 4], weight: 28,
     tags: ['flavor', 'home', 'family', 'food'],
     title: '妈妈喊你吃饭',
     text: '十一点半，厨房传来切菜声。十二点整，妈妈在客厅喊：「吃饭了！再不出来菜凉了！」你摘下耳机，发现一上午只上了两节课，却好像上了很久。',
-    choices: [{ t: '赶紧出来，把碗筷摆好', e: { body: 2, social: 2, mind: 2 }, f: 'home_meal', note: '餐桌上有你最爱吃的菜，你吃了两碗饭。' }]
-  },
-  {
-    id: 'fl_home_neighbor', home: true, flavor: true, stage: [2, 4], weight: 24,
-    tags: ['flavor', 'home', 'social', 'fun'],
-    title: '邻居阿姨的关心',
-    text: '下楼拿快递时碰见邻居阿姨：「哟，大学还没开学呢？是不是放很长假呀？」你还没来得及回答，她已经问了第二个问题：「你们学校是不是 985？」',
-    choices: [{ t: '「青岛大学，挺好的，谢谢阿姨。」', e: { mind: 2, experience: 1, social: 1 }, f: 'home_neighbor', note: '你回到家，忽然有点想念学校食堂难吃的套餐。' }]
+    choices: [{ t: '赶紧出来，把碗筷摆好', e: { body: 2, social: 2, mind: 2, study: -1 }, f: 'home_meal', note: '餐桌上有你最爱吃的菜，你吃了两碗饭。' }]
   },
   {
     id: 'fl_home_sun', home: true, flavor: true, stage: [2, 4], weight: 24,
     tags: ['flavor', 'home', 'mind', 'life'],
     title: '阳台上的太阳',
     text: '下午没课，你把椅子搬到阳台，晒着太阳背书。楼下的花开了，远处有人在遛狗，你忽然觉得这段不能出门的日子，也偷偷给了你一些很慢的时间。',
-    choices: [{ t: '闭上眼睛，晒十分钟太阳', e: { mind: 3, body: 1, anxiety: -1 }, f: 'home_sun', note: '你睁开眼睛，觉得心里的褶皱被晒平了一点。' }]
+    choices: [{ t: '闭上眼睛，晒十分钟太阳', e: { mind: 3, body: 1, anxiety: -1, study: -1 }, f: 'home_sun', note: '你睁开眼睛，觉得心里的褶皱被晒平了一点。' }]
   }
 ]
 
@@ -247,11 +240,11 @@ export const DETAIL_PARTY_EVENTS = [
     id: 'mech_party_bbq', party: true, stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 20,
     tags: ['monthly', 'social', 'party', 'money', 'food'],
     title: '宿舍群的大坑烧烤',
-    text: '这个月选了「社交月」，宿舍群立刻开始张罗聚餐。有人提议去大坑烧烤，有人说要吃回本，还有人已经在群里发了团购券。炭火味顺着夜风飘过来，你看着菜单上的价格，又看了看自己的余额。',
+    text: '周五下午，宿舍群弹出一条消息：「大坑，去不去？」下面很快跟了七个「去」。有人已经翻出团购券，有人问能不能带家属，还有人 @ 你：「你上次不是说想试试那家烤五花？」你看了眼余额，又看了眼群里的接龙。',
     choices: [
-      { t: '去大坑烧烤，AA 吃个痛快', e: { social: 2, mind: 2, body: 1, study: -1 }, money: -90, f: 'party_bbq_all', note: '你们点了三盘肉、两盘韭菜和一箱汽水，吃到宿舍快关门。' },
-      { t: '只点两串坐坐，主要是聊天', e: { social: 2, mind: 2 }, money: -25, f: 'party_bbq_light', note: '你坐在角落听大家聊实习和考研，偶尔插两句话，也觉得挺热闹。' },
-      { t: '主动去隔壁桌打个招呼，认识新朋友', e: { social: 2, experience: 2, anxiety: 2 }, money: -60, f: 'party_bbq_new', note: '隔壁是自动化学院的几个人，你们从天气聊到专业，居然还挺投缘。' }
+      { t: '接龙，AA 吃个痛快', e: { social: 2, mind: 2, body: 1, study: -1 }, money: -90, f: 'party_bbq_all', note: '你们点了三盘肉、两盘韭菜和一箱汽水，吃到宿舍快关门。回程路上，有人还在讨论下一顿。' },
+      { t: '只点两串坐坐，主要是聊天', e: { social: 2, mind: 2, body: -1 }, money: -25, f: 'party_bbq_light', note: '你坐在角落听大家聊实习和考研，偶尔插两句话。结账时，你那份刚好是一杯奶茶的钱。' },
+      { t: '主动去隔壁桌打个招呼，认识新朋友', e: { social: 2, experience: 2, anxiety: 2, mind: -1 }, money: -60, f: 'party_bbq_new', note: '隔壁是自动化学院的几个人，你们从天气聊到专业，居然还挺投缘。回宿舍后你才发现，自己忘了加微信。' }
     ]
   },
   {

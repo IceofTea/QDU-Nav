@@ -473,7 +473,7 @@ export const MONTH_SPECIAL_FIXED = {
   '2-3': ['cal_sports_meet', 'now_scooter_launch'],
   '2-4': ['cal_zongzi'],
   '2-5': ['cal_military_2022'],
-  '3-1': ['cal_freshman_help', 'dorm_plan', 'cet_signup', 'cal_sell_card', 'cal_midautumn'],
+  '3-1': ['cal_freshman_help', 'cal_library_crush', 'dorm_plan', 'cet_signup', 'cal_sell_card', 'cal_midautumn'],
   '3-2': ['r_tieba_smallbar', 'cal_national_day'],
   '3-3': ['cal_sports_meet', 'lottery_scratch', 'cal_double11'],
   '3-4': ['nostalgia_early_holiday'],
@@ -482,13 +482,13 @@ export const MONTH_SPECIAL_FIXED = {
   '4-3': ['cal_sports_meet', 'now_scooter_launch'],
   '4-4': ['cal_zongzi'],
   '5-1': ['dorm_plan', 'cet_signup', 'cal_sell_quilt', 'cal_midautumn'],
-  '5-2': ['r_tieba_barowner', 'cal_national_day'],
+  '5-2': ['r_tieba_barowner', 'cal_romance_walk', 'cal_national_day'],
   '5-3': ['r_tieba_scandal', 'cal_winter_exam', 'cal_double11'],
   '5-4': ['r_tieba_meetup', 'nostalgia_early_holiday'],
   '6-1': ['nostalgia_makeup_exam', 'dorm_plan', 'cet_signup'],
   '6-2': ['cal_holiday_trip'],
   '6-4': ['cal_zongzi'],
-  '7-1': ['now_ac', 'nostalgia_ac', 'dorm_plan', 'cet_signup', 'cal_sell_card', 'cal_midautumn'],
+  '7-1': ['now_ac', 'nostalgia_ac', 'cal_romance_confirm', 'dorm_plan', 'cet_signup', 'cal_sell_card', 'cal_midautumn'],
   '7-2': ['cal_national_day'],
   '7-3': ['cal_license_credit', 'cal_license_miss', 'cal_winter_exam', 'cal_double11'],
   '7-4': ['nostalgia_ac_wait', 'nostalgia_early_holiday'],
@@ -509,6 +509,42 @@ export const MONTH_SPECIAL_FIXED = {
    ============================================================ */
 export const DETAIL_MONTHLY_EVENTS = [
   {
+    id: 'cal_library_crush', stage: [3], month: [1], weight: 30, random: false,
+    tags: ['monthly', 'social', 'study', 'life'],
+    title: '固定座位',
+    text: '大二开学，你在图书馆四楼找到一个靠窗的位置，连续一周都坐那里。第八天，你发现对面也固定坐了同一个人：同样的保温杯，同样的耳机，同样在闭馆前十分钟开始收拾。',
+    choices: [
+      { t: '写一张纸条，夹在对方常借的那本书里', e: { mind: 2, anxiety: 2, study: -1 }, romance: 1, romanceNote: '你在纸条上写了「你也在准备什么考试吗」，没留名字。第二天，对方在同样的位置放了一杯热豆浆。', f: 'crush_note', note: '你把纸条夹进去时手有点抖。第二天看到那杯豆浆，你在座位上坐了很久才翻开书。' },
+      { t: '下次见面点个头，先混个脸熟', e: { social: 1, mind: 1, study: -1 }, romance: 1, romanceNote: '你们开始互相帮忙占座，偶尔一起去食堂。谁也没说破，但闭馆时会默契地等到对方收拾完。', f: 'crush_nod', note: '你点头的那一下有点笨拙。对方笑了一下，把对面的椅子往外挪了挪。' },
+      { t: '换个楼层，专心复习', e: { study: 3, mind: -1, social: -1 }, f: 'crush_avoid', note: '你换到了五楼。新座位更安静，只是闭馆音乐响起时，你偶尔会想起四楼那盏总比你晚关的台灯。' },
+      { t: '假装没注意，继续刷题', e: { study: 2, anxiety: 1 }, f: 'crush_ignore', note: '你把注意力按回书上。那天的题做得很慢，回宿舍时你才发现自己忘了吃晚饭。' }
+    ]
+  },
+  {
+    id: 'cal_romance_walk', stage: [4, 5, 6], month: [2, 3], weight: 12,
+    req: { romanceMin: 1 },
+    tags: ['monthly', 'social', 'mind', 'life'],
+    title: '两个人的自习室',
+    text: '你们从图书馆的点头之交，变成了会互相占座的关系。这个月对方问你周末有没有空：海边新开了一家咖啡馆，或者也可以就留在自习室。',
+    choices: [
+      { t: '去海边走走，回来再补进度', e: { mind: 3, social: 2, study: -2 }, money: -100, romance: 2, f: 'romance_sea', note: '你们在海边走了很久，回来时天已经黑了。那天的书没看完，但你记住了海风把对方头发吹乱的样子。' },
+      { t: '一起泡图书馆，各看各的', e: { study: 1, mind: 1, social: 1, body: -1 }, romance: 1, f: 'romance_library', note: '你们面对面坐了一下午，中间只说了三句话。闭馆时，对方把你不小心碰掉的笔捡起来，放回桌上。' },
+      { t: '保持距离，先把毕业去向定下来', e: { study: 2, mind: -1, social: -1 }, romance: -1, f: 'romance_distance', note: '你说「最近想先把去向定下来」。对方点点头，没再问。之后你们还是会在图书馆遇见，只是不再互相占座了。' }
+    ]
+  },
+  {
+    id: 'cal_romance_confirm', stage: [7, 8], month: [1, 2], weight: 14,
+    req: { romanceMin: 2 },
+    tags: ['monthly', 'social', 'mind', 'life'],
+    title: '要不要说清楚',
+    text: '毕业去向基本定了，你们的关系也到了一个不好再装傻的位置。对方没有催，只是在一次晚饭后问：「以后，我们算什么？」',
+    choices: [
+      { t: '认真在一起，把以后也一起算进去', e: { mind: 3, anxiety: 1, social: 1 }, romance: 2, f: 'romance_confirm', note: '你说得很慢，对方听得很认真。回宿舍的路上，你们第一次牵了手，谁都没提毕业。' },
+      { t: '先各自忙毕业，以后再说', e: { study: 2, mind: -1, social: -1 }, romance: -1, f: 'romance_wait', note: '你说「等忙完这阵再说」。对方说「好」，然后低头把碗里的汤喝完了。' },
+      { t: '顺其自然，不急着定义', e: { mind: 2, anxiety: -1 }, romance: 1, f: 'romance_flow', note: '你们没有给关系起名字。之后还是一起吃饭、一起自习，只是偶尔会在对方看手机时安静下来。' }
+    ]
+  },
+  {
     id: 'cal_welcome_gala', stage: [1], month: [3], weight: 30, tags: ['monthly', 'social', 'calendar', 'gala'],
     title: '迎新晚会',
     text: '军训结束、期中刚过，11 月学校才办迎新晚会。操场搭起了台子，灯光架起来的时候，整个金家岭都亮了一截。辅导员在群里喊：「还缺一个上台的节目，也缺搬道具的。」室友怂恿你报名，说大学总得有一次站在灯下。',
@@ -523,7 +559,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '中秋怎么过',
     text: '中秋和国庆挨得很近，宿舍群里讨论要不要回家。有人抢到了票，有人嫌路远。楼下超市的月饼买一送一，阿姨说：「不回家就给自己买块好的。」',
     choices: [
-      { t: '回家，吃顿团圆饭', e: { mind: 5, body: 2, social: 2 }, homeTrip: true, f: 'midautumn_home', note: '你赶在晚饭前到家，桌上摆着螃蟹和月饼。妈妈说：「回来就好，别买东西。」' },
+      { t: '回家，吃顿团圆饭', e: { mind: 5, body: 2, social: 2, study: -1 }, homeTrip: true, f: 'midautumn_home', note: '你赶在晚饭前到家，桌上摆着螃蟹和月饼。妈妈说：「回来就好，别买东西。」' },
       { t: '留在青岛，去海边看月亮', e: { mind: 4, experience: 3, body: -1 }, travelPicker: true, f: 'midautumn_travel', note: '你坐公交到海边，月亮从海面升起来，风有点凉，但很值得。' },
       { t: '买月饼，和室友在阳台赏月', e: { social: 2, mind: 2, experience: 2 }, money: -60, f: 'midautumn_room', note: '你们把椅子搬到阳台，月亮被云挡了一半，笑声没停。' },
       { t: '去图书馆，把假期当自习室', e: { study: 5, mind: 2 }, money: -60, f: 'midautumn_study', note: '图书馆几乎没人，你独占了一张靠窗的桌子。' }
@@ -534,7 +570,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '国庆七天',
     text: '国庆七天假，宿舍里分成三派：回家、留青、出去旅游。车票已经涨了一轮，台东的民宿也贵得离谱。你打开记账软件，看了看这个月剩下的钱。',
     choices: [
-      { t: '回家，吃几天家里的饭', e: { mind: 5, body: 3, social: 2 }, homeTrip: true, f: 'national_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
+      { t: '回家，吃几天家里的饭', e: { mind: 5, body: 3, social: 2, study: -2 }, homeTrip: true, f: 'national_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
       { t: '留在青岛，把没去过的地方走一遍', e: { experience: 6, mind: 4, body: -2 }, travelPicker: true, f: 'national_qingdao', note: '你没有回宿舍，而是跳上了一班开往海边的公交。' },
       { t: '找兼职，七天挣点生活费', e: { experience: 3, body: -4 }, money: 700, f: 'national_work', note: '你在商场做了七天促销，回宿舍倒头就睡。' }
     ]
@@ -736,7 +772,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     text: '招聘会挤满了穿正装的人，手里都拿着打印好的简历。你投了三家：一家大厂、一家青岛本地企业、一家准备考公的岗位。HR 说：「回去等通知。」',
     choices: [
       { t: '海投大厂，先把选择权拿到手', e: { skill: 5, anxiety: 4, social: 2 }, money: 0, f: 'job_bigco', interview: true, note: '你面了五轮，最后拿到一个还不错的 offer。' },
-      { t: '签青岛本地企业，离家近一点', e: { mind: 4, social: 2 }, money: 1200, f: 'job_local', interview: true, note: '公司离学校不远，你签完三方，给家里打了电话。' },
+      { t: '签青岛本地企业，离家近一点', e: { mind: 4, social: 2, study: -1 }, money: 1200, f: 'job_local', interview: true, note: '公司离学校不远，你签完三方，给家里打了电话。' },
       { t: '放弃秋招，专心考公 / 考研', e: { study: 6, anxiety: 3 }, f: 'job_giveup', note: '你把西装收回衣柜，重新坐回了自习室。' }
     ]
   },
@@ -869,7 +905,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     text: '论文答辩结束，宿舍群里开始讨论毕业旅行。有人想去云南，有人想再去一次海边。你打开相册，发现四年里竟然没有一张全宿舍的合影。',
     choices: [
       { t: '去云南，趁年轻走远一点', e: { experience: 10, social: 6, mind: 6, body: -3 }, needMoney: 2500, money: -2500, f: 'grad_trip_yunnan', note: '你们在洱海边骑车，晚上在民宿打牌到半夜。' },
-      { t: '去青岛海边，再走一次来时的路', e: { experience: 6, social: 5, mind: 6 }, money: -400, f: 'grad_trip_qingdao', note: '你们从金家岭走到浮山，把四年的路又走了一遍。' },
+      { t: '去青岛海边，再走一次来时的路', e: { experience: 6, social: 5, mind: 6 }, money: -400, f: 'grad_trip_qingdao', note: '你们沿着海边走回学校，把四年的路又走了一遍。' },
       { t: '不去了，把钱留着找工作', e: { mind: 2, anxiety: 2 }, f: 'grad_trip_skip', note: '你留在宿舍改简历，听见楼下有人拖着行李箱离开。' }
     ]
   },
@@ -1120,7 +1156,7 @@ export const DETAIL_MONTHLY_EVENTS = [
     title: '辅导员办公室',
     text: '辅导员把你这学期的考勤记录打印出来，红笔圈了三处。「再这样下去，平时分和考试资格都保不住。」他把笔推到你面前，「写个保证吧。」',
     choices: [
-      { t: '认真写检讨，保证出勤', e: { study: 2, mind: 2, anxiety: -2 }, removeFlag: 'attendance_warning', f: 'attendance_recover', note: '你写了整整两页，最后一周真的全勤。' },
+      { t: '认真写检讨，保证出勤', e: { study: 2, mind: 2, anxiety: -2, body: -1 }, removeFlag: 'attendance_warning', f: 'attendance_recover', note: '你写了整整两页，最后一周真的全勤。' },
       { t: '找任课老师求情', e: { social: 2, anxiety: 2 }, removeFlag: 'attendance_warning', f: 'attendance_plea', note: '老师说你平时作业还行，给你留了一次机会。' },
       { t: '觉得无所谓，继续逃', e: { study: -4, anxiety: 10, mind: -3 }, badEnd: 'end_dropout', note: '你把保证书揉成一团。学期末，学院发来了学业预警通知。' }
     ]
@@ -1132,33 +1168,33 @@ export const DETAIL_MONTHLY_EVENTS = [
    ============================================================ */
 export const DETAIL_VACATION_EVENTS = [
   {
-    id: 'vac_winter_home', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 20, repeatable: true, season: 'winter', tags: ['vacation', 'family', 'money'],
-    title: '春运回家',
-    text: '抢票软件刷了三天，终于候补到一张回家的票。高铁五个小时，硬座十二个小时。妈妈在电话里说：「别买太贵的，能回来就行。」',
+    id: 'vac_winter_home', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 20, repeatable: true, season: 'winter', order: 8, tags: ['vacation', 'family', 'money'],
+    title: '提前十五天抢票',
+    text: '离放假还有半个月，辅导员在群里发了校历，春运抢票的闹钟也定了。你爸在电话里说：「别买太晚的，你妈已经开始腌肉了。」你打开 12306，回家的高铁票只剩候补，硬座还有几张。',
     choices: [
-      { t: '买高铁，早点到家', e: { mind: 4, body: 1 }, homeTrip: true, homeFareScale: 1, f: 'vac_highspeed', note: '你到家时天还没黑，妈妈在小区门口等你。' },
-      { t: '坐硬座，省下的钱给家里买点东西', e: { body: -4, mind: 5, social: 2 }, homeTrip: true, homeFareScale: 0.55, f: 'vac_hardseat', note: '你在车上睡睡醒醒，到家时腿麻了，但手里的礼物很沉。' },
-      { t: '留青过年，找兼职', e: { experience: 2, body: -2 }, money: 600, f: 'vac_stay_qingdao', note: '除夕夜你在出租屋里煮了速冻饺子，窗外有人放烟花。' }
+      { t: '抢高铁，早点到家', e: { mind: 4, body: 1, study: -1 }, homeTrip: true, homeFareScale: 1, f: 'vac_highspeed', note: '你候补到了票，到家时天还没黑。你妈在小区门口等你，手里还拎着刚买的菜。' },
+      { t: '坐硬座，省下的钱给家里买点东西', e: { body: -4, mind: 5, social: 2, study: -1 }, homeTrip: true, homeFareScale: 0.55, f: 'vac_hardseat', note: '你在车上睡睡醒醒，到家时腿麻了，但手里的礼物很沉。你妈说「人回来就行」，还是把礼物拆了很久。' },
+      { t: '买晚两天的票，先把实验 / 社团的事收尾', e: { study: 3, social: -1, mind: -1 }, homeTrip: true, homeFareScale: 1, f: 'vac_late_ticket', note: '你晚了三天到家。你妈把留的那份年夜饭菜单又改了一遍，说「回来就好」。' }
     ]
   },
   {
-    id: 'vac_new_year', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 18, repeatable: true, season: 'winter', tags: ['vacation', 'family', 'social'],
-    title: '过年',
-    text: '年夜饭桌上，亲戚们围坐一圈。有人问成绩，有人问对象，有人问毕业去向。你碗里的饺子还没吃完，问题已经排到了明年。',
+    id: 'vac_new_year', stage: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], weight: 18, repeatable: true, season: 'winter', order: 18, tags: ['vacation', 'family', 'social'],
+    title: '年夜饭',
+    text: '到家第三天就是除夕。厨房里油烟机响了一下午，你爸在客厅摆碗筷，你妈嫌他摆得不对。电视里春晚还没开始，亲戚群里已经开始发红包。你刚坐下，二姑就问：「对象呢？」',
     choices: [
-      { t: '耐心回答，顺便给长辈敬酒', e: { social: 2, mind: 2, study: -1 }, f: 'vac_newyear_family', note: '你把能说的都说了，不能说的笑着带过去。' },
-      { t: '找借口溜出去，和同学聚会', e: { social: 2, mind: 3, study: -1 }, money: -100, f: 'vac_newyear_friends', note: '你们在奶茶店里聊到打烊，发现大家都变了又都没变。' },
-      { t: '躲进房间，把毕业论文 / 考研书翻开', e: { study: 5, social: -2, anxiety: 2 }, f: 'vac_newyear_study', note: '窗外的鞭炮声很响，你把耳机音量调大了一点。' }
+      { t: '陪爸妈把年夜饭端上桌，给长辈敬酒', e: { social: 2, mind: 2, body: -2, study: -1 }, f: 'vac_newyear_family', note: '你陪爸妈忙了一下午，饭桌上把能说的都说了，不能说的笑着带过去。你妈给你夹了两次菜。' },
+      { t: '饭吃到一半溜出去，和高中同学聚一聚', e: { social: 2, mind: 3, study: -1 }, money: -100, f: 'vac_newyear_friends', note: '你们在奶茶店聊到打烊，发现大家都变了又都没变。回家时你妈把菜给你留在了锅里。' },
+      { t: '躲回房间，把考研书 / 论文翻开', e: { study: 5, social: -2, anxiety: 2 }, f: 'vac_newyear_study', note: '窗外的鞭炮声很响，你把耳机音量调大了一点。零点时，你妈敲门叫你出来吃饺子。' }
     ]
   },
   {
-    id: 'vac_relatives', stage: [1, 2, 3, 4, 5, 6, 7, 8], weight: 14, repeatable: true, season: 'winter', tags: ['vacation', 'family', 'anxiety'],
-    title: '亲戚的追问',
-    text: '饭吃到一半，二姨放下筷子：「你们学校是不是 985？」三舅接话：「毕业能进体制内不？」你妈在旁边打圆场：「孩子还小，不着急。」',
+    id: 'vac_relatives', stage: [1, 2, 3, 4, 5, 6, 7, 8], weight: 14, repeatable: true, season: 'winter', order: 26, tags: ['vacation', 'family', 'anxiety'],
+    title: '初二走亲戚',
+    text: '初二去姥姥家，客厅里坐了两桌人。二姨问你学校是不是 985，三舅问你毕业能不能进体制内，表弟在旁边补了一句「哥/姐你一个月生活费多少」。你妈在厨房喊：「先吃饭，别问了。」',
     choices: [
-      { t: '实话实说，把情况讲清楚', e: { mind: 2, social: 2, anxiety: 2 }, f: 'vac_relatives_honest', note: '你讲完，桌上安静了两秒，二姨说「挺好挺好」。' },
-      { t: '笑着打哈哈，把话题岔开', e: { social: 2, mind: 2, body: -1 }, f: 'vac_relatives_joke', note: '你讲了学校食堂的段子，全桌都笑了。' },
-      { t: '低头吃饭，不想解释', e: { mind: -3, anxiety: -1 }, f: 'vac_relatives_silent', note: '你把碗里的饭吃完，借口倒水离开了桌子，耳边终于清静了。' }
+      { t: '实话实说，把情况讲清楚', e: { mind: 2, social: 2, anxiety: 2, study: -1 }, f: 'vac_relatives_honest', note: '你讲完，桌上安静了两秒，二姨说「挺好挺好」，又给你夹了一块排骨。' },
+      { t: '笑着打哈哈，把话题岔开', e: { social: 2, mind: 2, body: -1 }, f: 'vac_relatives_joke', note: '你讲了学校食堂的段子，全桌都笑了。三舅说「这孩子嘴甜」，没再追问。' },
+      { t: '低头吃饭，不想解释', e: { mind: -3, anxiety: -1, social: -1 }, f: 'vac_relatives_silent', note: '你把碗里的饭吃完，借口倒水离开了桌子。阳台上很冷，但耳边终于清静了。' }
     ]
   },
   {
@@ -1250,6 +1286,17 @@ export const DETAIL_VACATION_EVENTS = [
       { t: '提前去规培医院熟悉环境', e: { experience: 4, skill: 3, mind: 2 }, f: 'vac_clin_report', note: '你记住了科室的位置和交班流程，带教老师说「来得挺早」。' },
       { t: '留在出租屋准备执业医师考试', e: { study: 6, anxiety: 2 }, f: 'vac_clin_exam', note: '你把内外妇儿的笔记又翻了一遍，书页已经起了毛边。' },
       { t: '和同学吃顿散伙饭，好好告别', e: { social: 5, mind: 4, experience: 2 }, money: -200, f: 'vac_clin_farewell', note: '你们在医院后门的小馆子坐到很晚，谁都没提以后。' }
+    ]
+  },
+  {
+    id: 'vac_neighbor', stage: [1, 2, 3, 4, 5, 6, 7, 8], weight: 12, season: 'summer', order: 12,
+    tags: ['vacation', 'home', 'family', 'fun'],
+    title: '邻居阿姨的关心',
+    text: '下楼拿快递，碰见邻居阿姨。她先问「大学还没开学呢？」，又问你学校是不是 985，最后补了一句「我侄子今年也高考，你们学校多少分能进？」你手里抱着快递，站在楼道里，感觉比期末周还难熬。',
+    choices: [
+      { t: '耐心解释一遍，顺便帮她找招生简章', e: { mind: -2, social: 1, experience: 1 }, note: '你讲了十分钟，阿姨最后说「还是你们读书人会说话」。你回家喝了一大杯水。' },
+      { t: '笑着说「阿姨我先上楼放东西」，转身就跑', e: { mind: -2, body: 1, social: -1 }, note: '你跑得比体测还快。回家后才发现快递拿错了楼层。' },
+      { t: '把学校招生公众号推给她，让她自己看', e: { mind: -2, skill: 1, experience: 1 }, note: '阿姨扫了码，说「现在真方便」。你终于脱身，但手机里多了一个每天转发养生文章的联系人。' }
     ]
   }
 ]
@@ -1424,7 +1471,7 @@ export const DETAIL_TERM_STORY_EVENTS = [
     choices: [
       { t: '确认报名，按原计划推进', e: { study: 2, mind: -1 }, f: 'kaoyan_confirmed', note: '你核对了三遍信息，点了确认，又把截图存进了相册。' },
       { t: '一边复习一边改简历，留条后路', e: { skill: 2, study: 2, anxiety: 2 }, f: 'kaoyan_backup', note: '你每周抽一个下午改简历、看招聘信息，心里踏实了一点，也更累了。' },
-      { t: '算了，转秋招', e: { skill: 3, social: 1, mind: 1 }, route: 'job', f: 'kaoyan_quit', note: '你在确认页面停了一会儿，最后还是关掉了。秋招还没结束，你决定去试试。' }
+      { t: '算了，转秋招', e: { skill: 3, social: 1, mind: 1, study: -2 }, route: 'job', f: 'kaoyan_quit', note: '你在确认页面停了一会儿，最后还是关掉了。秋招还没结束，你决定去试试。' }
     ]
   },
   {
@@ -1434,7 +1481,7 @@ export const DETAIL_TERM_STORY_EVENTS = [
     text: '考研初试在十二月最后一个周末。考场外站满了人，有人还在翻最后一页笔记，有人抱着保温杯闭目养神。你摸了摸口袋里的准考证，忽然想起三年前自己也是这样走进高考考场的。',
     choices: [
       { t: '全力考完，不留遗憾', e: { study: 4, body: -3, anxiety: 2, mind: 1 }, kaoyanExamStart: true, f: 'exam_finish', note: '最后一科交卷时，你在座位上坐了很久，才慢慢站起来。' },
-      { t: '考完一科丢一科，稳住心态', e: { study: 2, mind: 4, anxiety: -3 }, kaoyanExamStart: true, f: 'exam_calm', note: '你没有对答案，回宿舍倒头就睡，第二天照常进考场。' },
+      { t: '考完一科丢一科，稳住心态', e: { study: 2, mind: 4, anxiety: -3, body: -2, social: -1 }, kaoyanExamStart: true, f: 'exam_calm', note: '你没有对答案，回宿舍倒头就睡，第二天照常进考场。' },
       { t: '中途放弃，转投春招', e: { skill: 3, mind: -1, anxiety: 2 }, kaoyanQuit: true, route: 'job', f: 'exam_quit', note: '你走出考场，给家里打了个电话，说「我想先工作」。' }
     ]
   },

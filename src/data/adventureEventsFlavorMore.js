@@ -115,7 +115,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_bike', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'body'],
     title: '共享单车的车座',
     text: '你扫开一辆共享单车，发现车座是歪的，车筐里躺着一个空奶茶杯。你叹了口气，把奶茶杯扔进垃圾桶，又扫了第二辆。',
-    choices: [{ t: '「青岛的山路，骑车是种修行。」', e: { body: 2, mind: 2, experience: 1 }, f: 'flm_bike', note: '你骑上坡时站起来蹬，下坡时捏紧刹车，总算安全到达。' }]
+    choices: [{ t: '「青岛的山路，骑车是种修行。」', e: { body: 2, mind: 2, experience: 1, study: -1 }, f: 'flm_bike', note: '你骑上坡时站起来蹬，下坡时捏紧刹车，总算安全到达。' }]
   },
   {
     id: 'flm_sunset', stage: S, weight: 4, flavor: true, tags: ['flavor', 'mind', 'tourism'],
@@ -157,7 +157,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_snack', stage: S, weight: 5, flavor: true, tags: ['flavor', 'food', 'dorm'],
     title: '深夜泡面',
     text: '晚上十一点半，宿舍里飘起一阵红烧牛肉面的味道。另外三个床位陆续传来翻身的声音，然后有人坐了起来：「还有吗？」',
-    choices: [{ t: '把面分了，一人一口汤', e: { social: 2, mind: 2, body: 1 }, f: 'flm_instant_noodle', note: '你们围着一桶泡面吃了二十分钟，聊到明天要交的作业，同时沉默。' }]
+    choices: [{ t: '把面分了，一人一口汤', e: { social: 2, mind: 2, body: 1, study: -1 }, f: 'flm_instant_noodle', note: '你们围着一桶泡面吃了二十分钟，聊到明天要交的作业，同时沉默。' }]
   },
   {
     id: 'flm_lost_wallet', stage: S, weight: 4, flavor: true, tags: ['flavor', 'life', 'social'],
@@ -181,7 +181,7 @@ export const DETAIL_FLAVOR_MORE = [
     id: 'flm_phone_low', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'study'],
     title: '电量 1%',
     text: '上课前，你发现手机只剩 1% 的电。你绝望地翻遍书包，终于在夹层里找到一根不知道什么时候塞进去的充电线，但教室最后一排才有插座。',
-    choices: [{ t: '冲到最后一排，顺便占了座', e: { study: 2, experience: 1, mind: 1 }, f: 'flm_low_battery', note: '你在最后一排充上了电，结果上课听得意外地认真。' }]
+    choices: [{ t: '冲到最后一排，顺便占了座', e: { study: 2, experience: 1, mind: 1, body: -1 }, f: 'flm_low_battery', note: '你在最后一排充上了电，结果上课听得意外地认真。' }]
   },
   {
     id: 'flm_door_card', stage: S, weight: 4, flavor: true, tags: ['flavor', 'life', 'dorm'],

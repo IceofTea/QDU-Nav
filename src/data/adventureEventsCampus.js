@@ -51,8 +51,8 @@ export const DETAIL_CAMPUS_EVENTS = [
     title: '新学期的作息表',
     text: '开学第一周，宿舍四个人难得坐下来开了个“卧谈会”。有人要考研，想十一点熄灯；有人打游戏，凌晨一点还在语音；有人早睡浅眠，翻个身都能醒。大家看着你，等你先表态。',
     choices: [
-      { t: '早睡早起，十一点前上床', e: { body: 3, mind: 2, study: 2 }, dormPlan: 'early', f: 'dorm_early', note: '你把闹钟调到六点半，室友说“你坚持不了一周”，你决定试试。' },
-      { t: '正常作息，十二点左右睡', e: { body: 1, mind: 1, study: 1, social: 2 }, dormPlan: 'normal', f: 'dorm_normal', note: '你们约好十二点后戴耳机、关大灯，至少表面达成了和平。' },
+      { t: '早睡早起，十一点前上床', e: { body: 3, mind: 2, study: 2, social: -2 }, dormPlan: 'early', f: 'dorm_early', note: '你把闹钟调到六点半，室友说“你坚持不了一周”，你决定试试。' },
+      { t: '正常作息，十二点左右睡', e: { body: 1, mind: 1, study: 1, social: 2, anxiety: 1 }, dormPlan: 'normal', f: 'dorm_normal', note: '你们约好十二点后戴耳机、关大灯，至少表面达成了和平。' },
       { t: '晚睡党，一点后才是我的时间', e: { skill: 3, study: 2, body: -2, anxiety: 2 }, dormPlan: 'late', f: 'dorm_late', note: '夜里安静，你写代码、刷题、看视频，效率高得让自己心虚。' }
     ]
   },
@@ -62,7 +62,7 @@ export const DETAIL_CAMPUS_EVENTS = [
     title: '凌晨一点的键盘声',
     text: '你十一点上了床，翻到十二点半还没睡着。对面床的室友戴着耳机打游戏，键盘敲得噼里啪啦，偶尔还压低声音喊一句「上上上」。你盯着天花板，听见自己的心跳越来越响。',
     choices: [
-      { t: '掀开床帘，好好说一次', e: { social: 3, mind: 2, anxiety: -1 }, dormMood: 4, f: 'dorm_talk', note: '你尽量平静地说完，室友愣了一下，把键盘换成了静音款。第二天他还给你带了杯豆浆。' },
+      { t: '掀开床帘，好好说一次', e: { social: 3, mind: 2, anxiety: -1, body: -1 }, dormMood: 4, f: 'dorm_talk', note: '你尽量平静地说完，室友愣了一下，把键盘换成了静音款。第二天他还给你带了杯豆浆。' },
       { t: '忍不住吵一架', e: { social: -3, mind: 3, anxiety: 5, body: -2 }, dormMood: -12, f: 'dorm_fight', note: '那口气是出了，但你们声音越来越大，最后全宿舍都醒了。第二天谁也没理谁，宿舍安静得可怕。' },
       { t: '戴上耳塞，忍到天亮', e: { social: 1, mind: -2, anxiety: 3, body: -2, study: 1 }, dormMood: -5, f: 'dorm_endure', note: '你没撕破脸，戴上耳塞，还是能听见键盘声。索性把明天的预习看了，第二天上课困得直点头。' },
       { t: '去找辅导员调宿舍', e: { social: -2, anxiety: -2, mind: 1, body: 1, study: 1 }, dormMood: 2, f: 'dorm_counselor', note: '辅导员没有立刻同意调宿，但把四个人叫去聊了一次。回到宿舍，键盘声确实小了一点，你也终于睡了个整觉。' }
@@ -74,7 +74,7 @@ export const DETAIL_CAMPUS_EVENTS = [
     title: '被早睡室友敲墙',
     text: '凌晨一点，你正打到关键一局，耳机里队友喊得正凶。隔壁床的室友翻了个身，床板响了一声；过了一会儿，他伸手敲了敲床沿：「哥们，能不能小点声？明天早八。」你看了看屏幕，又看了看他。',
     choices: [
-      { t: '关掉语音，把声音压到最低', e: { social: 2, mind: 1, anxiety: -1 }, dormMood: 4, f: 'dorm_quiet', note: '你把游戏静音，打字跟队友说「宿舍有人睡了」。那一局输了，但你睡得很踏实。' },
+      { t: '关掉语音，把声音压到最低', e: { social: 2, mind: 1, anxiety: -1, body: -1 }, dormMood: 4, f: 'dorm_quiet', note: '你把游戏静音，打字跟队友说「宿舍有人睡了」。那一局输了，但你睡得很踏实。' },
       { t: '嘴上答应，继续打到两点', e: { mind: 2, social: -3, anxiety: 3, body: -2 }, dormMood: -9, f: 'dorm_ignore', note: '你嘴上说「马上马上」，又开了一局。第二天室友没跟你说话。' },
       { t: '搬去楼道打完这一把', e: { body: -3, mind: 2, skill: 2, social: 1 }, dormMood: 2, f: 'dorm_hallway', note: '楼道里信号不好，你蹲在墙角打完，居然还赢了。回宿舍时手脚冰凉，但心里有点爽。' },
       { t: '点份夜宵，请室友一起吃', e: { social: 4, mind: 2, body: 1 }, money: -35, dormMood: 6, f: 'dorm_snack', note: '一份炸串把两个人拉回了同一张桌子。室友说「下次别打了」，你说「尽量」。' }
@@ -102,7 +102,7 @@ export const DETAIL_CAMPUS_EVENTS = [
     title: '小长假到了',
     text: '清明连着周末，四月的青岛开始变绿。宿舍群里分成三派：回家的、留青玩的、在图书馆补作业的。你打开 12306，又看了看收藏夹里没去过的那些地方。',
     choices: [
-      { t: '回家，吃几天家里的饭', e: { mind: 5, body: 3, social: 2 }, homeTrip: true, f: 'holiday_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
+      { t: '回家，吃几天家里的饭', e: { mind: 5, body: 3, social: 2, study: -1 }, homeTrip: true, f: 'holiday_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
       { t: '留在青岛，去一个没去过的地方', e: { mind: 2, experience: 2 }, travelPicker: true, f: 'holiday_travel', note: '你没有赶火车，而是跳上了一班开往海边的公交。' },
       { t: '留在学校，把作业和觉补回来', e: { study: 5, body: 3, mind: -1 }, f: 'holiday_stay', note: '你在空了大半的宿舍里睡了两个懒觉，下午去图书馆坐了会儿。' }
     ]

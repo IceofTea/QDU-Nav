@@ -257,7 +257,7 @@ export const DETAIL_CALENDAR_EVENTS = [
     choices: [
       { t: '穿上外套，去操场看看', e: { mind: 7, social: 5, anxiety: -3, experience: 5, body: -1 }, nightRun: 'join', f: 'night_run_join', note: '你站在人群外圈，听清了那几句诉求：提前放假，开学再考试。没有人组织，也没有人喊口号，大家只是绕着跑道走。后来老师出面，说学校会认真研究，让大家先回宿舍。第二天，提前放假的通知就下来了。' },
       { t: '不去，在宿舍阳台上远远看着', e: { mind: 3, anxiety: 1, experience: 2, body: 1, study: 1 }, nightRun: 'watch', f: 'night_run_watch', note: '你站在阳台上，看见操场的人越来越多，又慢慢散开。你不知道那晚具体发生了什么，只记得宿舍楼里很多人凌晨才睡。' },
-      { t: '不去，早点洗漱睡觉', e: { mind: 1, body: 2, anxiety: -1, study: 1 }, nightRun: 'skip', f: 'night_run_skip', note: '你不知道那晚发生了什么，只记得辅导员连夜开腾讯会议找班委们开会，第二天通知放假了。' }
+      { t: '不去，早点洗漱睡觉', e: { mind: 1, body: 2, anxiety: -1, study: 1, social: -1 }, nightRun: 'skip', f: 'night_run_skip', note: '你不知道那晚发生了什么，只记得辅导员连夜开腾讯会议找班委们开会，第二天通知放假了。' }
     ]
   }
 ]

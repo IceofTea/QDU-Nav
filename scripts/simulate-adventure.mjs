@@ -91,6 +91,7 @@ function newState({ year, majorId, route, loan, hometown = 'qingdao', tier = 'no
     monthSettledFor: null, budgetNote: '', restNote: '', monthSettleNotes: [],
     queue: [], currentIndex: 0, resultNote: '', pending: null, quiz: null,
     hometown, route: '', dormPlan: 'normal', dormMood: 70, familyScore: 60, gradPhoto: null,
+    romance: { met: false, level: 0, stage: 0, note: '' },
     takeoutVigilance: 0, lastBudget: '', cookMonths: 0, cookSaved: 0,
     cet: defaultCet(), cetPicker: null, travelSpots: [], travelPick: null,
     lotteryBuys: 0, lotteryWins: 0, lotteryBest: 0, partyCount: 0, lotteryPointer: 0,
@@ -506,7 +507,23 @@ function applyChoice(s, e, pick, ctx) {
   if (c.family) s.familyScore = clamp(s.familyScore + Number(c.family), 0, 100)
   if (c.homeTrip) s.familyScore = clamp(s.familyScore + 3, 0, 100)
   if (c.takeoutVigilance) s.takeoutVigilance = Math.min(9, s.takeoutVigilance + Number(c.takeoutVigilance))
-  if (c.gradPhoto) s.gradPhoto = { choice: c.gradPhoto, stage: s.stage }
+  if (c.romance) {
+    const cur = s.romance || { met: false, level: 0, stage: 0, note: '' }
+    const delta = Number(c.romance) || 0
+    s.romance = {
+      ...cur,
+      met: cur.met || delta > 0,
+      level: clamp((Number(cur.level) || 0) + delta, 0, 6),
+      stage: s.stage,
+      note: c.romanceNote || cur.note || ''
+    }
+    if (delta > 0) ctx.counters.romanceEvents += 1
+    if (s.romance.met && !cur.met) ctx.counters.romanceMet += 1
+  }
+  if (c.gradPhoto) {
+    s.gradPhoto = { choice: c.gradPhoto, stage: s.stage }
+    if (s.romance?.met && Number(s.romance.level) >= 4) ctx.counters.romancePartner += 1
+  }
   if (c.cookDevice) { if (s.cookMonths > 0) {} }
   if (c.cookConfiscate) { s.flags = s.flags.filter((x) => x !== 'cook_device'); addFlag(s, 'cook_caught') }
   if (c.nightRun === 'join') s.volunteerHours += 2
@@ -781,12 +798,14 @@ function simulateRun(cfg) {
   const counters = {
     termScholarships: 0, yearScholarships: 0, licenseBatches: 0, licenseDone: 0, makeups: 0,
     baoyanQualified: 0, kaoyanExams: 0, kaoyanPass: 0, kaoyanAdmitted: 0, kaoyanAdjusted: 0, kaoyanSecond: 0,
-    jobOffers: 0, civilExams: 0, civilPass: 0, gradFollow: 0, cetSignups: 0, cetSeatFails: 0, cetPass: 0, cetReveals: 0, cetDualSignups: 0
+    jobOffers: 0, civilExams: 0, civilPass: 0, gradFollow: 0, cetSignups: 0, cetSeatFails: 0, cetPass: 0, cetReveals: 0, cetDualSignups: 0,
+    romanceEvents: 0, romanceMet: 0, romancePartner: 0
   }
   const ctx = { route: cfg.route, counters, errors: [], termScores: [], monthlyExamAudit: () => {}, diag: { baoyan: [], cet: [], kaoyan: [], compSamples: [] } }
   const stats = {
     dupEvents: [], unknownEvents: [], queueSizes: [], mechCounts: {}, maxAttr: {}, homeTermEvents: [], timeline: {},
-    partyMonths: [], lotteryMonths: [], finalAttrs: null, months: 0, badEndAt: 0, gradFollow: 0
+    partyMonths: [], lotteryMonths: [], finalAttrs: null, months: 0, badEndAt: 0, gradFollow: 0,
+    winterChecks: 0, winterMissing: 0, winterOrderBad: 0
   }
   let guard = 0
   let ended = false
@@ -797,6 +816,16 @@ function simulateRun(cfg) {
     chooseBudget(s)
     const queue = ev.drawMonthEvents(s)
     stats.queueSizes.push(queue.length)
+    if (s.month === 5 && s.stage % 2 === 1) {
+      stats.winterChecks += 1
+      const home = queue.indexOf('vac_winter_home')
+      const newYear = queue.indexOf('vac_new_year')
+      const relatives = queue.indexOf('vac_relatives')
+      if ((home >= 0) !== (newYear >= 0)) stats.winterMissing += 1
+      const seq = [home, newYear, relatives].filter((i) => i >= 0)
+      for (let i = 1; i < seq.length; i++) if (seq[i] < seq[i - 1]) stats.winterOrderBad += 1
+      if (home >= 0 && newYear >= 0 && home > newYear) stats.winterOrderBad += 1
+    }
     const seenKeysInRun = new Set(s.seen)
     for (const id of queue) {
       const e = ev.eventById(id)
@@ -880,6 +909,7 @@ let attrSamples = 0, attr100 = 0
 const attrHits = {}
 const mayOrderChecks = []
 const homeTermBad = []
+const winterBad = { checks: 0, missing: 0, order: 0 }
 const timeline176 = []
 let socialMonths = 0, socialBad = 0
 const diag = { baoyan: [], cet: [], kaoyan: [], kaoyanRetest: [], termScores: [], researchEnd: [], compSamples: [], attrsEnd: { study: [], social: [], body: [], mind: [], skill: [], experience: [], anxiety: [] }, compEnd: [] }
@@ -911,6 +941,9 @@ for (const majorId of majorList) {
       queueMax = Math.max(queueMax, ...r.stats.queueSizes)
       if (r.stats.homeTermEvents.length) homeTermBad.push(`[${majorId}/${year}] home term has on-campus events: ` + r.stats.homeTermEvents.slice(0, 4).map((x) => x.id).join(','))
       if (Array.isArray(r.stats.timeline.mayOrder)) mayOrderChecks.push({ year, majorId, route, list: r.stats.timeline.mayOrder })
+      winterBad.checks += r.stats.winterChecks || 0
+      winterBad.missing += r.stats.winterMissing || 0
+      winterBad.order += r.stats.winterOrderBad || 0
       diag.baoyan.push(...r.ctx.diag.baoyan)
       diag.cet.push(...r.ctx.diag.cet)
       diag.kaoyan.push(...r.ctx.diag.kaoyan)
@@ -988,24 +1021,39 @@ function checkRouteEnding(cfg, r, errs) {
 
 /* ---------------- 开局暑假 / 旅游 / 家乡 / 数据检查 ---------------- */
 // 开局暑假：14 专业都能被录取（直接够线或调剂），joke 不暴露专业 id
-const startupAudit = { lines: Object.keys(su.MAJOR_ADMISSION_LINES || {}).length, admittedDirect: 0, adjusted: 0, idLeak: [] }
+const startupAudit = { lines: Object.keys(su.MAJOR_ADMISSION_LINES || {}).length, majors: 0, safe: 0, match: 0, close: 0, lucky: 0, idLeak: [] }
 const majorIds = Object.keys(su.MAJOR_ADMISSION_LINES)
-for (const score of [530, 560, 600, 640, 668]) {
-  for (let t = 0; t < 20; t++) {
-    const pick = [majorIds[Math.floor(Math.random() * majorIds.length)], majorIds[Math.floor(Math.random() * majorIds.length)]]
-    const res = su.resolveAdmission(score, pick, true)
-    const m = mj.majorById(res.majorId)
-    if (!m) { errors.push('admission gave unknown major ' + res.majorId); continue }
-    if (res.adjusted) startupAudit.adjusted++; else startupAudit.admittedDirect++
-    const joke = su.admissionJoke(pick, res, m, score)
-    if (joke.includes('cs') || /「[a-z]+」/.test(joke)) startupAudit.idLeak.push(joke.slice(0, 60))
-  }
-}
-// 每个专业单独填、分数 668 时都能直接录取
 for (const id of majorIds) {
-  if (668 < su.MAJOR_ADMISSION_LINES[id]) errors.push('line above max score: ' + id)
+  for (let t = 0; t < 200; t++) {
+    const score = su.rollGaokaoScore(id)
+    if (score < 480 || score > 692) errors.push('gaokao score out of range: ' + id + ' ' + score)
+    const verdict = su.admissionVerdict(score, id)
+    if (!['safe', 'match', 'close', 'lucky'].includes(verdict.id)) {
+      errors.push('unknown admission verdict: ' + verdict.id)
+      continue
+    }
+    const m = mj.majorById(id)
+    if (!m) { errors.push('unknown major: ' + id); continue }
+    if (!startupAudit[verdict.id] && startupAudit[verdict.id] !== 0) startupAudit[verdict.id] = 0
+    startupAudit[verdict.id]++
+    const joke = su.admissionJoke(m, score, verdict)
+    if (joke.includes(id) || /「[a-z]+」/.test(joke)) startupAudit.idLeak.push(joke.slice(0, 60))
+  }
+  startupAudit.majors++
+}
+// 每个专业参考线都应在合理区间；开局只选一个专业，不再有调剂
+for (const id of majorIds) {
   const line1 = su.admissionLineOf(mj.majorById(id))
-  if (typeof line1 !== 'number') errors.push('missing line for ' + id)
+  if (typeof line1 !== 'number' || line1 < 480 || line1 > 692) errors.push('missing / invalid line for ' + id)
+}
+// 毕业方向必须有增有减，不能出现全加选项
+if (!Array.isArray(su.STARTUP_DIRECTIONS) || su.STARTUP_DIRECTIONS.length < 4) {
+  errors.push('STARTUP_DIRECTIONS missing or too few')
+} else {
+  for (const d of su.STARTUP_DIRECTIONS) {
+    const vals = Object.values(d.e || {}).map(Number)
+    if (!vals.some((v) => v > 0) || !vals.some((v) => v < 0)) errors.push('startup direction lacks tradeoff: ' + d.id)
+  }
 }
 // 家乡票价：山东 16 地市 + 外省，票价体现差异
 const hs = ca.HOMETOWNS
@@ -1074,6 +1122,8 @@ for (const check of mayOrderChecks) {
 // 汇总
 const avgQueue = queueTotal / Math.max(1, queueMonths)
 const totalRuns = runs.length
+if (winterBad.missing) errors.push(`寒假缺抢票/年夜饭：${winterBad.missing}/${winterBad.checks}`)
+if (winterBad.order) errors.push(`寒假事件顺序错误：${winterBad.order}/${winterBad.checks}`)
 const badEndings = runs.filter((r) => ['end_dropout', 'end_suspension', 'end_delay'].includes(r.endingId)).length
 const grades = { S: 0, A: 0, B: 0, C: 0 }
 
@@ -1098,6 +1148,7 @@ console.log(`社交月: ${socialMonths} · 聚餐+刮刮乐缺失: ${socialBad}`
 console.log(`居家学期不变量违规: ${homeTermBad.length}${homeTermBad.length ? ' → ' + homeTermBad.slice(0, 3).join(' ; ') : ''}`)
 console.log(`居家学期判定: ${JSON.stringify(homeChecks)}`)
 console.log(`2022 年 5 月顺序: 校验 ${mayOk} 局 · 缺 unlock ${mayUnlockMissing} · 顺序错 ${mayOrderBad}`)
+console.log(`寒假顺序: 校验 ${winterBad.checks} 次 · 缺抢票/年夜饭 ${winterBad.missing} · 顺序错 ${winterBad.order}`)
 for (const s of maySamples) console.log(`  sample ${s.year}/${s.majorId}/${s.route}: ${s.q.join(' | ')}`)
 console.log(`开局录取审计: ${JSON.stringify(startupAudit)}`)
 console.log(`旅游分级: ${JSON.stringify(tierCounts)} · 景点总数 ${spotCount}`)

@@ -575,7 +575,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "e": {
           "social": 4,
           "mind": 3,
-          "anxiety": -2
+          "anxiety": -2,
+          "study": -2
         },
         "money": 300,
         "interview": true,
@@ -802,7 +803,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "去银行，求稳定",
         "e": {
           "social": 4,
-          "study": 2
+          "study": 2,
+          "anxiety": 2,
+          "skill": -1
         },
         "money": 500,
         "interview": true,
@@ -857,7 +860,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "e": {
           "social": 4,
           "skill": 3,
-          "experience": 3
+          "experience": 3,
+          "study": -2,
+          "body": -1
         },
         "money": 400,
         "interview": true,
@@ -902,7 +907,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "e": {
           "social": 4,
           "skill": 4,
-          "experience": 3
+          "experience": 3,
+          "study": -2,
+          "body": -1
         },
         "money": 500,
         "interview": true,
@@ -1062,7 +1069,8 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "去药企研发 / 注册实习",
         "e": {
           "skill": 4,
-          "study": 3
+          "study": 3,
+          "social": -2
         },
         "money": 500,
         "interview": true,
@@ -1125,7 +1133,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "去新能源 / 储能企业",
         "e": {
           "skill": 5,
-          "social": 2
+          "social": 2,
+          "study": -2,
+          "body": -1
         },
         "money": 600,
         "interview": true,
@@ -1179,7 +1189,9 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
         "t": "去私立学校 / 教培",
         "e": {
           "social": 4,
-          "skill": 3
+          "skill": 3,
+          "study": -1,
+          "body": -1
         },
         "money": 600,
         "interview": true,

@@ -129,6 +129,27 @@ for (const e of endingsMod.DETAIL_ENDINGS) {
   if (text.length > 220) add('warn', `AI 总结过长：${e.id} ${text.length} 字`)
 }
 
+// 8. 全加选项：三项以上属性只涨不跌，选择就失去取舍
+const BEN = ['study', 'social', 'body', 'mind', 'skill', 'experience']
+for (const { e, c } of choices) {
+  if (isErrorPath(c) || c.badEnd) continue
+  if (c.research || c.comp || c.vol) continue
+  let benefit = 0
+  let cost = 0
+  for (const k of BEN) {
+    const v = Number(c.e?.[k] || 0)
+    if (v > 0) benefit += 1
+    else if (v < 0) cost += 1
+  }
+  const anx = Number(c.e?.anxiety || 0)
+  if (anx < 0) benefit += 1
+  else if (anx > 0) cost += 1
+  const money = Number(c.money || 0)
+  if (money < 0) cost += 1
+  else if (money > 0) benefit += 1
+  if (benefit >= 3 && cost === 0) add('warn', `全加选项：${e.id}「${c.t}」${JSON.stringify(c.e)}${money ? ' money=' + money : ''}`)
+}
+
 const total = issues.critical.length + issues.warn.length
 console.log(`\n青大模拟器审计：${events.length} 个事件，${choices.length} 个选项，${endingsMod.DETAIL_ENDINGS.length} 个结局`)
 console.log(`严重 ${issues.critical.length} 项 / 建议 ${issues.warn.length} 项\n`)

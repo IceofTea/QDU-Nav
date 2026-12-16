@@ -60,7 +60,7 @@ export const DETAIL_FLAVOR_EVENTS = [
     title: '五一去哪儿',
     text: '五月的青岛还没有真正热起来，但海边已经有人穿短袖了。宿舍群里有人问「五一回不回家」，下面立刻分成两派：抢票的，和准备留青玩的。你打开 12306，又看了看天气。',
     choices: [
-      { t: '回家，吃几天家里的饭', e: { mind: 4, body: 2, social: 2 }, homeTrip: true, family: 5, f: 'mayday_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
+      { t: '回家，吃几天家里的饭', e: { mind: 4, body: 2, social: 2, study: -1 }, homeTrip: true, family: 5, f: 'mayday_home', note: '你拖着箱子回到家，桌上已经摆好了你爱吃的菜。' },
       { t: '留青，去一个还没去过的地方', e: { mind: 3, experience: 2 }, travelPicker: true, f: 'mayday_travel', note: '你没有赶火车，而是跳上了一班开往海边的公交。' },
       { t: '留在学校，把作业和觉补回来', e: { study: 2, body: 3, mind: -1 }, f: 'mayday_stay', note: '空了大半的宿舍很安静，你睡了两个懒觉，下午去图书馆坐了会儿。' }
     ]

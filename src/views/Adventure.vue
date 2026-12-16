@@ -2,13 +2,13 @@
 <script setup>
 /**
  * 青大模拟器（贴吧小应用「游戏角」移植版）
- * - 简单版：4 章 16 个决策节点 + 12 种结局，选择改变学业/社交/体力/心态
+ * - 简单版：4 章 18 个决策节点 + 12 种结局，选择改变学业/社交/体力/心态
  * - 完整版：8–10 学期 / 14 专业 / 9 个入学年级（默认青大版 + 2018–2025）/ 57 个结局 / 346 事件，见 DetailGame.vue
  * - 进度与结局册仅存本机 localStorage，无后端、无云同步
  * - 简单版 12 结局经穷举模拟验证可达；完整版 57 结局均有对应路径 / 延长路线
  */
 import { ref, computed, onBeforeUnmount } from 'vue'
-import { ADV, ADV_ATTRS, ADV_ENDINGS, ADV_START, advDefault, advEndingNode } from '../data/adventure.js'
+import { ADV, ADV_ATTRS, ADV_ENDINGS, ADV_START, advDefault, advEndingNode, advCompanions, advGradLead } from '../data/adventure.js'
 import { DETAIL_ENDINGS } from '../data/adventureDetailEndings.js'
 import { useI18n } from '../i18n/index.js'
 import { getJson, setJson } from '../utils/safeStorage.js'
@@ -69,6 +69,8 @@ const attrList = computed(() =>
     v: Math.max(0, Math.min(100, Number(state.value.attrs[a.k]) || 0))
   }))
 )
+const companions = computed(() => advCompanions(state.value.attrs, state.value.flags, state.value.grad))
+const gradLead = computed(() => advGradLead(state.value.grad, companions.value.length))
 
 function save() {
   setJson(STATE_KEY, state.value)
@@ -119,6 +121,7 @@ function choose(i) {
     attrs,
     flags,
     log,
+    grad: c.grad || state.value.grad || '',
     done,
     ending,
     started: true
@@ -322,6 +325,30 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
+    <div v-if="state.grad" class="panel" style="margin-top:12px;">
+      <div class="adv-book-head">
+        <b>{{ t('adventure.gradTitle') }}</b>
+        <span>{{ t('adventure.gradSub') }}</span>
+      </div>
+      <p class="adv-grad-lead">{{ gradLead }}</p>
+      <div class="adv-grad-list">
+        <div v-for="p in companions" :key="p.k" class="adv-grad-row">
+          <span class="ag-emoji">{{ p.emoji }}</span>
+          <div class="ag-main">
+            <b>{{ p.name }}</b>
+            <p>{{ p.text }}</p>
+          </div>
+        </div>
+        <div v-if="!companions.length" class="adv-grad-row alone">
+          <span class="ag-emoji">📷</span>
+          <div class="ag-main">
+            <b>{{ t('adventure.gradAlone') }}</b>
+            <p>{{ t('adventure.gradAloneText') }}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="adv-actions">
       <button class="btn accent" @click="shareEnding">{{ t('adventure.share') }}</button>
       <button class="btn" @click="start">{{ t('adventure.playAgain') }}</button>
@@ -329,6 +356,7 @@ onBeforeUnmount(() => {
       <button class="btn ghost" @click="emit('back')">{{ t('adventure.backHome') }}</button>
     </div>
     <div v-if="shareTip" class="adv-copied">{{ shareTip }}</div>
+    <div class="adv-rank-tip">{{ t('adventure.gradRankTip') }}</div>
 
     <div class="panel" style="margin-top:14px;">
       <div class="adv-book-head">
@@ -475,6 +503,14 @@ onBeforeUnmount(() => {
 .adv-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 .adv-actions .btn { flex: 1; min-width: 110px; }
 .adv-copied { margin-top: 10px; text-align: center; font-size: 12px; color: var(--primary); font-weight: 700; }
+.adv-grad-lead { margin: 2px 0 12px; font-size: 12.5px; line-height: 1.75; color: var(--text-sub); }
+.adv-grad-list { display: flex; flex-direction: column; gap: 10px; }
+.adv-grad-row { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--soft); border: 1px solid var(--border); }
+.adv-grad-row.alone { background: var(--card); }
+.ag-emoji { flex: 0 0 auto; font-size: 20px; line-height: 1.2; }
+.ag-main b { display: block; font-size: 13px; margin-bottom: 3px; }
+.ag-main p { margin: 0; font-size: 12.5px; line-height: 1.7; color: var(--text-sub); }
+.adv-rank-tip { margin-top: 10px; padding: 9px 12px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); font-size: 11.5px; line-height: 1.7; text-align: center; }
 .adv-book-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .adv-book-head b { font-size: 14px; }
 .adv-book-head span { font-size: 12px; color: var(--text-light); }

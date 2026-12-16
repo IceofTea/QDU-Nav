@@ -22,7 +22,8 @@ import {
 } from '../../data/adventureMonths.js'
 import {
   OPENING_CASH, ALLOWANCE_TIERS, NEWBIE_GROUP_OPTIONS, SUMMER_PLANS, PREP_OPTIONS,
-  MAJOR_ADMISSION_LINES, admissionLineOf, rollGaokaoScore, resolveAdmission, admissionJoke,
+  STARTUP_DIRECTIONS,
+  MAJOR_ADMISSION_LINES, admissionLineOf, rollGaokaoScore, admissionGap, admissionVerdict, admissionJoke,
   GAOKAO_REACTIONS
 } from '../../data/adventureStartup.js'
 import {
@@ -73,13 +74,13 @@ const CLASSIC_KEY = 'qdu_adv_endings_v1'
 const TOTAL_ENDINGS = computed(() => ADV_ENDINGS.length + DETAIL_ENDINGS.length)
 
 const STARTUP_STEPS = [
-  { id: 'score', label: '查分', emoji: '📝' },
-  { id: 'prefs', label: '填志愿', emoji: '🎓' },
+  { id: 'score', label: '查分选专业', emoji: '📝' },
   { id: 'admission', label: '录取', emoji: '📨' },
   { id: 'allowance', label: '生活费', emoji: '💰' },
   { id: 'loan', label: '助学贷款', emoji: '🏦' },
   { id: 'group', label: '新生群', emoji: '💬' },
   { id: 'summer', label: '暑假安排', emoji: '🏖️' },
+  { id: 'direction', label: '毕业方向', emoji: '🧭' },
   { id: 'license', label: '驾照', emoji: '🚗' },
   { id: 'prep', label: '开学准备', emoji: '🎒' }
 ]
@@ -165,8 +166,7 @@ function defaultStartup(year = 0) {
     score: 0,
     scoreRolled: false,
     scoreReaction: '',
-    prefs: [],
-    obeyAdjust: true,
+    majorChoice: '',
     admission: null,
     allowanceTier: 'normal',
     loan: false,
@@ -174,6 +174,8 @@ function defaultStartup(year = 0) {
     groupNote: '',
     summerPlan: null,
     summerNote: '',
+    direction: null,
+    directionNote: '',
     license: null,
     licenseNote: '',
     prep: null,
@@ -260,6 +262,7 @@ function defaultState() {
     dormPlan: 'normal',
     dormMood: 70,
     familyScore: 60,
+    romance: { met: false, level: 0, stage: 0, note: '' },
     gradPhoto: null,
     takeoutVigilance: 0,
     lastBudget: '',
@@ -357,6 +360,13 @@ function normalizeState(saved) {
   out.queue = Array.isArray(saved.queue) ? saved.queue.filter((id) => eventById(id)) : []
   out.ledger = Array.isArray(saved.ledger) ? saved.ledger : []
   out.startup = { ...defaultStartup(saved.year), ...(saved.startup && typeof saved.startup === 'object' ? saved.startup : {}) }
+  if (!out.startup.majorChoice && Array.isArray(out.startup.prefs) && out.startup.prefs.length) {
+    out.startup.majorChoice = out.startup.prefs[0]
+  }
+  if (!out.startup.majorChoice && out.startup.step !== 'score' && out.majorId) out.startup.majorChoice = out.majorId
+  if (out.startup.step === 'prefs') out.startup.step = 'score'
+  delete out.startup.prefs
+  delete out.startup.obeyAdjust
   out.startup.date = Number(saved.year) === 2020 ? '7 月 10 日' : '6 月 10 日'
   out.graduation = { ...defaultGraduation(), ...(saved.graduation && typeof saved.graduation === 'object' ? saved.graduation : {}) }
   if (saved.phase === 'graduation') out.phase = 'ending'
@@ -382,6 +392,12 @@ function normalizeState(saved) {
   out.dormPlan = saved.dormPlan || 'normal'
   out.dormMood = saved.dormMood == null ? 70 : clamp(saved.dormMood, 0, 100)
   out.familyScore = saved.familyScore == null ? 60 : clamp(saved.familyScore, 0, 100)
+  out.romance = {
+    met: false, level: 0, stage: 0, note: '',
+    ...(saved.romance && typeof saved.romance === 'object' ? saved.romance : {})
+  }
+  out.romance.level = clamp(out.romance.level, 0, 6)
+  out.romance.stage = Math.max(0, Number(out.romance.stage) || 0)
   out.cookMonths = Math.max(0, Number(saved.cookMonths) || 0)
   out.cookSaved = Math.max(0, Number(saved.cookSaved) || 0)
   out.lotteryBuys = Math.max(0, Number(saved.lotteryBuys) || 0)
@@ -949,6 +965,7 @@ const endingEpilogue = computed(() => {
     else if (who.mates) out.push('毕业照那天，室友帮你把学士帽扶正。你们没说什么煽情的话，只在散场后一起吃了顿饭。')
     else if (who.friends) out.push('毕业照那天，朋友从别的校区赶来，抱着花在图书馆门口等你。你才知道，有些关系不需要天天联系。')
     else out.push('毕业照那天，你一个人拍完了照。人群散得很快，但你还是把那张照片好好收了起来。')
+    if (who.partner) out.push('毕业照那天，TA 站在人群边上等你。拍完照你们没有马上走，在图书馆门口坐到太阳落下去。')
   }
   return out
 })
@@ -956,10 +973,12 @@ function gradAttendance(choice) {
   const family = Number(state.value.familyScore) || 60
   const social = Number(state.value.attrs.social) || 0
   const dorm = Number(state.value.dormMood) || 70
-  if (choice === 'all') return { parents: family >= 50, mates: dorm >= 45, friends: social >= 55, family, social, dorm }
-  if (choice === 'friends') return { parents: family >= 80, mates: dorm >= 50, friends: social >= 45, family, social, dorm }
-  if (choice === 'alone') return { parents: family >= 80, mates: dorm >= 80, friends: false, family, social, dorm }
-  return { parents: family >= 65, mates: dorm >= 55, friends: social >= 55, family, social, dorm }
+  const romance = Number(state.value.romance?.level) || 0
+  const partner = !!state.value.romance?.met && romance >= 4
+  if (choice === 'all') return { parents: family >= 50, mates: dorm >= 45, friends: social >= 55, partner, family, social, dorm, romance }
+  if (choice === 'friends') return { parents: family >= 80, mates: dorm >= 50, friends: social >= 45, partner, family, social, dorm, romance }
+  if (choice === 'alone') return { parents: family >= 80, mates: dorm >= 80, friends: false, partner, family, social, dorm, romance }
+  return { parents: family >= 65, mates: dorm >= 55, friends: social >= 55, partner, family, social, dorm, romance }
 }
 const graduationPhotoLead = computed(() => {
   const choice = state.value.gradPhoto?.choice
@@ -974,6 +993,7 @@ const graduationPhotoLead = computed(() => {
     return '你没有惊动太多人，只叫了室友和几个走得近的朋友。人不多，但每一个都是你这四年真正说过心里话的人。'
   }
   if (choice === 'alone') {
+    if (who.partner) return '你本来打算一个人拍完就走。TA 还是来了，站在图书馆门口，手里拿着两杯奶茶。你没有问 TA 怎么知道的，只是把学士帽递过去，让 TA 帮你扶正。'
     if (who.parents || who.mates) return '你本来打算一个人拍完就走。可爸妈还是赶来了，室友也下楼找你，你只好站回去，重新笑了一次。'
     return '你拍完集体照，没有再多留。人群散得很快，图书馆门口又恢复了平时的样子。'
   }
@@ -989,6 +1009,14 @@ const graduationCompanions = computed(() => {
       text: who.family >= 75
         ? '妈妈帮你把学士服的领子翻好，爸爸站在旁边举着手机，拍了很多张你的单人照。中午他们请你吃了顿饭，点的都是你爱吃的。'
         : '爸妈还是来了。妈妈说你瘦了，爸爸说「挺好，像个大人的样子」。他们没能待到晚上，但走之前把你的宿舍收拾了一遍。'
+    })
+  }
+  if (who.partner) {
+    out.push({
+      emoji: '💗', label: '对象',
+      text: who.romance >= 5
+        ? 'TA 提前半小时到，帮你把学士服的褶皱拉平。拍完照，你们没有急着走，在图书馆门口坐到人群散得差不多。'
+        : 'TA 抱着一小束花站在台阶下面。你们拍了一张合照，谁都没说「以后」，但都听懂了。'
     })
   }
   if (who.mates) {
@@ -1399,12 +1427,7 @@ function startNew() {
   save()
 }
 function startupRollScore() {
-  if (startup.value.scoreRolled) return
-  const score = rollGaokaoScore()
-  state.value.startup.score = score
-  state.value.startup.scoreRolled = true
-  state.value.startup.scoreReaction = GAOKAO_REACTIONS[Math.floor(Math.random() * GAOKAO_REACTIONS.length)]
-  save()
+  startupRevealScore()
 }
 function startupStepTo(step) {
   state.value.startup.step = step
@@ -1412,40 +1435,40 @@ function startupStepTo(step) {
   save()
   if (typeof window !== 'undefined') window.scrollTo(0, 0)
 }
-function startupTogglePref(id) {
-  if (startup.value.step !== 'prefs') return
-  const prefs = (startup.value.prefs || []).slice()
-  const idx = prefs.indexOf(id)
-  if (idx >= 0) prefs.splice(idx, 1)
-  else if (prefs.length < 3) prefs.push(id)
-  else { setTip('最多填 3 个平行志愿，先撤掉一个再选。'); return }
-  state.value.startup.prefs = prefs
+function startupChooseMajor(id) {
+  if (startup.value.scoreRolled) return
+  if (!majorById(id)) return
+  state.value.startup.majorChoice = id
+  selectedMajor.value = id
   save()
-}
-function startupPrefRank(id) {
-  const i = (startup.value.prefs || []).indexOf(id)
-  return i >= 0 ? i + 1 : 0
 }
 function startupLineOf(id) {
   return Number(MAJOR_ADMISSION_LINES[id] ?? 560)
 }
-function startupPrefBucket(id) {
-  const diff = startupScore.value - startupLineOf(id)
-  if (diff >= 18) return { label: '稳', tone: 'stable' }
-  if (diff >= 0) return { label: '可冲', tone: 'reach' }
-  if (diff >= -20) return { label: '风险', tone: 'risk' }
-  return { label: '很悬', tone: 'far' }
+/** 专业热度只用于选专业时的星级提示，不再作为录取门槛。 */
+function startupMajorHeat(id) {
+  const line = startupLineOf(id)
+  if (line >= 610) return 5
+  if (line >= 590) return 4
+  if (line >= 570) return 3
+  if (line >= 550) return 2
+  return 1
 }
-function startupSubmitPrefs() {
-  if (!startup.value.scoreRolled) { setTip('先查分，再填志愿。'); return }
-  if (!(startup.value.prefs || []).length) { setTip('至少填一个专业倾向，平行志愿才有的投。'); return }
-  const prefs = startup.value.prefs.slice()
-  const res = resolveAdmission(startup.value.score, prefs, true)
-  const m = majorById(res.majorId)
+function startupRevealScore() {
+  if (startup.value.scoreRolled) return
+  const id = startup.value.majorChoice
+  if (!id) { setTip('先选一个你真想读的专业，再揭晓分数。'); return }
+  const m = majorById(id)
+  if (!m) return
+  const score = rollGaokaoScore(id)
+  const verdict = admissionVerdict(score, id)
   state.value.majorId = m.id
   state.value.attrs = newAttrs(m)
+  applyEffects(verdict.e || {})
+  state.value.startup.score = score
+  state.value.startup.scoreRolled = true
+  state.value.startup.scoreReaction = GAOKAO_REACTIONS[Math.floor(Math.random() * GAOKAO_REACTIONS.length)]
   state.value.startup.admission = {
-    ...res,
     majorId: m.id,
     majorName: m.name,
     college: m.college,
@@ -1453,16 +1476,21 @@ function startupSubmitPrefs() {
     desc: m.desc,
     tags: m.tags,
     phdNote: m.phdNote,
-    prefNames: prefs.map((id) => majorById(id).name),
-    joke: admissionJoke(prefs, res, m, startup.value.score),
-    line: res.line
+    score,
+    line: admissionLineOf(id),
+    gap: admissionGap(score, id),
+    verdict: verdict.id,
+    verdictLabel: verdict.label,
+    verdictTone: verdict.tone,
+    verdictLine: verdict.line,
+    joke: admissionJoke(m, score, verdict)
   }
-  selectedMajor.value = m.id
-  state.value.startup.flash = '志愿表已提交，山东省教育招生考试院投档完成。'
-  state.value.startup.step = 'admission'
+  addChoiceFlag('startup_major_' + m.id)
+  state.value.startup.flash = verdict.line
   save()
   if (typeof window !== 'undefined') window.scrollTo(0, 0)
 }
+
 function startupChooseTier(tierId) {
   if (!ECONOMY.allowanceTiers[tierId]) return
   state.value.startup.allowanceTier = tierId
@@ -1510,6 +1538,18 @@ function startupChooseSummer(id) {
   if (opt.f) addChoiceFlag(opt.f)
   state.value.startup.summerPlan = id
   state.value.startup.summerNote = opt.note
+  state.value.startup.flash = opt.note
+  state.value.startup.step = 'direction'
+  save()
+  if (typeof window !== 'undefined') window.scrollTo(0, 0)
+}
+function startupChooseDirection(id) {
+  const opt = STARTUP_DIRECTIONS.find((x) => x.id === id)
+  if (!opt) return
+  if (!startupApplyOption(opt)) return
+  if (opt.route) setRoute(opt.route, { force: true })
+  state.value.startup.direction = id
+  state.value.startup.directionNote = opt.note
   state.value.startup.flash = opt.note
   state.value.startup.step = 'license'
   save()
@@ -1945,13 +1985,26 @@ function choose(i, opts = {}) {
   if (c.family) state.value.familyScore = clamp((Number(state.value.familyScore) || 60) + Number(c.family), 0, 100)
   if (c.homeTrip) state.value.familyScore = clamp((Number(state.value.familyScore) || 60) + 3, 0, 100)
   if (c.takeoutVigilance) state.value.takeoutVigilance = Math.min(9, (Number(state.value.takeoutVigilance) || 0) + Number(c.takeoutVigilance))
+  if (c.romance) {
+    const cur = state.value.romance || { met: false, level: 0, stage: 0, note: '' }
+    const delta = Number(c.romance) || 0
+    const level = clamp((Number(cur.level) || 0) + delta, 0, 6)
+    state.value.romance = {
+      ...cur,
+      met: cur.met || delta > 0,
+      level,
+      stage: state.value.stage,
+      note: c.romanceNote || cur.note || ''
+    }
+    addChip('romance', '💗', '关系变化', (delta > 0 ? '+' : '') + delta, delta > 0 ? 'up' : 'down')
+  }
   if (c.gradPhoto) {
     state.value.gradPhoto = { choice: c.gradPhoto, stage: state.value.stage, absMonth: state.value.absMonth }
     const who = gradAttendance(c.gradPhoto)
     if (c.gradPhoto === 'all' && !who.parents) { adjustAttr('mind', -2); extraNote += ' 爸妈最终没能来，你在视频里给他们看了图书馆门口的台阶。' }
     if (c.gradPhoto === 'friends' && !who.friends) { adjustAttr('mind', -1); extraNote += ' 约的人没来齐，最后是室友陪你拍完了照。' }
     if (c.gradPhoto === 'all' && who.parents && who.friends && who.mates) { adjustAttr('mind', 2); extraNote += ' 那天该来的人都来了，照片里没有空位。' }
-    if (c.gradPhoto === 'alone' && (who.parents || who.mates)) extraNote += ' 你以为会是一个人，结果还是有人记得这一天。'
+    if (c.gradPhoto === 'alone' && (who.parents || who.mates || who.partner)) extraNote += ' 你以为会是一个人，结果还是有人记得这一天。'
   }
   if (c.cookDevice) {
     state.value.cookMonths = 0
@@ -3217,7 +3270,7 @@ onBeforeUnmount(() => {
     <template v-if="phase === 'config'">
       <div class="detail-hero">
         <div class="dh-badge">青岛大学 · 四年生活模拟</div>
-        <div class="dh-title">四十个月，从金家岭到浮山</div>
+        <div class="dh-title">四十个月，从报到到毕业</div>
         <div class="dh-sub">{{ DETAIL_ENDINGS.length }} 个完整版结局 + 简单版 {{ ADV_ENDINGS.length }} 个 = 共 {{ TOTAL_ENDINGS }} 个 · {{ DETAIL_LEGENDS.length }} 条校园传说 · 8 学期（临床 10 学期）</div>
         <div class="dh-chips">
           <span>开局暑假</span>
@@ -3292,7 +3345,7 @@ onBeforeUnmount(() => {
         <span class="tag">都在开局暑假里</span>
       </div>
       <div class="gender-note">
-        开局固定考上青岛大学，但专业不是直接挑的：先看高考分，填最多 3 个专业倾向（平行志愿），按分数与各专业参考线投档；都没够线会在青大校内调剂，还配一段招生办风格的调侃。生活费档位、助学贷款、新生群、暑假安排、驾照和开学准备，也都在这个暑假一步步选。
+        开局固定考上青岛大学，但专业和专业之外的路线都由你定：查分前先选 1 个真想读的专业，分数揭晓后没有平行志愿、没有调剂，你会带着「稳录 / 压线 / 捡漏」的心情走进校门。生活费、助学贷款、新生群、暑假安排、毕业方向和开学准备，也都在这个暑假一步步选。
       </div>
 
       <div class="detail-actions">
@@ -3336,75 +3389,70 @@ onBeforeUnmount(() => {
 
       <div v-if="startup.flash" class="startup-flash">{{ startup.flash }}</div>
 
-      <!-- 1. 查分 -->
+      <!-- 1. 查分 + 选专业 -->
       <div v-if="startup.step === 'score'" class="startup-card">
-        <div class="sc-title">📝 查分</div>
-        <p class="sc-text">高考结束后的第 1 步。你坐在家里那台旧电脑前，输入准考证号，准备看那串决定接下来四年的数字。开局固定会被青岛大学录取，但专业要看分数、志愿和调剂。</p>
-        <div v-if="!startup.scoreRolled" class="startup-actions">
-          <button class="btn accent" @click="startupRollScore">输入准考证号，查分</button>
+        <div class="sc-title">📝 查分前，先选一个专业</div>
+        <p class="sc-text">查分页面已经打开，但你还没点。志愿表上只能填一个专业——没有平行志愿，也没有调剂。选一个你真想读四年的，再揭晓分数。</p>
+        <div class="startup-score" :class="{ mystery: !startup.scoreRolled }">
+          <span>你的高考总分</span>
+          <b>{{ startup.scoreRolled ? startupScore : '？？？' }}</b>
+          <em>/ 750</em>
         </div>
-        <template v-else>
-          <div class="startup-score">
-            <span>你的高考总分</span>
-            <b>{{ startupScore }}</b>
-            <em>/ 750</em>
+        <template v-if="!startup.scoreRolled">
+          <div class="pref-progress">已选：{{ startup.majorChoice ? majorById(startup.majorChoice)?.name : '还没选' }}</div>
+          <div class="pref-grid">
+            <button
+              v-for="m in DETAIL_MAJORS"
+              :key="m.id"
+              class="pref-card"
+              :class="{ active: startup.majorChoice === m.id }"
+              @click="startupChooseMajor(m.id)"
+            >
+              <b>{{ m.name }}</b>
+              <span>{{ m.college }} · {{ m.campus }}</span>
+              <em>
+                热度 {{ '★'.repeat(startupMajorHeat(m.id)) }}{{ '☆'.repeat(5 - startupMajorHeat(m.id)) }}
+                <i class="pref-tags">{{ (m.tags || []).slice(0, 2).join(' / ') }}</i>
+              </em>
+            </button>
           </div>
-          <p class="sc-text">{{ startup.scoreReaction }}</p>
-          <div class="sc-hint">分数越高，第一志愿越稳；分数不够热门专业，就会被调剂到别处。填志愿前先看清各专业的参考线。</div>
           <div class="startup-actions">
-            <button class="btn accent" @click="startupStepTo('prefs')">去填专业志愿 →</button>
+            <button class="btn accent" :disabled="!startup.majorChoice" @click="startupRevealScore">揭晓分数 →</button>
+          </div>
+          <p class="sc-hint">分数会在这个专业往年参考线附近浮动。无论高低，你都会被这个专业录取；差别在于你带着什么心情走进校门。</p>
+        </template>
+        <template v-else>
+          <p class="sc-text">{{ startup.scoreReaction }}</p>
+          <div class="sc-hint">你选的是 <b>{{ startupAdmission?.majorName }}</b>。分数已经揭晓，接下来看录取结果。</div>
+          <div class="startup-actions">
+            <button class="btn accent" @click="startupStepTo('admission')">看录取结果 →</button>
           </div>
         </template>
       </div>
 
-      <!-- 2. 填志愿 -->
-      <div v-else-if="startup.step === 'prefs'" class="startup-card">
-        <div class="sc-title">🎓 填专业志愿</div>
-        <p class="sc-text">你的分数是 <b>{{ startupScore }}</b> 分。最多填 3 个平行志愿，按你选择的顺序投档：够线就录，不够就往下看。<b>服从校内调剂</b>——都没够线时，招生办会把你安排到青大其他专业。</p>
-        <div class="pref-progress">已选 {{ (startup.prefs || []).length }} / 3 个倾向<span v-if="(startup.prefs || []).length">：{{ (startup.prefs || []).map((id) => majorById(id)?.name).join(' → ') }}</span></div>
-        <div class="pref-grid">
-          <button
-            v-for="m in DETAIL_MAJORS"
-            :key="m.id"
-            class="pref-card"
-            :class="{ active: startupPrefRank(m.id) > 0 }"
-            @click="startupTogglePref(m.id)"
-          >
-            <span v-if="startupPrefRank(m.id)" class="pref-rank">{{ startupPrefRank(m.id) }}</span>
-            <b>{{ m.name }}</b>
-            <span>{{ m.college }} · {{ m.campus }}</span>
-            <em>
-              参考线 {{ startupLineOf(m.id) }}
-              <i class="pref-bucket" :class="startupPrefBucket(m.id).tone">{{ startupPrefBucket(m.id).label }}</i>
-            </em>
-          </button>
-        </div>
-        <div class="startup-actions">
-          <button class="btn accent" :disabled="!(startup.prefs || []).length" @click="startupSubmitPrefs">提交志愿表，等投档 →</button>
-        </div>
-        <p class="sc-hint">参考线是游戏内的叙事数值，不是真实录取线。第一志愿冲高的代价，可能是被调剂到冷门专业。</p>
-      </div>
-
-      <!-- 3. 录取 -->
+      <!-- 2. 录取 -->
       <div v-else-if="startup.step === 'admission'" class="startup-card">
         <div class="sc-title">📨 录取结果</div>
         <template v-if="startupAdmission">
-          <div class="admit-badge" :class="{ adjusted: startupAdmission.adjusted }">
-            {{ startupAdmission.adjusted ? '校内调剂录取' : ('第 ' + (startupAdmission.rank || 1) + ' 志愿录取') }}
-          </div>
+          <div class="admit-badge" :class="startupAdmission.verdictTone">{{ startupAdmission.verdictLabel }}</div>
           <div class="admit-major">
             <b>{{ startupAdmission.majorName }}</b>
             <span>{{ startupAdmission.college }} · {{ startupAdmission.campus }}</span>
           </div>
+          <div class="startup-score">
+            <span>高考总分</span>
+            <b>{{ startupAdmission.score }}</b>
+            <em>/ 750</em>
+          </div>
+          <p class="sc-text muted">专业往年参考线 {{ startupAdmission.line }} · 你{{ startupAdmission.gap >= 0 ? '高出' : '低了' }} {{ Math.abs(startupAdmission.gap) }} 分</p>
           <p class="sc-text">{{ startupAdmission.desc }}</p>
-          <p class="sc-text muted">志愿顺序：{{ (startupAdmission.prefNames || []).join(' → ') || '未填' }} · 专业参考线 {{ startupAdmission.line }}</p>
           <div class="admit-joke">「{{ startupAdmission.joke }}」</div>
           <div class="sc-hint">{{ startupAdmission.phdNote }}</div>
           <div class="startup-actions">
             <button class="btn accent" @click="startupStepTo('allowance')">收下录取通知，算算生活费 →</button>
           </div>
         </template>
-        <p v-else class="sc-text">还没有录取结果，请先回到上一步检查志愿。</p>
+        <p v-else class="sc-text">还没有录取结果，请先回到上一步揭晓分数。</p>
       </div>
 
       <!-- 4. 生活费 -->
@@ -3481,7 +3529,20 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 8. 驾照 -->
+      <!-- 8. 毕业方向 -->
+      <div v-else-if="startup.step === 'direction'" class="startup-card">
+        <div class="sc-title">🧭 开学前，先定个大概方向</div>
+        <p class="sc-text">这不是终身合同。之后每学期都可以改，但早点有一个大概方向，选课、社团和假期安排会更有数。</p>
+        <div class="startup-option-list">
+          <button v-for="o in STARTUP_DIRECTIONS" :key="o.id" class="startup-option" @click="startupChooseDirection(o.id)">
+            <b>{{ o.emoji }} {{ o.label }}</b>
+            <span>{{ o.desc }} · {{ effectTextFor(o.e) }}</span>
+          </button>
+        </div>
+        <p class="sc-hint">方向只影响开局属性和默认去向意向，后续事件仍可改；选错不会锁死。</p>
+      </div>
+
+      <!-- 9. 驾照 -->
       <div v-else-if="startup.step === 'license'" class="startup-card">
         <div class="sc-title">🚗 驾照：要不要现在报名？</div>
         <template v-if="startup.license && startup.license.enrolled">
@@ -3539,8 +3600,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="detail-toolbar">
-        <button v-if="startup.step === 'prefs'" class="btn ghost" @click="startupStepTo('score')">← 回看分数</button>
-        <button v-else-if="startup.step === 'allowance'" class="btn ghost" @click="startupStepTo('admission')">← 回看录取</button>
+        <button v-if="startup.step === 'allowance'" class="btn ghost" @click="startupStepTo('admission')">← 回看录取</button>
         <button v-else-if="startup.step === 'loan'" class="btn ghost" @click="startupStepTo('allowance')">← 改生活费</button>
         <button class="btn ghost" @click="openBook('startup')">结局册</button>
         <button class="btn ghost" @click="openGuide('intro')">导览</button>
@@ -5842,7 +5902,13 @@ onBeforeUnmount(() => {
 .pref-bucket.reach { background: #dbeafe; color: #1d4ed8; }
 .pref-bucket.risk { background: #fef3c7; color: #92400e; }
 .pref-bucket.far { background: #fee2e2; color: #991b1b; }
+.pref-tags { font-style: normal; color: var(--text-light); font-size: 9px; font-weight: 600; }
+.startup-score.mystery b { color: var(--text-light); font-size: 30px; letter-spacing: 3px; }
 .admit-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 10px; font-weight: 800; }
+.admit-badge.safe { background: #dcfce7; color: #166534; }
+.admit-badge.match { background: #dbeafe; color: #1d4ed8; }
+.admit-badge.close { background: #fef3c7; color: #92400e; }
+.admit-badge.lucky { background: #fee2e2; color: #991b1b; }
 .admit-badge.adjusted { background: #fef3c7; color: #92400e; }
 .admit-major { margin-top: 10px; }
 .admit-major b { display: block; font-size: 20px; font-weight: 900; }
