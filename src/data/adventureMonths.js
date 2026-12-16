@@ -547,7 +547,7 @@ export const DETAIL_MONTHLY_EVENTS = [
   {
     id: 'cal_welcome_gala', stage: [1], month: [3], weight: 30, tags: ['monthly', 'social', 'calendar', 'gala'],
     title: '迎新晚会',
-    text: '军训结束、期中刚过，11 月学校才办迎新晚会。操场搭起了台子，灯光架起来的时候，整个金家岭都亮了一截。辅导员在群里喊：「还缺一个上台的节目，也缺搬道具的。」室友怂恿你报名，说大学总得有一次站在灯下。',
+    text: '军训结束、期中刚过，11 月学校才办迎新晚会。操场搭起了台子，灯光架起来的时候，整个操场都亮了一截。辅导员在群里喊：「还缺一个上台的节目，也缺搬道具的。」室友怂恿你报名，说大学总得有一次站在灯下。',
     choices: [
       { t: '报名上台，唱一首歌', e: { social: 3, mind: 2, anxiety: 4, body: -2 }, comp: 2, f: 'gala_stage', note: '你站在追光里，前两句跑了调，台下还是给了掌声。' },
       { t: '去幕后搬道具、调灯光', e: { social: 2, skill: 3, body: -4 }, comp: 2, f: 'gala_crew', note: '你没上台，但整场晚会的灯都经过你的手，学院公众号还发了你的照片。' },
@@ -1331,7 +1331,7 @@ export const DETAIL_TERM_STORY_EVENTS = [
     id: 's1b_return', stage: [2], month: [1], random: false, weight: 30, tags: ['story', 'study', 'life'],
     req: { notSemester: [[2019, 2]] },
     title: '大一下返校',
-    text: '寒假结束，你拖着箱子回到金家岭。宿舍里一股潮味，阳台上的绿萝居然还活着。班群在统计补考名单，教务处通知转专业申请下周截止，社团群也在喊换届。新的学期还没正式开始，事情已经排到了月底。',
+    text: '寒假结束，你拖着箱子回到学校。宿舍里一股潮味，阳台上的绿萝居然还活着。班群在统计补考名单，教务处通知转专业申请下周截止，社团群也在喊换届。新的学期还没正式开始，事情已经排到了月底。',
     choices: [
       { t: '先去教务处问清补考和转专业流程', e: { study: 5, experience: 2, anxiety: 2 }, f: 's1b_clear', note: '你把流程记在备忘录里，发现很多事其实没有想象中那么难。' },
       { t: '和室友大扫除，把宿舍重新布置一遍', e: { social: 2, mind: 2, body: -2 }, f: 's1b_clean', note: '你们扔了三袋垃圾，换了新床帘，宿舍一下亮堂起来。' },

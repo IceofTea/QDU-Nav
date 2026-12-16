@@ -1538,7 +1538,7 @@ export const DETAIL_PROFESSIONAL_EVENTS = [
           "mind": -1
         },
         "f": "tieba_user",
-        "note": "你注册了账号，第一次发帖问「金家岭哪个食堂好吃」，收到十几条回复。"
+        "note": "你注册了账号，第一次发帖问「青大哪个食堂好吃」，收到十几条回复。"
       },
       {
         "t": "只看不发，当个潜水党",
