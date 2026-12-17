@@ -1024,9 +1024,17 @@ function checkRouteEnding(cfg, r, errs) {
 const startupAudit = { lines: Object.keys(su.MAJOR_ADMISSION_LINES || {}).length, majors: 0, safe: 0, match: 0, close: 0, lucky: 0, idLeak: [] }
 const majorIds = Object.keys(su.MAJOR_ADMISSION_LINES)
 for (const id of majorIds) {
+  const line = Number(su.MAJOR_ADMISSION_LINES[id])
+  const art = !!(su.isArtAdmission && su.isArtAdmission(id))
+  // 2020 真实口径：普通类各专业最低 553–604，音乐学艺术类文化线 409
+  if (!Number.isFinite(line) || line < (art ? 390 : 545) || line > (art ? 430 : 615)) errors.push('gaokao line out of real 2020 range: ' + id + ' ' + line)
+  const rank = su.admissionRankOf ? su.admissionRankOf(id) : 0
+  if (!art && !(rank > 0)) errors.push('missing real rank: ' + id)
+  if (art && rank !== 0) errors.push('art major should not carry ordinary rank: ' + id)
+  if (!su.admissionNameOf || !su.admissionNameOf(id)) errors.push('missing 2020 admission name: ' + id)
   for (let t = 0; t < 200; t++) {
     const score = su.rollGaokaoScore(id)
-    if (score < 480 || score > 692) errors.push('gaokao score out of range: ' + id + ' ' + score)
+    if (score < line - 12 || score > line + 30) errors.push('gaokao score out of real swing: ' + id + ' ' + score + ' (line ' + line + ')')
     const verdict = su.admissionVerdict(score, id)
     if (!['safe', 'match', 'close', 'lucky'].includes(verdict.id)) {
       errors.push('unknown admission verdict: ' + verdict.id)
@@ -1041,10 +1049,11 @@ for (const id of majorIds) {
   }
   startupAudit.majors++
 }
-// 每个专业参考线都应在合理区间；开局只选一个专业，不再有调剂
+// 每个专业参考线都应在 2020 真实区间；开局只选一个专业，不再有调剂
 for (const id of majorIds) {
   const line1 = su.admissionLineOf(mj.majorById(id))
-  if (typeof line1 !== 'number' || line1 < 480 || line1 > 692) errors.push('missing / invalid line for ' + id)
+  const art = !!(su.isArtAdmission && su.isArtAdmission(id))
+  if (typeof line1 !== 'number' || line1 < (art ? 390 : 545) || line1 > (art ? 430 : 615)) errors.push('missing / invalid line for ' + id)
 }
 // 毕业方向必须有增有减，不能出现全加选项
 if (!Array.isArray(su.STARTUP_DIRECTIONS) || su.STARTUP_DIRECTIONS.length < 4) {

@@ -4,29 +4,124 @@
  * 1. 配置页只选性别 / 入学年级 / 家乡；其余全部放进「高考后暑假」；
  * 2. 2020 级高考因疫情推迟到 7 月 10 日结束，其余年级按 6 月 10 日；
  * 3. 分数先显示「？？？」，玩家只选 1 个真想读的专业，再揭晓分数；
- *    不设平行志愿、不调剂，分数只决定「稳录 / 压线 / 捡漏」的开局心态；
+ *    不设平行志愿、不调剂，分数只决定「稳录 / 压线 / 差几分 / 捡漏」的开局心态；
  * 4. 生活费档位、助学贷款、新生群、暑假安排、毕业方向、开学准备都在暑假里选。
+ *
+ * 分数依据（2020 年山东新高考第一年，3+3 不分文理）：
+ * - 山东省教育招生考试院：2020 山东普通类一段线 449、特殊类型招生控制线 532；
+ * - 青岛大学本科招生信息网《青岛大学2020年山东省普通类常规批录取情况》(2020-08-21)：
+ *   山东普通类计划 3677 人，最高分 647（参考位次 5376，出自临床医学 5+3 一体化，
+ *   该专业最低分 615 / 位次 17773），最低分 566（位次 60041，纺织类）；
+ * - 分专业最低分与位次取自青岛大学 2020 年山东分专业录取公开统计（见各专业行注释）。
+ * 2020 年部分专业按大类招生，游戏取对应大类最低分；2021 年起分数线有浮动，
+ * 游戏统一用「2020 年山东参考线」作为志愿参考（就像填志愿时看往年数据）。
  */
 import { majorById } from './adventureMajors.js'
 
 export const OPENING_CASH = 1500
 
-/** 各专业在山东的「游戏内录取参考线」（满分 750，仅作叙事，不是真实分数线）。 */
+/** 2020 年山东普通类常规批 · 青岛大学各专业（类）最低录取分。 */
 export const MAJOR_ADMISSION_LINES = {
-  cs: 622,
-  clinical: 614,
-  law: 598,
-  econ: 592,
-  electrical: 588,
-  math: 580,
-  auto: 576,
-  pharm: 570,
-  english: 568,
-  chinese: 564,
-  material: 556,
-  edu: 544,
-  textile: 536,
-  music: 508
+  cs: 587,         // 计算机类（计算机科学与技术、信息安全、物联网工程）587，位次 37677
+  clinical: 604,   // 临床医学（五年制）604，位次 24354（5+3 一体化最低 615，位次 17773）
+  law: 587,        // 法学 587，位次 37677
+  econ: 578,       // 经济学类 578，位次 46631
+  electrical: 584, // 电气工程及其自动化 584，位次 40517
+  math: 580,       // 数学类 580，位次 44579
+  auto: 580,       // 自动化 580，位次 44579
+  pharm: 584,      // 药学 584，位次 40517
+  english: 597,    // 英语 597，位次 29302
+  chinese: 586,    // 汉语言文学 586，位次 38627
+  material: 574,   // 材料类 574，位次 50872
+  edu: 553,        // 小学教育：2020 普通类未单列，取省属公费师范生最低 553，位次 77418
+  textile: 566,    // 纺织类 566，位次 60041（青大 2020 山东普通类最低分）
+  music: 409       // 音乐学（理论方向）文化最低 409，专业最低 75.07；艺术类综合分录取
+}
+
+/** 2020 年山东对应最低位次（普通类）；艺术类不按普通类位次，记 0。 */
+export const MAJOR_ADMISSION_RANKS = {
+  cs: 37677,
+  clinical: 24354,
+  law: 37677,
+  econ: 46631,
+  electrical: 40517,
+  math: 44579,
+  auto: 44579,
+  pharm: 40517,
+  english: 29302,
+  chinese: 38627,
+  material: 50872,
+  edu: 77418,
+  textile: 60041,
+  music: 0
+}
+
+/** 2020 年实际招生专业（类）名称，用于录取页说明。 */
+export const MAJOR_ADMISSION_NAMES = {
+  cs: '计算机类（计算机科学与技术、信息安全、物联网工程）',
+  clinical: '临床医学（五年制）',
+  law: '法学',
+  econ: '经济学类',
+  electrical: '电气工程及其自动化',
+  math: '数学类',
+  auto: '自动化',
+  pharm: '药学',
+  english: '英语',
+  chinese: '汉语言文学',
+  material: '材料类',
+  edu: '小学教育（省属公费师范生）',
+  textile: '纺织类',
+  music: '音乐学（理论方向，文化线）'
+}
+
+/** 艺术类走综合分/专业成绩，分数与位次不套用普通类口径。 */
+export const MAJOR_ADMISSION_ART = { music: true }
+
+/** 2020 山东新高考公共参考数据。 */
+export const GAOKAO_2020 = {
+  year: 2020,
+  province: '山东',
+  mode: '夏季高考 · 综合改革（3+3，不分文理）',
+  firstLine: 449,
+  specialLine: 532,
+  artCultureLine: 314,
+  qduMin: 566,
+  qduMinRank: 60041,
+  qduMax: 647,
+  qduMaxRank: 5376,
+  qdu5plus3Line: 615,
+  qdu5plus3Rank: 17773,
+  qduMaxNote: '最高分 647 出自临床医学（5+3 一体化），该专业最低 615（位次 17773）',
+  source: '青岛大学本科招生信息网 2020-08-21'
+}
+
+/** 2020 山东一分一段（部分锚点，分数降序 / 累计位次）；用于把分数换算成全省位次。 */
+const RANK_ANCHORS_2020 = [
+  [650, 4680], [647, 5376], [640, 7270], [630, 10776], [620, 15164],
+  [615, 17773], [610, 20628], [608, 21845], [607, 22419], [604, 24354],
+  [603, 24984], [600, 27082], [599, 27808], [597, 29302], [594, 31720],
+  [592, 33299], [589, 35860], [587, 37677], [586, 38627], [585, 39575],
+  [584, 40517], [583, 41499], [582, 42513], [580, 44579], [578, 46631],
+  [577, 47662], [574, 50872], [570, 55330], [569, 56503], [566, 60041],
+  [560, 67749], [556, 73215], [554, 75979], [550, 81768], [535, 105659],
+  [532, 110794], [449, 272673]
+]
+
+/** 分数 → 2020 山东综合改革全省位次（线性插值）；低于一段线返回 0。 */
+export function scoreRank2020(score) {
+  const s = Math.max(150, Math.min(750, Number(score) || 0))
+  if (s < 449) return 0
+  const top = RANK_ANCHORS_2020[0]
+  if (s >= top[0]) return Math.max(1, Math.round(top[1] - (s - top[0]) * 300))
+  for (let i = 0; i < RANK_ANCHORS_2020.length - 1; i++) {
+    const hi = RANK_ANCHORS_2020[i]
+    const lo = RANK_ANCHORS_2020[i + 1]
+    if (s <= hi[0] && s >= lo[0]) {
+      const t = (hi[0] - s) / (hi[0] - lo[0])
+      return Math.round(hi[1] + (lo[1] - hi[1]) * t)
+    }
+  }
+  return RANK_ANCHORS_2020[RANK_ANCHORS_2020.length - 1][1]
 }
 
 export function admissionLineOf(major) {
@@ -34,16 +129,30 @@ export function admissionLineOf(major) {
   return Number(MAJOR_ADMISSION_LINES[major.id] ?? 560)
 }
 
+export function admissionRankOf(majorOrId) {
+  const id = typeof majorOrId === 'string' ? majorOrId : majorOrId?.id
+  return Number(MAJOR_ADMISSION_RANKS[id] || 0)
+}
+
+export function admissionNameOf(majorOrId) {
+  const id = typeof majorOrId === 'string' ? majorOrId : majorOrId?.id
+  return MAJOR_ADMISSION_NAMES[id] || ''
+}
+
+export function isArtAdmission(majorOrId) {
+  const id = typeof majorOrId === 'string' ? majorOrId : majorOrId?.id
+  return !!MAJOR_ADMISSION_ART[id]
+}
+
 /**
- * 高考出分：分数围绕你选的专业参考线上下浮动。
- * 玩家先选专业、后看分，所以分数不再决定「能不能进这个专业」，
- * 只决定你是稳稳录上、压线进来，还是捡了个漏。
+ * 高考出分：分数围绕你选的专业 2020 年山东参考线上下浮动。
+ * 多数落在线上 0~25 分，也可能压线、低几分或捡漏（-12~+30）。
+ * 玩家先选专业、后看分，所以分数不决定能不能进，只决定开局心态。
  */
 export function rollGaokaoScore(majorId) {
   const line = Number(MAJOR_ADMISSION_LINES[majorId] ?? 560)
-  // 多数落在线上 0~35 分，偶尔低 20 分左右：有稳录，也有惊险。
-  const swing = Math.round(-20 + Math.random() * 58)
-  return Math.max(480, Math.min(692, line + swing))
+  const swing = Math.round(-12 + Math.random() * 42)
+  return Math.max(380, Math.min(680, line + swing))
 }
 
 export function admissionGap(score, majorId) {
@@ -53,31 +162,31 @@ export function admissionGap(score, majorId) {
 /** 分数与专业线的相对位置。不调剂，只影响开局心态和一点属性。 */
 export function admissionVerdict(score, majorId) {
   const gap = admissionGap(score, majorId)
-  if (gap >= 18) {
+  if (gap >= 14) {
     return {
       id: 'safe', label: '稳录', tone: 'safe', gap,
       e: { mind: 2, study: 1, anxiety: -1, social: -1 },
-      line: '分数高出参考线一截，录取短信来得很早。亲戚问起来，你妈说话的声音都比平时大一点。'
+      line: '你的分数高出这个专业 2020 年在山东的最低线一大截，录取短信来得很早。亲戚问起来，你妈说话的声音都比平时大一点。'
     }
   }
   if (gap >= 0) {
     return {
       id: 'match', label: '压线进', tone: 'match', gap,
       e: { study: 2, anxiety: 1, mind: -1 },
-      line: '分数刚好压着参考线。你查了三遍录取结果，才确认那个专业后面写的是「拟录取」。'
+      line: '分数刚好压在 2020 年这个专业在山东的最低线上。你查了三遍录取结果，才确认那个专业后面写的是「拟录取」。'
     }
   }
-  if (gap >= -12) {
+  if (gap >= -6) {
     return {
-      id: 'close', label: '差一点，还是进了', tone: 'close', gap,
+      id: 'close', label: '差几分，还是进了', tone: 'close', gap,
       e: { study: 2, anxiety: 2, mind: -1 },
-      line: '你比往年参考线低了几分。今年学校在山东的投档线整体下移，你还是有惊无险地进了这个专业。'
+      line: '你比 2020 年参考线低了几分。今年这个专业在山东的投档线略降，你还是有惊无险地进了。'
     }
   }
   return {
     id: 'lucky', label: '捡漏进', tone: 'lucky', gap,
     e: { study: 3, anxiety: 3, mind: -2 },
-    line: '分数离往年参考线差了一截，家里已经开始劝你「看看别的学校」。最后录取结果出来，你居然真的被这个专业接住了。'
+    line: '比 2020 年参考线低了一截，家里已经开始劝你「看看别的学校」。最后录取结果出来，今年这个专业在山东的排位比往年松了一些，你居然真的被接住了。'
   }
 }
 
@@ -86,10 +195,12 @@ export const GAOKAO_REACTIONS = [
   '出分那天，家里的 Wi-Fi 像故意和你作对，刷新了五次才看见那串数字。',
   '你妈比你先看到分数，先在客厅里喊了一声，你才慢吞吞地从房间走出来。',
   '分数出来的那一刻，你脑子里先闪过的不是分数，是高三教室后墙上的倒计时。',
-  '你一边看分数一边算排名，算完之后把手机扣在桌上，沉默了三秒。'
+  '你一边看分数一边算排名，算完之后把手机扣在桌上，沉默了三秒。',
+  '2020 年是山东新高考第一年，不分文理。查分页面先让你确认选科，再跳出总分。',
+  '7 月 26 日下午，山东的查分通道开了。你盯着屏幕，先看到一段延迟，才看到那串数字。'
 ]
 
-/** 录取通知评语：不再提平行志愿和调剂，只写你和这个专业正式对上眼的那一刻。 */
+/** 录取通知评语：只写你和这个专业正式对上眼的那一刻。 */
 export function admissionJoke(major, score, verdict) {
   const name = major?.name || '这个专业'
   const gap = Math.abs(Number(verdict?.gap) || 0)
@@ -100,9 +211,9 @@ export function admissionJoke(major, score, verdict) {
     return '压线进' + name + '，属于查分那天最不敢想、选专业时又最想赌一把的结果。你把录取页面截了图，存进一个叫「以后」的相册。'
   }
   if (verdict?.id === 'close') {
-    return '比参考线低了 ' + gap + ' 分，你本来已经做好去复读班试听的准备。最后录取结果出来，招生办只回了一句：今年线降了。你盯着屏幕，半天没说出话。'
+    return '比 2020 年参考线低了 ' + gap + ' 分，你本来已经做好去复读班试听的准备。最后录取结果出来，招生办只回了一句：今年线降了。你盯着屏幕，半天没说出话。'
   }
-  return '差 ' + gap + ' 分还能进' + name + '，你一度怀疑是不是系统出了问题。后来你才听说，今年这个专业在山东扩了几个名额。你决定不追问，先把通知书收好。'
+  return '差 ' + gap + ' 分还能进' + name + '，你一度怀疑是不是系统出了问题。后来你才听说，今年这个专业在山东的计划比往年多放了几个名额。你决定不追问，先把通知书收好。'
 }
 
 /**

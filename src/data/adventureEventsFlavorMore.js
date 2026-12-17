@@ -12,7 +12,7 @@ export const DETAIL_FLAVOR_MORE = [
   {
     id: 'flm_zaoba', stage: S, weight: 6, flavor: true, tags: ['flavor', 'life', 'study'],
     title: '早八的电梯',
-    text: '七点五十，教学楼电梯口排了二十多个人。电梯门开的一瞬间，所有人同时往前挪了半步，像一场没有裁判的起跑。',
+    text: '七点五十，东西院之间的青大路刚跳成绿灯，教学楼电梯口已经排了二十多个人。电梯门开的一瞬间，所有人同时往前挪了半步，像一场没有裁判的起跑。',
     choices: [{ t: '「算了，爬楼吧，当锻炼。」', e: { body: -1, mind: 2, experience: 1 }, f: 'flm_elevator', note: '你爬到五楼时腿有点软，但赶在老师点名前坐下了。' }]
   },
   {
@@ -42,13 +42,13 @@ export const DETAIL_FLAVOR_MORE = [
   {
     id: 'flm_kuaidi', stage: S, weight: 5, flavor: true, tags: ['flavor', 'life', 'money'],
     title: '快递站的短信',
-    text: '手机弹出短信：「您的包裹已到青岛大学驿站点，请尽快领取。」你看着取件码后面那一长串数字，开始回忆自己到底买了什么。',
+    text: '手机弹出短信：「您的包裹已到西院快递大厅（金家岭在西院菜鸟驿站），请尽快领取。」你看着取件码后面那一长串数字，开始回忆自己到底买了什么。',
     choices: [{ t: '「大概是那个说好只买一件的东西。」', e: { mind: 2, experience: 1, body: -1 }, f: 'flm_parcel', note: '取回来发现是两周前凑单买的一包衣架。你抱着箱子爬回六楼，决定下次一定理性消费。' }]
   },
   {
     id: 'flm_duck', stage: [1, 2, 3, 4], weight: 5, flavor: true, tags: ['flavor', 'life', 'fun'],
     title: '剑湖鸭子上岸了',
-    text: '剑湖的几只鸭子排成一队上岸，大摇大摆地穿过小路，路过的学生齐刷刷让出一条道。有人小声说：「这几只比我还有松弛感。」',
+    text: '剑湖的几只鸿雁和大白鹅排成一队上岸，大摇大摆地穿过小路——大家还是习惯叫它们「剑湖鸭」。路过的学生齐刷刷让出一条道。有人小声说：「这几只比我还有松弛感。」',
     choices: [{ t: '拍张照，配文「今日校园巡逻队」', e: { mind: 2, social: 1, study: -1 }, f: 'flm_duck', note: '照片发到群里，收获十二个赞和一个「又是它们」。你拍完才发现，离上课只剩五分钟。' }]
   },
   {

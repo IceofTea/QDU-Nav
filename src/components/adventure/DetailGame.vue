@@ -23,7 +23,9 @@ import {
 import {
   OPENING_CASH, ALLOWANCE_TIERS, NEWBIE_GROUP_OPTIONS, SUMMER_PLANS, PREP_OPTIONS,
   STARTUP_DIRECTIONS,
-  MAJOR_ADMISSION_LINES, admissionLineOf, rollGaokaoScore, admissionGap, admissionVerdict, admissionJoke,
+  MAJOR_ADMISSION_LINES, admissionLineOf, admissionRankOf, admissionNameOf, isArtAdmission,
+  scoreRank2020, GAOKAO_2020,
+  rollGaokaoScore, admissionGap, admissionVerdict, admissionJoke,
   GAOKAO_REACTIONS
 } from '../../data/adventureStartup.js'
 import {
@@ -444,6 +446,8 @@ const bookGroup = ref('graduate')
 const bookReturn = ref('play')
 const showModifier = ref(false)
 const showRestart = ref(false)
+const posterUrl = ref('')
+let posterCanvas = null
 const slotExists = ref(false)
 const showGuide = ref(false)
 const guideTab = ref('intro')
@@ -477,6 +481,7 @@ const startupStepInfo = computed(() => STARTUP_STEPS[startupStepIndex.value] || 
 const startupDateLabel = computed(() => Number(state.value.year) === 2020 ? '7 月 10 日' : '6 月 10 日')
 const startupScore = computed(() => Number(startup.value.score) || 0)
 const startupAdmission = computed(() => startup.value.admission || null)
+const startupScoreRank = computed(() => scoreRank2020(startupScore.value))
 const startupLoan = computed(() => !!startup.value.loan)
 const startupTier = computed(() => ALLOWANCE_TIERS.find((t) => t.id === startup.value.allowanceTier) || ALLOWANCE_TIERS[1])
 
@@ -1445,13 +1450,32 @@ function startupChooseMajor(id) {
 function startupLineOf(id) {
   return Number(MAJOR_ADMISSION_LINES[id] ?? 560)
 }
-/** 专业热度只用于选专业时的星级提示，不再作为录取门槛。 */
+function startupRankOf(id) {
+  return admissionRankOf(id)
+}
+function formatRank(n) {
+  const v = Number(n) || 0
+  if (!v) return ''
+  if (v >= 10000) return (v / 10000).toFixed(1).replace(/\.0$/, '') + ' 万'
+  return String(v)
+}
+function startupLineText(id) {
+  if (isArtAdmission(id)) {
+    return '2020 艺术类文化线 ' + startupLineOf(id) + '（专业分另算）'
+  }
+  const rank = startupRankOf(id)
+  if (id === 'edu') {
+    return '2020 山东公费师范最低 ' + startupLineOf(id) + ' 分' + (rank ? ' · 位次 ' + formatRank(rank) : '')
+  }
+  return '2020 山东最低 ' + startupLineOf(id) + ' 分' + (rank ? ' · 位次 ' + formatRank(rank) : '')
+}
+/** 专业热度只用于选专业时的星级提示，按 2020 真实录取分排序。 */
 function startupMajorHeat(id) {
   const line = startupLineOf(id)
-  if (line >= 610) return 5
-  if (line >= 590) return 4
-  if (line >= 570) return 3
-  if (line >= 550) return 2
+  if (line >= 600) return 5
+  if (line >= 585) return 4
+  if (line >= 578) return 3
+  if (line >= 566) return 2
   return 1
 }
 function startupRevealScore() {
@@ -1477,13 +1501,19 @@ function startupRevealScore() {
     tags: m.tags,
     phdNote: m.phdNote,
     score,
+    rank: scoreRank2020(score),
     line: admissionLineOf(id),
+    lineRank: admissionRankOf(id),
+    lineName: admissionNameOf(id),
+    lineLabel: startupLineText(id),
+    art: isArtAdmission(id),
     gap: admissionGap(score, id),
     verdict: verdict.id,
     verdictLabel: verdict.label,
     verdictTone: verdict.tone,
     verdictLine: verdict.line,
-    joke: admissionJoke(m, score, verdict)
+    joke: admissionJoke(m, score, verdict),
+    source: GAOKAO_2020.source
   }
   addChoiceFlag('startup_major_' + m.id)
   state.value.startup.flash = verdict.line
@@ -3229,6 +3259,214 @@ async function shareEnding() {
     setTip('已复制，去分享吧')
   } catch { setTip('复制失败，请手动截图') }
 }
+/* ---------- 结局海报（3:4 · 1080×1440，纯 Canvas，端内外通用） ---------- */
+const POSTER_ATTRS = [
+  ['study', '学业'], ['social', '社交'], ['body', '体力'], ['mind', '心态'],
+  ['skill', '技能'], ['experience', '阅历'], ['anxiety', '焦虑']
+]
+function endingPosterInfo() {
+  const e = endingData.value
+  const extend = phase.value === 'extendEnding'
+  const bad = e.group === 'bad'
+  const label = extend ? '延长路线结局' : bad ? '错误结局' : '毕业结局'
+  const parts = [major.value.name, year.value.label]
+  if (!bad && phase.value === 'ending' && careerOutcome.value?.path) {
+    parts.push('去向：' + careerOutcome.value.path + (careerOutcome.value.salary ? ' · 起薪 ¥' + careerOutcome.value.salary : ''))
+  }
+  if (!extend && phase.value === 'ending' && !bad && graduationCompanions.value.length) {
+    parts.push('毕业照：' + graduationCompanions.value.map((p) => p.label).join('、'))
+  }
+  const kw = endingKeywords.value.slice(0, 5)
+  if (kw.length) parts.push('关键词：' + kw.join(' · '))
+  return {
+    label, title: e.title || '青大结局', emoji: e.emoji || '🎓',
+    desc: e.ai || e.desc || '', badge: endingBadge.value,
+    lines: parts.slice(0, 4), attrs: POSTER_ATTRS.map(([k, n]) => ({ n, v: Number(state.value.attrs?.[k]) || 0 }))
+  }
+}
+function posterShareText() {
+  const info = endingPosterInfo()
+  const lines = ['我在《青大模拟器》解锁了「' + info.title + '」', major.value.name + ' · ' + year.value.label + ' · ' + info.badge]
+  if (endingKeywords.value.length) lines.push('四年关键词：' + endingKeywords.value.join(' · '))
+  if (info.label === '毕业结局' && careerOutcome.value?.path) {
+    lines.push('毕业去向：' + careerOutcome.value.path + (careerOutcome.value.salary ? ' · 起薪 ¥' + careerOutcome.value.salary : ''))
+  }
+  if (phase.value === 'ending' && endingData.value.group !== 'bad' && graduationCompanions.value.length) {
+    lines.push('毕业照：' + graduationCompanions.value.map((p) => p.label).join('、'))
+  }
+  lines.push('来青大模拟器，把四年读得更细一点。')
+  return lines.join('\n')
+}
+function drawEndingPoster() {
+  const W = 1080
+  const H = 1440
+  const canvas = document.createElement('canvas')
+  canvas.width = W
+  canvas.height = H
+  const ctx = canvas.getContext('2d')
+  const info = endingPosterInfo()
+  const rr = (x, y, w, h, r) => {
+    const rad = Math.min(r, w / 2, h / 2)
+    ctx.beginPath()
+    ctx.moveTo(x + rad, y)
+    ctx.arcTo(x + w, y, x + w, y + h, rad)
+    ctx.arcTo(x + w, y + h, x, y + h, rad)
+    ctx.arcTo(x, y + h, x, y, rad)
+    ctx.arcTo(x, y, x + w, y, rad)
+    ctx.closePath()
+  }
+  const wrap = (text, maxW, maxLines) => {
+    const rows = []
+    let line = ''
+    for (const ch of String(text || '')) {
+      if (ch === '\n') { rows.push(line); line = ''; if (rows.length >= maxLines) break; continue }
+      if (ctx.measureText(line + ch).width > maxW && line) {
+        rows.push(line)
+        line = ch
+        if (rows.length >= maxLines) break
+      } else line += ch
+    }
+    if (line && rows.length < maxLines) rows.push(line)
+    if (rows.length === maxLines && String(text || '').length > rows.join('').length + 2) {
+      rows[maxLines - 1] = rows[maxLines - 1].slice(0, -1) + '…'
+    }
+    return rows
+  }
+  const txt = (text, x, y, size, weight, color, align = 'left') => {
+    ctx.font = weight + ' ' + size + 'px "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif'
+    ctx.fillStyle = color
+    ctx.textAlign = align
+    ctx.textBaseline = 'alphabetic'
+    ctx.fillText(String(text || ''), x, y)
+  }
+  // 海风深蓝底 + 两枚柔光
+  const bg = ctx.createLinearGradient(0, 0, 0, H)
+  bg.addColorStop(0, '#082247')
+  bg.addColorStop(0.52, '#123c7a')
+  bg.addColorStop(1, '#061b36')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, W, H)
+  ctx.beginPath(); ctx.arc(920, 150, 330, 0, Math.PI * 2); ctx.fillStyle = 'rgba(96,165,250,0.16)'; ctx.fill()
+  ctx.beginPath(); ctx.arc(120, 1280, 300, 0, Math.PI * 2); ctx.fillStyle = 'rgba(251,191,36,0.10)'; ctx.fill()
+  // 顶部栏目
+  txt('青岛大学 · 非官方校园同人', 76, 84, 25, '600', 'rgba(224,242,254,0.78)')
+  txt('QDU SIMULATOR', W - 76, 84, 25, '700', 'rgba(147,197,253,0.92)', 'right')
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'
+  ctx.fillRect(76, 110, W - 152, 2)
+  // 结局徽章
+  ctx.font = '700 27px "PingFang SC", "Microsoft YaHei", sans-serif'
+  const labelW = ctx.measureText(info.label).width + 48
+  rr(76, 152, labelW, 54, 27); ctx.fillStyle = 'rgba(96,165,250,0.26)'; ctx.fill()
+  txt(info.label, 76 + labelW / 2, 189, 27, '700', '#dbeafe', 'center')
+  txt('✨ ' + info.badge, W - 76, 189, 27, '600', 'rgba(253,230,138,0.95)', 'right')
+  // emoji + 标题
+  txt(info.emoji, W / 2, 386, 136, '400', '#ffffff', 'center')
+  ctx.font = '800 78px "PingFang SC", "Microsoft YaHei", sans-serif'
+  let titleSize = 78
+  while (ctx.measureText(info.title).width > 900 && titleSize > 44) {
+    titleSize -= 4
+    ctx.font = '800 ' + titleSize + 'px "PingFang SC", "Microsoft YaHei", sans-serif'
+  }
+  txt(info.title, W / 2, 486, titleSize, '800', '#ffffff', 'center')
+  ctx.fillStyle = 'rgba(253,230,138,0.85)'
+  ctx.fillRect(W / 2 - 44, 514, 88, 4)
+  // 结局描述 / 复盘
+  ctx.font = '500 30px "PingFang SC", "Microsoft YaHei", sans-serif'
+  const descRows = wrap(info.desc, 912, 5)
+  descRows.forEach((row, i) => txt(row, 84, 580 + i * 48, 30, '500', 'rgba(226,239,255,0.9)'))
+  // 标签信息行
+  let y = 580 + descRows.length * 48 + 26
+  info.lines.forEach((s) => {
+    ctx.beginPath(); ctx.arc(94, y - 9, 5, 0, Math.PI * 2); ctx.fillStyle = '#fbbf24'; ctx.fill()
+    ctx.font = '600 27px "PingFang SC", "Microsoft YaHei", sans-serif'
+    let t = s
+    while (ctx.measureText(t).width > 880 && t.length > 4) t = t.slice(0, -2)
+    if (t !== s) t = t.slice(0, -1) + '…'
+    txt(t, 114, y, 27, '600', 'rgba(219,234,254,0.92)')
+    y += 42
+  })
+  // 七维属性格
+  const cellW = 120
+  const gap = 9
+  const startX = (W - (cellW * 7 + gap * 6)) / 2
+  const cellY = 1150
+  info.attrs.forEach((a, i) => {
+    const x = startX + i * (cellW + gap)
+    rr(x, cellY, cellW, 90, 18); ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fill()
+    txt(a.n, x + cellW / 2, cellY + 34, 22, '600', 'rgba(191,219,254,0.82)', 'center')
+    txt(a.v, x + cellW / 2, cellY + 74, 34, '800', '#ffffff', 'center')
+  })
+  // 底部
+  ctx.fillStyle = 'rgba(255,255,255,0.18)'
+  ctx.fillRect(76, 1298, W - 152, 2)
+  txt('已解锁 ' + totalUnlocked.value + ' / ' + TOTAL_ENDINGS.value + ' 个结局 · 生活费结余 ' + (Number(state.value.money) || 0) + ' 元 · 科研 ' + (Number(state.value.research) || 0), W / 2, 1348, 25, '600', 'rgba(219,234,254,0.85)', 'center')
+  txt('来青大模拟器，把四年读得更细一点', W / 2, 1394, 24, '600', 'rgba(253,230,138,0.82)', 'center')
+  return canvas
+}
+function openEndingPoster() {
+  if (typeof document === 'undefined') return
+  try {
+    posterCanvas = drawEndingPoster()
+    posterUrl.value = posterCanvas.toDataURL('image/jpeg', 0.92)
+  } catch { setTip('海报生成失败，可以直接用「分享结局」') }
+}
+function closePoster() {
+  posterUrl.value = ''
+  posterCanvas = null
+}
+async function savePoster() {
+  if (!posterCanvas || !posterUrl.value) return
+  if (typeof window !== 'undefined' && typeof window.__QDU_ADV_SAVE_IMAGE__ === 'function') {
+    try {
+      const ok = await window.__QDU_ADV_SAVE_IMAGE__(posterUrl.value, 'qdu-adventure-ending.jpg')
+      if (ok) { setTip('已保存到相册'); return }
+    } catch { /* 回退到浏览器下载 */ }
+  }
+  try {
+    const a = document.createElement('a')
+    a.href = posterUrl.value
+    a.download = 'qdu-adv-ending-' + (state.value.endingId || 'ending') + '.jpg'
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTip('已开始下载海报')
+  } catch { setTip('保存失败，请长按海报图片保存') }
+}
+async function copyPosterText() {
+  const text = posterShareText()
+  try {
+    await navigator.clipboard.writeText(text)
+    setTip('海报文案已复制')
+    return
+  } catch { /* 回退 */ }
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.left = '-9999px'
+    document.body.appendChild(ta)
+    ta.select()
+    document.execCommand('copy')
+    ta.remove()
+    setTip('海报文案已复制')
+  } catch { setTip('复制失败，请长按海报保存') }
+}
+async function publishPoster() {
+  if (!posterCanvas) return
+  const e = endingData.value
+  if (typeof window !== 'undefined' && typeof window.__QDU_ADV_PUBLISH_CANVAS__ === 'function') {
+    try {
+      const ok = await window.__QDU_ADV_PUBLISH_CANVAS__(posterCanvas, {
+        title: '【青大模拟器】解锁结局「' + e.title + '」',
+        content: posterShareText(),
+        url_query: { target_page: 'index' }
+      })
+      if (ok) { setTip('已打开贴吧发帖页'); return }
+    } catch { /* 回退 */ }
+  }
+  await copyPosterText()
+  await savePoster()
+}
 
 onMounted(() => {
   isDark.value = document.body.classList.contains('dark')
@@ -3392,7 +3630,11 @@ onBeforeUnmount(() => {
       <!-- 1. 查分 + 选专业 -->
       <div v-if="startup.step === 'score'" class="startup-card">
         <div class="sc-title">📝 查分前，先选一个专业</div>
-        <p class="sc-text">查分页面已经打开，但你还没点。志愿表上只能填一个专业——没有平行志愿，也没有调剂。选一个你真想读四年的，再揭晓分数。</p>
+        <p class="sc-text">查分页面已经打开，但志愿表上只能填一个专业——没有平行志愿，也没有调剂。选一个你真想读四年的，再揭晓分数。</p>
+        <div class="gk-context">
+          <span>山东 2020 参考：一段线 <b>{{ GAOKAO_2020.firstLine }}</b> · 特控线 <b>{{ GAOKAO_2020.specialLine }}</b></span>
+          <span>青大普通类：最低 <b>{{ GAOKAO_2020.qduMin }}</b>（位次 {{ formatRank(GAOKAO_2020.qduMinRank) }}）· 最高 <b>{{ GAOKAO_2020.qduMax }}</b></span>
+        </div>
         <div class="startup-score" :class="{ mystery: !startup.scoreRolled }">
           <span>你的高考总分</span>
           <b>{{ startup.scoreRolled ? startupScore : '？？？' }}</b>
@@ -3414,16 +3656,22 @@ onBeforeUnmount(() => {
                 热度 {{ '★'.repeat(startupMajorHeat(m.id)) }}{{ '☆'.repeat(5 - startupMajorHeat(m.id)) }}
                 <i class="pref-tags">{{ (m.tags || []).slice(0, 2).join(' / ') }}</i>
               </em>
+              <small class="pref-line">{{ startupLineText(m.id) }}</small>
             </button>
           </div>
           <div class="startup-actions">
             <button class="btn accent" :disabled="!startup.majorChoice" @click="startupRevealScore">揭晓分数 →</button>
           </div>
-          <p class="sc-hint">分数会在这个专业往年参考线附近浮动。无论高低，你都会被这个专业录取；差别在于你带着什么心情走进校门。</p>
+          <p class="sc-hint">参考线是 2020 年山东普通类常规批各专业（类）最低分与位次。分数会在参考线附近浮动（-12 ~ +30），无论高低你都会被这个专业录取；差别在于你带着什么心情走进校门。</p>
         </template>
         <template v-else>
+          <div v-if="startupAdmission" class="gk-reveal">
+            <span v-if="!startupAdmission.art">2020 山东综合改革 · 全省位次约 <b>{{ formatRank(startupAdmission.rank) }}</b></span>
+            <span v-else>艺术类本科文化控制线 {{ GAOKAO_2020.artCultureLine }} · 按综合分录取</span>
+            <span>{{ startupAdmission.lineLabel }}</span>
+          </div>
           <p class="sc-text">{{ startup.scoreReaction }}</p>
-          <div class="sc-hint">你选的是 <b>{{ startupAdmission?.majorName }}</b>。分数已经揭晓，接下来看录取结果。</div>
+          <div class="sc-hint">你选的是 <b>{{ startupAdmission?.majorName }}</b>（2020 参考：{{ startupAdmission?.lineName }}）。分数已经揭晓，接下来看录取结果。</div>
           <div class="startup-actions">
             <button class="btn accent" @click="startupStepTo('admission')">看录取结果 →</button>
           </div>
@@ -3444,10 +3692,16 @@ onBeforeUnmount(() => {
             <b>{{ startupAdmission.score }}</b>
             <em>/ 750</em>
           </div>
-          <p class="sc-text muted">专业往年参考线 {{ startupAdmission.line }} · 你{{ startupAdmission.gap >= 0 ? '高出' : '低了' }} {{ Math.abs(startupAdmission.gap) }} 分</p>
+          <div class="gk-reveal">
+            <span v-if="!startupAdmission.art">2020 山东位次约 <b>{{ formatRank(startupAdmission.rank) }}</b></span>
+            <span v-else>艺术类文化分</span>
+            <span>{{ startupAdmission.lineLabel }}</span>
+          </div>
+          <p class="sc-text muted">参考专业：{{ startupAdmission.lineName }} · 你{{ startupAdmission.gap >= 0 ? '高出' : '低了' }} {{ Math.abs(startupAdmission.gap) }} 分</p>
           <p class="sc-text">{{ startupAdmission.desc }}</p>
           <div class="admit-joke">「{{ startupAdmission.joke }}」</div>
           <div class="sc-hint">{{ startupAdmission.phdNote }}</div>
+          <p class="gk-source">数据来源：{{ startupAdmission.source }} · 2020 山东普通类一段线 449 / 特控线 532</p>
           <div class="startup-actions">
             <button class="btn accent" @click="startupStepTo('allowance')">收下录取通知，算算生活费 →</button>
           </div>
@@ -4259,6 +4513,7 @@ onBeforeUnmount(() => {
 
       <div class="ending-actions">
         <button v-if="feedbackReady" class="btn" @click="openFeedback">💡 提建议</button>
+        <button class="btn" @click="openEndingPoster">🖼️ 生成海报</button>
         <button class="btn" @click="shareEnding">分享结局</button>
         <button class="btn ghost" @click="openBook('ending')">结局册</button>
         <button class="btn ghost" @click="openGuide('graduation')">导览</button>
@@ -4471,6 +4726,21 @@ onBeforeUnmount(() => {
             </div>
           </template>
         </div>
+      </div>
+    </div>
+
+    <!-- 结局海报 -->
+    <div v-if="posterUrl" class="overlay" @click.self="closePoster">
+      <div class="mod-card poster-card">
+        <div class="mod-head"><b>🖼️ 结局海报</b><span>3:4 · 1080×1440</span></div>
+        <img :src="posterUrl" class="poster-img" alt="结局海报" />
+        <div class="poster-actions">
+          <button class="btn accent" @click="savePoster">保存图片</button>
+          <button class="btn" @click="publishPoster">发到贴吧</button>
+          <button class="btn ghost" @click="copyPosterText">复制文案</button>
+          <button class="btn ghost" @click="closePoster">关闭</button>
+        </div>
+        <p class="poster-note">{{ feedbackReady ? '在贴吧 App 内可保存到相册或直接发帖；端外会下载图片并复制文案。' : '会下载一张 3:4 海报，也可以复制文案分享。' }}</p>
       </div>
     </div>
 
@@ -4957,6 +5227,11 @@ onBeforeUnmount(() => {
 .book-note span { display: block; }
 .overlay { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(6, 20, 40, 0.55); backdrop-filter: blur(3px); overflow-y: auto; }
 .mod-card { width: 100%; max-width: 420px; max-height: 86vh; overflow-y: auto; padding: 18px; border-radius: 16px; background: var(--card); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3); }
+.poster-card { max-width: 360px; }
+.poster-img { display: block; width: 100%; border-radius: 12px; margin-top: 10px; background: #0b2a55; }
+.poster-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.poster-actions .btn { flex: 1 1 44%; min-width: 0; padding-left: 8px; padding-right: 8px; }
+.poster-note { margin: 9px 0 0; font-size: 10px; line-height: 1.7; color: var(--text-light); }
 .mod-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .mod-head b { font-size: 16px; }
 .mod-head span { font-size: 10px; color: var(--text-light); }
@@ -5903,6 +6178,13 @@ onBeforeUnmount(() => {
 .pref-bucket.risk { background: #fef3c7; color: #92400e; }
 .pref-bucket.far { background: #fee2e2; color: #991b1b; }
 .pref-tags { font-style: normal; color: var(--text-light); font-size: 9px; font-weight: 600; }
+.gk-context { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--soft-fg); border: 1px dashed var(--border); font-size: 10px; line-height: 1.65; color: var(--text-sub); }
+.gk-context b { color: var(--text); }
+.pref-card .pref-line { display: block; margin-top: 2px; font-size: 9px; line-height: 1.45; color: var(--text-light); font-weight: 600; }
+.gk-reveal { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.gk-reveal span { padding: 3px 8px; border-radius: 999px; background: var(--primary-soft); border: 1px solid var(--border); font-size: 10px; line-height: 1.55; color: var(--text-sub); }
+.gk-reveal b { color: var(--primary); }
+.gk-source { margin: 8px 0 0; font-size: 9px; line-height: 1.6; color: var(--text-light); }
 .startup-score.mystery b { color: var(--text-light); font-size: 30px; letter-spacing: 3px; }
 .admit-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 10px; font-weight: 800; }
 .admit-badge.safe { background: #dcfce7; color: #166534; }
